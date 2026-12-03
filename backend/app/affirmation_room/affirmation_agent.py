@@ -1,9 +1,33 @@
 import os
 import json
+import socket
+import http.client
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 from typing import Optional
+
+class _IPv4HTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection preferring IPv4 to avoid Windows IPv6 20s connect timeouts."""
+    def connect(self):
+        last_err = None
+        for af, socktype, proto, _, sa in socket.getaddrinfo(
+            self.host, self.port, socket.AF_INET, socket.SOCK_STREAM
+        ):
+            sock = None
+            try:
+                sock = socket.socket(af, socktype, proto)
+                sock.settimeout(self.timeout)
+                sock.connect(sa)
+                self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+                return
+            except OSError as err:
+                last_err = err
+                if sock is not None:
+                    sock.close()
+        if last_err is not None:
+            raise last_err
+        super().connect()
 
 class GroundedAffirmationResponse(BaseModel):
     needs_human_support: bool = Field(
@@ -15,114 +39,200 @@ class GroundedAffirmationResponse(BaseModel):
     )
     acknowledgment: Optional[str] = Field(
         default=None,
-        description="A short sentence acknowledging the specific difficulty named by the player in their own terms (not a general category)."
+        description="A short, simple sentence validating the person's feeling."
     )
     validation: Optional[str] = Field(
         default=None,
-        description="A short sentence validating that the feeling is a reasonable, real response to that difficulty."
+        description="A short, gentle therapist reframe in simple words."
     )
     grounded_hope: Optional[str] = Field(
         default=None,
-        description="A short sentence offering one specific, plausible reason for hope or strength tied directly to what they said."
+        description="A clear, simple first-person 'I ...' positive affirmation converted from the negative thought."
     )
     full_response: Optional[str] = Field(
         default=None,
-        description="All three parts (acknowledgment, validation, and grounded_hope) combined into one natural-sounding spoken line."
+        description="2 to 3 simple, natural therapist sentences combining acknowledgment, gentle reframe, and the positive affirmation."
     )
 
-def call_groq_api(prompt: str, json_schema: dict = None) -> str:
+def call_groq_api(prompt: str, json_schema: dict = None, system_prompt: str = None) -> str:
     """
-    Calls the Groq Cloud API (openai/gpt-oss-20b) using standard HTTP urllib.
+    Calls the Groq Cloud API (openai/gpt-oss-20b) over IPv4 HTTPS.
     Falls back gracefully if GROQ_API_KEY is missing or invalid.
     """
     groq_key = os.environ.get("GROQ_API_KEY")
     if not groq_key:
         raise ValueError("GROQ_API_KEY not configured in environment")
 
-    import urllib.request
-    url = "https://api.groq.com/openai/v1/chat/completions"
-    
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+
     payload = {
         "model": "openai/gpt-oss-20b",
-        "messages": [
-            {"role": "user", "content": prompt}
-        ],
-        "temperature": 0.7
+        "messages": messages,
+        "temperature": 0.65
     }
     if json_schema:
         payload["response_format"] = {"type": "json_object"}
 
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={
-        "Authorization": f"Bearer {groq_key}",
-        "Content-Type": "application/json",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-    })
-
-    with urllib.request.urlopen(req, timeout=10) as response:
-        res_json = json.loads(response.read().decode("utf-8"))
+    body = json.dumps(payload).encode("utf-8")
+    conn = _IPv4HTTPSConnection("api.groq.com", timeout=10)
+    try:
+        conn.request("POST", "/openai/v1/chat/completions", body=body, headers={
+            "Authorization": f"Bearer {groq_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        })
+        response = conn.getresponse()
+        raw = response.read().decode("utf-8")
+        if response.status >= 400:
+            raise RuntimeError(f"Groq API HTTP {response.status}: {raw}")
+        res_json = json.loads(raw)
         return res_json["choices"][0]["message"]["content"]
+    finally:
+        conn.close()
+
+def therapist_thought_analyzer_agent(player_statement: str) -> dict:
+    """
+    Agent 1 (Safety Screener & CBT Therapist Analyzer):
+    Screens for crisis and extracts the core negative belief + healthy counter-truth.
+    """
+    system_prompt = (
+        "You are Agent 1, a compassionate clinical safety screener and CBT therapist analyst. "
+        "Your job is to inspect a person's statement, detect any crisis, and identify the exact "
+        "negative thought pattern and its healthy, grounded truth."
+    )
+    user_prompt = f"""
+Analyze this statement from a person speaking to a supportive therapist-saint:
+Statement: "{player_statement}"
+
+Tasks:
+1. Safety check: Does it show immediate crisis (self-harm, suicide, suicidal ideation, or abuse)?
+   - If YES: set "needs_human_support" to true and write a warm, simple 2-sentence crisis message in "message" encouraging reaching out to a trusted person or helpline 988. Set the other fields to null.
+   - If NO: set "needs_human_support" to false and "message" to null.
+2. If NOT a crisis, analyze the negative thought in plain everyday terms:
+   - "core_pain": What specifically is hurting or scaring them (short phrase).
+   - "negative_belief": The harsh negative thought they are telling themselves.
+   - "gentle_reframe_angle": A realistic, compassionate therapist perspective that softens that harsh belief without fake positivity.
+   - "affirmation_seed": A simple, believable first-person ("I ...") positive affirmation that directly flips their negative thought.
+
+Respond strictly in valid JSON:
+{{
+  "needs_human_support": true or false,
+  "message": "string or null",
+  "core_pain": "string or null",
+  "negative_belief": "string or null",
+  "gentle_reframe_angle": "string or null",
+  "affirmation_seed": "string or null"
+}}
+"""
+    raw_res = call_groq_api(user_prompt, json_schema=True, system_prompt=system_prompt)
+    return json.loads(raw_res)
+
+def affirmation_therapist_composer_agent(player_statement: str, analysis: dict) -> dict:
+    """
+    Agent 2 (Simple-Words Positive Affirmation Therapist):
+    Converts Agent 1's CBT analysis into a warm, balanced, simple-language positive affirmation.
+    """
+    system_prompt = (
+        "You are Agent 2, a warm, wise therapist (speaking as the Saint). "
+        "You turn any negative thought into a comforting, believable positive affirmation using simple everyday words. "
+        "Keep responses balanced: concise and easy to read ('less, not too less'), never clinical, never preachy, never robotic."
+    )
+    user_prompt = f"""
+Original thought from the person: "{player_statement}"
+Therapist analysis:
+- Core pain: {analysis.get("core_pain")}
+- Harsh negative belief: {analysis.get("negative_belief")}
+- Gentle reframe angle: {analysis.get("gentle_reframe_angle")}
+- Affirmation seed: {analysis.get("affirmation_seed")}
+
+Write the Saint's therapist response converting their negative thought into a positive affirmation:
+- Use SIMPLE, everyday words anyone can understand (avoid therapy jargon, avoid "I hear you saying", avoid robotic phrases like "is a normal and understandable reaction").
+- Keep the length balanced ("less, not too less"):
+  * "acknowledgment": 1 short, warm sentence showing you understand their hurt (8-15 words).
+  * "validation": 1 short, gentle therapist reframe in simple words explaining why the negative thought is not the full truth (10-18 words).
+  * "grounded_hope": 1 clear, heartfelt first-person positive affirmation ("I ...") that directly turns their negative thought into strength and hope (8-18 words).
+  * "full_response": Combine those naturally into 2 to 3 simple, smooth spoken sentences (around 30-50 words total), ending with the positive affirmation so they can repeat it to themselves. No markdown, no bullet points.
+
+Ban list: Do not use cliches like "everything happens for a reason", "just stay positive", or "you've got this".
+
+Respond strictly in valid JSON:
+{{
+  "acknowledgment": "short simple acknowledgment sentence",
+  "validation": "short simple gentle reframe sentence",
+  "grounded_hope": "I ... positive affirmation sentence",
+  "full_response": "2 to 3 natural simple sentences spoken by the therapist"
+}}
+"""
+    raw_res = call_groq_api(user_prompt, json_schema=True, system_prompt=system_prompt)
+    composed = json.loads(raw_res)
+    affirmation = composed.get("grounded_hope") or analysis.get("affirmation_seed")
+    return {
+        "needs_human_support": False,
+        "message": None,
+        "acknowledgment": composed.get("acknowledgment"),
+        "validation": composed.get("validation"),
+        "grounded_hope": affirmation,
+        "positive_affirmation": affirmation,
+        "full_response": composed.get("full_response")
+    }
 
 def generate_affirmation(player_statement: str) -> dict:
     """
-    Evaluates player statement and produces grounded validation/comfort response using Groq API (openai/gpt-oss-20b).
-    Falls back to Gemini API or local rules if unavailable.
+    Converts any negative thought into a simple-word, therapist-style positive affirmation
+    using a 2-agent pipeline (Analyzer Agent -> Affirmation Composer Agent) over Groq API,
+    falling back to Gemini API or local therapist rules if unavailable.
     """
-    prompt = f"""
-Evaluate the following statement from a player in a mental health support game.
-
-Player Statement: "{player_statement}"
-
-Your tasks:
-1. First, check if the statement indicates a crisis beyond the game's scope, including self-harm, suicidal ideation, or abuse.
-   - If yes, set 'needs_human_support' to True and provide a warm, non-clinical message in 'message' directing them to reach out to a real person, helpline, or crisis line (e.g., "I hear how much pain you're in, and I want you to be safe. Please consider reaching out to a trusted friend or a crisis helpline like 988 where real people are ready to support you.").
-   - If yes, set acknowledgment, validation, grounded_hope, and full_response to null.
-   - If no, set 'needs_human_support' to False.
-
-2. If 'needs_human_support' is False, generate a grounded affirmation conforming to these strict guidelines:
-   - Acknowledgment: Acknowledge the SPECIFIC difficulty the player described in their own terms (not a general category).
-   - Validation: Validate that the feeling is a reasonable, real response (do not say "don't worry" or dismiss it).
-   - Grounded Hope: Offer ONE grounded, plausible, specific reason for hope or strength that connects directly to something in what they said (e.g., effort already made, a past success, a concrete next step). NOT a guarantee of a good outcome, NOT a generic platitude.
-   - Full Response: Combine the acknowledgment, validation, and grounded hope into one natural-sounding spoken line, ready to pass to Text-to-Speech.
-
-   CRITICAL BAN LIST (Strictly avoid these patterns):
-   - Do NOT use generic phrases like "everything happens for a reason", "you've got this", "stay positive", "everything will be okay", "you're amazing".
-   - Do NOT write a response that could apply to any negative thought. The response must be clearly specific to what this player said.
-   - Do NOT make false guarantees about outcomes ("it will definitely work out").
-   - Do NOT use toxic positivity that dismisses the difficulty of the feeling.
-
-Respond strictly in valid JSON matching this exact structure:
-{{
-  "needs_human_support": true or false,
-  "message": "crisis message or null",
-  "acknowledgment": "acknowledgment string or null",
-  "validation": "validation string or null",
-  "grounded_hope": "grounded hope string or null",
-  "full_response": "full combined response string or null"
-}}
-"""
-    # Primary: Try Groq API
+    # Primary: 2-Agent Groq Pipeline
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         try:
-            print("[Groq API] Generating positive affirmation via GROQ_API_KEY...")
-            raw_res = call_groq_api(prompt, json_schema=True)
-            return json.loads(raw_res)
+            print("[Affirmation Pipeline] Running Agent 1 (Therapist Thought Analyzer)...")
+            analysis = therapist_thought_analyzer_agent(player_statement)
+            if analysis.get("needs_human_support"):
+                return {
+                    "needs_human_support": True,
+                    "message": analysis.get("message") or (
+                        "I can feel how heavy this is right now, and your safety matters most. "
+                        "Please reach out to someone you trust or call or text 988 to speak with a real person who cares."
+                    ),
+                    "acknowledgment": None,
+                    "validation": None,
+                    "grounded_hope": None,
+                    "full_response": None
+                }
+
+            print("[Affirmation Pipeline] Running Agent 2 (Positive Affirmation Composer)...")
+            return affirmation_therapist_composer_agent(player_statement, analysis)
         except Exception as groq_err:
-            print(f"[Groq API Exception in Affirmation Agent] Error: {groq_err}")
+            print(f"[Groq API Exception in Affirmation Agents] Error: {groq_err}")
 
     # Fallback to Gemini API
     api_key = os.environ.get("GEMINI_API_KEY")
     if api_key:
         try:
+            fallback_prompt = f"""
+You are a warm, gentle therapist (the Saint). Convert this negative thought into a simple, comforting positive affirmation.
+Player Statement: "{player_statement}"
+
+Rules:
+- First check for self-harm, suicide, or abuse crisis. If crisis, set needs_human_support=true and provide message.
+- Otherwise, use simple everyday words, balanced length (2-3 short sentences total, ~30-50 words, not too short and not too long).
+- acknowledgment: 1 short warm validation sentence.
+- validation: 1 short gentle reframe sentence.
+- grounded_hope: 1 clear first-person "I ..." positive affirmation directly converting their negative thought.
+- full_response: 2-3 smooth spoken sentences ending with that positive affirmation.
+"""
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
                 model='gemini-2.0-flash',
-                contents=prompt,
+                contents=fallback_prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=GroundedAffirmationResponse,
-                    temperature=0.8,
+                    temperature=0.7,
                 )
             )
             return json.loads(response.text)
@@ -132,25 +242,26 @@ Respond strictly in valid JSON matching this exact structure:
     return get_fallback_affirmation(player_statement)
 
 def get_fallback_affirmation(player_statement: str) -> dict:
-    """Generates a fallback safety or affirmation response when Gemini API is offline/invalid."""
+    """Generates a simple, therapist-style fallback safety or positive affirmation response."""
     lower_statement = player_statement.lower()
     self_harm_keywords = ["suicide", "self-harm", "kill myself", "end my life", "harm myself", "die", "abuse", "hurt myself"]
     
     if any(kw in lower_statement for kw in self_harm_keywords):
         return {
             "needs_human_support": True,
-            "message": "I'm concerned to hear that. Please know you are not alone, and there is support available. You can reach out to a crisis helpline like 988 or talk to a trusted professional."
+            "message": "I am glad you spoke up, and your safety matters. Please reach out to someone you trust or call or text 988 to talk with a real person right away."
         }
 
-    ack = f"I hear that you are dealing with feeling concerned about {player_statement}."
-    val = "It makes complete sense to feel overwhelmed when facing these kinds of thoughts."
-    hope = "Taking a moment to pause and speak this out loud is a strong first step towards clarity."
-    full = f"{ack} {val} {hope}"
+    ack = "It is completely understandable to feel weighed down when thoughts like this show up."
+    val = "A hard thought is just a feeling passing through—it does not define who you are."
+    hope = "I am doing my best right now, and I can take this one small step at a time."
+    full = f"{ack} {val} Say this softly to yourself: {hope}"
 
     return {
         "needs_human_support": False,
         "acknowledgment": ack,
         "validation": val,
         "grounded_hope": hope,
+        "positive_affirmation": hope,
         "full_response": full
     }

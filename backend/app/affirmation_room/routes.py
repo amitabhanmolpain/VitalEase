@@ -28,17 +28,20 @@ def respond():
 
         # Store only if it was successful and didn't trigger human safety support
         if not result.get("needs_human_support"):
-            user_id = get_jwt_identity()  # returns None if not logged in or anonymous
-            exchange = GroundedAffirmationExchange(
-                user_id=user_id,
-                session_id=session_id,
-                player_statement=player_statement,
-                acknowledgment=result.get("acknowledgment"),
-                validation=result.get("validation"),
-                grounded_hope=result.get("grounded_hope"),
-                full_response=result.get("full_response")
-            )
-            exchange.save()
+            try:
+                user_id = get_jwt_identity()  # returns None if not logged in or anonymous
+                exchange = GroundedAffirmationExchange(
+                    user_id=user_id,
+                    session_id=session_id,
+                    player_statement=player_statement,
+                    acknowledgment=result.get("acknowledgment"),
+                    validation=result.get("validation"),
+                    grounded_hope=result.get("grounded_hope"),
+                    full_response=result.get("full_response")
+                )
+                exchange.save()
+            except Exception as db_err:
+                print(f"[Affirmation Room DB Warning] Could not save exchange: {db_err}")
 
         return jsonify(result), 200
 

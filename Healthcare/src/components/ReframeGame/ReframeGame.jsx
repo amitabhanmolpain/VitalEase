@@ -295,9 +295,13 @@ const ReframeGame = ({ onExit }) => {
 
   // Receptionist NPC States
   const [receptionistSpeaking, setReceptionistSpeaking] = useState(false);
+  const [receptionistThinking, setReceptionistThinking] = useState(false);
   const [receptionistSubtitle, setReceptionistSubtitle] = useState("");
+  const [receptionistInput, setReceptionistInput] = useState("");
   const [canvasCursor, setCanvasCursor] = useState('default');
   const receptionistTimeoutRef = useRef(null);
+  const playerTimeoutRef = useRef(null);
+  const receptionistRequestIdRef = useRef(0);
   const hasTriggeredSpeech = useRef(false);
   const [receptionistDialogueOpen, setReceptionistDialogueOpen] = useState(false);
   const receptionistAudioRef = useRef(null);
@@ -323,12 +327,15 @@ const ReframeGame = ({ onExit }) => {
   const [distortionSessionActive, setDistortionSessionActive] = useState(false);
   const [distortionSpeaker, setDistortionSpeaker] = useState("Saint"); // "Saint" or "You"
   const [distortionInputPlaceholder, setDistortionInputPlaceholder] = useState("Type what is bothering you...");
+  const [distortionInput, setDistortionInput] = useState("");
   const [distortionIsLoading, setDistortionIsLoading] = useState(false);
   const [distortionAcknowledgment, setDistortionAcknowledgment] = useState("");
   const [distortionValidation, setDistortionValidation] = useState("");
   const [distortionGroundedHope, setDistortionGroundedHope] = useState("");
   const [distortionIsCrisis, setDistortionIsCrisis] = useState(false);
   const [distortionIsListening, setDistortionIsListening] = useState(false);
+  const saintRequestIdRef = useRef(0);
+  const monkTimeoutRef = useRef(null);
 
   // Breathing Exercise states
   const [breathingExerciseActive, setBreathingExerciseActive] = useState(false);
@@ -885,6 +892,17 @@ const ReframeGame = ({ onExit }) => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         playRetroClickSound();
+        receptionistRequestIdRef.current += 1;
+        saintRequestIdRef.current += 1;
+        if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+        if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+        if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+        setReceptionistThinking(false);
+        setReceptionistSpeaking(false);
+        setPlayerSpeaking(false);
+        setMonkSpeaking(false);
+        setDistortionIsLoading(false);
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         setDistortionDialogueOpen(false);
         setReceptionistDialogueOpen(false);
         setMonkDialogueOpen(false);
@@ -942,12 +960,18 @@ const ReframeGame = ({ onExit }) => {
     }
     return () => {
       if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+      if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+      if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
     };
   }, []);
 
   const fallbackWebSpeech = (textToSpeak = "How can I help you today?") => {
+    if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       
       const getIndianFemaleVoice = () => {
@@ -963,19 +987,25 @@ const ReframeGame = ({ onExit }) => {
       utterance.voice = getIndianFemaleVoice();
 
       utterance.onend = () => {
+        if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         setReceptionistSpeaking(false);
       };
 
       utterance.onerror = () => {
+        if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         setReceptionistSpeaking(false);
       };
 
       setReceptionistSpeaking(true);
+      // Safety fallback in case Chrome drops speechSynthesis onend
+      receptionistTimeoutRef.current = setTimeout(() => {
+        setReceptionistSpeaking(false);
+      }, Math.max(8000, textToSpeak.length * 100));
       setTimeout(() => {
         window.speechSynthesis.speak(utterance);
       }, 50);
     } else {
-      if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+      setReceptionistSpeaking(true);
       receptionistTimeoutRef.current = setTimeout(() => {
         setReceptionistSpeaking(false);
       }, 3000);
@@ -1013,8 +1043,21 @@ const ReframeGame = ({ onExit }) => {
   };
 
   const fallbackPlayerWebSpeech = (textToSpeak, onEnd) => {
+    if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+      setPlayerSpeaking(false);
+      if (onEnd) onEnd();
+    };
+
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       
       const getMaleVoice = () => {
@@ -1031,24 +1074,17 @@ const ReframeGame = ({ onExit }) => {
       utterance.rate = 1.0;  // Normal conversational speed
       utterance.pitch = 1.15; // Youthful and clear male pitch (distinct from deep monk)
 
-      utterance.onend = () => {
-        setPlayerSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      utterance.onerror = () => {
-        setPlayerSpeaking(false);
-        if (onEnd) onEnd();
-      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
       setPlayerSpeaking(true);
+      // Safety fallback in case browser drops speechSynthesis onend
+      playerTimeoutRef.current = setTimeout(finish, Math.max(4000, textToSpeak.length * 100));
       setTimeout(() => {
         window.speechSynthesis.speak(utterance);
       }, 50);
     } else {
       setPlayerSpeaking(true);
-      setTimeout(() => {
-        setPlayerSpeaking(false);
-        if (onEnd) onEnd();
-      }, 2000);
+      playerTimeoutRef.current = setTimeout(finish, 2000);
     }
   };
 
@@ -1067,44 +1103,81 @@ const ReframeGame = ({ onExit }) => {
     }, 2500);
   };
 
-  const handleReceptionistChoice = (choiceText) => {
-    console.log("Selected/sent choice:", choiceText);
-    triggerPlayerSpeech(choiceText, async () => {
-      let reply = "";
-      const lower = choiceText.toLowerCase();
-      if (lower.includes("emotional")) {
-        reply = "Go to the room 103";
-      } else if (lower.includes("ptsd")) {
-        reply = "Please meet the monk in the temple he has the solution of your problem";
-      } else if (lower.includes("really")) {
-        reply = "I am Mira. I welcome seekers to the Reframe Castle.";
-      } else if (lower.includes("burnout") || lower.includes("tired")) {
-        reply = "Go to the left wing palace you will surely feel relaxed.";
-      } else if (lower.includes("help")) {
-        reply = "To clean your mind, step into the reflection doorways on the left.";
-      }
+  const handleReceptionistChoice = async (choiceText, isPreset = false) => {
+    const trimmedText = choiceText.trim();
+    if (!trimmedText || receptionistThinking || playerSpeaking) return;
+    console.log("Selected/sent choice:", trimmedText, { isPreset });
 
-      if (reply) {
-        setReceptionistSpeaking(false);
-        triggerReceptionistSpeech(reply);
-      } else {
-        // Don't show speaking ring/bubble while waiting for AI — just silently fetch
-        setReceptionistSpeaking(false);
-        setReceptionistSubtitle("");
-        try {
-          const res = await reframeAPI.respondReceptionist(choiceText);
-          triggerReceptionistSpeech(res.response);
-        } catch (err) {
-          console.error("Lobby AI Error:", err);
-          triggerReceptionistSpeech("I understand. Take your time to look around, or step into one of the reflection rooms on the left to start reframing.");
+    const reqId = ++receptionistRequestIdRef.current;
+
+    if (isPreset) {
+      setReceptionistSpeaking(false);
+      setReceptionistThinking(false);
+      triggerPlayerSpeech(trimmedText, () => {
+        if (receptionistRequestIdRef.current !== reqId) return;
+        let reply = "";
+        const lower = trimmedText.toLowerCase();
+        if (lower.includes("emotional")) {
+          reply = "Go to the room 103";
+        } else if (lower.includes("ptsd")) {
+          reply = "Please meet the monk in the temple he has the solution of your problem";
+        } else if (lower.includes("really")) {
+          reply = "I am Mira. I welcome seekers to the Reframe Castle.";
+        } else if (lower.includes("burnout") || lower.includes("tired")) {
+          reply = "Go to the left wing palace you will surely feel relaxed.";
+        } else if (lower.includes("help")) {
+          reply = "To clean your mind, step into the reflection doorways on the left.";
         }
-      }
+
+        setReceptionistSpeaking(false);
+        triggerReceptionistSpeech(reply || "How can I help you today?");
+      });
+      return;
+    }
+
+    // Typed free-form message:
+    // 1. Start AI request immediately in background so response is fast
+    // 2. Main character ("You") speaks the typed message first
+    // 3. Then Mira shows "Thinking..." in the box and speaks out her reply
+    setReceptionistSpeaking(false);
+    setReceptionistThinking(false);
+
+    const aiPromise = reframeAPI.respondReceptionist(trimmedText)
+      .then((res) => ({ ok: true, response: res?.response }))
+      .catch((err) => {
+        console.error("Lobby AI Error:", err);
+        return {
+          ok: false,
+          response: "I hear you. Let's take a gentle breath together—feel free to ask me anything else or explore the rooms nearby."
+        };
+      });
+
+    triggerPlayerSpeech(trimmedText, async () => {
+      if (receptionistRequestIdRef.current !== reqId) return;
+      setReceptionistThinking(true);
+      const minThinkDelay = new Promise((resolve) => setTimeout(resolve, 400));
+      const [aiResult] = await Promise.all([aiPromise, minThinkDelay]);
+      if (receptionistRequestIdRef.current !== reqId) return;
+      setReceptionistThinking(false);
+      triggerReceptionistSpeech(aiResult.response || "I hear you. How can I help you feel more at ease?");
     });
   };
 
+  const submitReceptionistMessage = () => {
+    const trimmed = receptionistInput.trim();
+    if (!trimmed || receptionistThinking || playerSpeaking) return;
+    playRetroClickSound();
+    setReceptionistInput("");
+    handleReceptionistChoice(trimmed, false);
+  };
+
   const fallbackMonkWebSpeech = (textToSpeak = "What do you want?") => {
+    if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       
       const getIndianMaleVoice = () => {
@@ -1119,22 +1192,27 @@ const ReframeGame = ({ onExit }) => {
       };
 
       utterance.voice = getIndianMaleVoice();
-      utterance.rate = 0.72; // Meditative, highly deliberate slow pacing (Monk signature)
-      utterance.pitch = 0.82; // Deeper, calm, and resonant tone (guarantees no mixup with player)
+      utterance.rate = 0.78; // Calm, clear therapist pacing
+      utterance.pitch = 0.85;
 
       utterance.onend = () => {
+        if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setMonkSpeaking(false);
       };
       utterance.onerror = () => {
+        if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setMonkSpeaking(false);
       };
       setMonkSpeaking(true);
+      monkTimeoutRef.current = setTimeout(() => {
+        setMonkSpeaking(false);
+      }, Math.max(10000, textToSpeak.length * 110));
       setTimeout(() => {
         window.speechSynthesis.speak(utterance);
       }, 50);
     } else {
       setMonkSpeaking(true);
-      setTimeout(() => {
+      monkTimeoutRef.current = setTimeout(() => {
         setMonkSpeaking(false);
       }, 3000);
     }
@@ -1461,6 +1539,15 @@ const ReframeGame = ({ onExit }) => {
           }
         } else {
           // Reset trigger when the player walks away
+          if (hasTriggeredSpeech.current) {
+            receptionistRequestIdRef.current += 1;
+            if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+            if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+            setReceptionistThinking(false);
+            setReceptionistSpeaking(false);
+            setPlayerSpeaking(false);
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          }
           hasTriggeredSpeech.current = false;
           setReceptionistDialogueOpen(false);
         }
@@ -2216,54 +2303,71 @@ const ReframeGame = ({ onExit }) => {
   };
 
   const handleSaintSend = async (text) => {
-    if (!text.trim() || distortionIsLoading) return;
     const typedText = text.trim();
+    if (!typedText || distortionIsLoading || playerSpeaking) return;
 
-    // 1. Display Seeker's thought
+    const reqId = ++saintRequestIdRef.current;
+
+    // 1. Display Seeker's thought and start speaking it first
+    setMonkSpeaking(false);
     setDistortionSpeaker("You");
     setDistortionSubtitle(typedText);
-    setDistortionIsLoading(true);
     setDistortionAcknowledgment("");
     setDistortionValidation("");
     setDistortionGroundedHope("");
-    
-    // Play Seeker's voice
-    fallbackPlayerWebSpeech(typedText);
 
-    try {
-      // 2. Call Affirmation API
-      const response = await reframeAPI.respondAffirmation(typedText);
+    // 2. Kick off the 2-agent therapist affirmation API immediately in parallel
+    const aiPromise = reframeAPI.respondAffirmation(typedText)
+      .then((res) => ({ ok: true, data: res }))
+      .catch((err) => {
+        console.error("API Error in Saint Grounded Affirmation:", err);
+        return {
+          ok: false,
+          data: {
+            needs_human_support: false,
+            acknowledgment: "It is completely understandable to feel weighed down when thoughts like this show up.",
+            validation: "A hard thought is just a feeling passing through—it does not define who you are.",
+            grounded_hope: "I am doing my best right now, and I can take this one small step at a time.",
+            full_response: "It is completely understandable to feel weighed down when thoughts like this show up. A hard thought does not define you. Say this softly to yourself: I am doing my best right now, and I can take this one small step at a time."
+          }
+        };
+      });
 
-      setTimeout(() => {
-        setDistortionIsLoading(false);
-        setDistortionSpeaker("Saint");
+    // 3. Play Seeker's voice first, then switch to Saint Thinking -> Saint speaks positive affirmation
+    fallbackPlayerWebSpeech(typedText, async () => {
+      if (saintRequestIdRef.current !== reqId) return;
+      setDistortionSpeaker("Saint");
+      setDistortionIsLoading(true);
 
-        if (response.needs_human_support) {
-          // Crisis triggered
-          setDistortionSubtitle(response.message);
-          setDistortionIsCrisis(true);
-          fallbackMonkWebSpeech(response.message);
-        } else {
-          // Grounded Affirmation successfully returned
-          setDistortionSubtitle(response.full_response);
-          setDistortionAcknowledgment(response.acknowledgment);
-          setDistortionValidation(response.validation);
-          setDistortionGroundedHope(response.grounded_hope);
-          setDistortionSessionActive(true);
-          setDistortionInputPlaceholder("What else is bothering you my child?");
-          fallbackMonkWebSpeech(response.full_response);
-        }
-      }, 1500);
-    } catch (err) {
-      console.error("API Error in Saint Grounded Affirmation:", err);
-      setTimeout(() => {
-        setDistortionSpeaker("Saint");
-        setDistortionIsLoading(false);
-        const errorText = "I hear you, my child. Take a deep breath. Sometimes the mind feels clouded, but peace is always within reach. What else is on your mind?";
-        setDistortionSubtitle(errorText);
-        fallbackMonkWebSpeech(errorText);
-      }, 1500);
-    }
+      const minThinkDelay = new Promise((resolve) => setTimeout(resolve, 400));
+      const [{ data: response }] = await Promise.all([aiPromise, minThinkDelay]);
+      if (saintRequestIdRef.current !== reqId) return;
+
+      setDistortionIsLoading(false);
+
+      if (response.needs_human_support) {
+        setDistortionSubtitle(response.message);
+        setDistortionIsCrisis(true);
+        fallbackMonkWebSpeech(response.message);
+      } else {
+        const spokenText = response.full_response || response.grounded_hope;
+        setDistortionSubtitle(spokenText);
+        setDistortionAcknowledgment(response.acknowledgment);
+        setDistortionValidation(response.validation);
+        setDistortionGroundedHope(response.grounded_hope || response.positive_affirmation);
+        setDistortionSessionActive(true);
+        setDistortionInputPlaceholder("Share another thought if you'd like...");
+        fallbackMonkWebSpeech(spokenText);
+      }
+    });
+  };
+
+  const submitSaintMessage = () => {
+    const trimmed = distortionInput.trim();
+    if (!trimmed || distortionIsLoading || distortionIsListening || playerSpeaking) return;
+    playRetroClickSound();
+    setDistortionInput("");
+    handleSaintSend(trimmed);
   };
 
   const handleStartGame = (typeKey, initialThought = null) => {
@@ -2418,7 +2522,8 @@ const ReframeGame = ({ onExit }) => {
                       triggerReceptionistSpeech(receptionistSubtitle || "How can I help you today?");
                     }
                   }}
-                  className="px-2 py-1 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-amber-200 transition rounded-none font-bold text-sm"
+                  disabled={receptionistThinking}
+                  className="px-2 py-1 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-amber-200 transition rounded-none font-bold text-sm disabled:opacity-50"
                   title="Play/Replay audio"
                 >
                   🔊
@@ -2426,6 +2531,13 @@ const ReframeGame = ({ onExit }) => {
                 <button 
                   onClick={() => {
                     playRetroClickSound();
+                    receptionistRequestIdRef.current += 1;
+                    if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+                    if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+                    setReceptionistThinking(false);
+                    setReceptionistSpeaking(false);
+                    setPlayerSpeaking(false);
+                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                     setReceptionistDialogueOpen(false);
                   }}
                   className="px-3 py-1 bg-slate-950 text-white border-2 border-amber-500 font-pixel-body text-[10px] hover:bg-slate-800 transition rounded-none"
@@ -2437,13 +2549,24 @@ const ReframeGame = ({ onExit }) => {
 
             {/* Main dialogue speech text (Text is larger) */}
             <div className="py-1">
-              <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                "{receptionistSubtitle || "How can I help you today?"}"
-              </p>
-              {(receptionistSpeaking || playerSpeaking) && (
-                <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
-                  &gt; SPEAKING...
-                </span>
+              {receptionistThinking ? (
+                <div className="flex items-center gap-2 py-1">
+                  <Loader2 className="animate-spin w-4 h-4 text-teal-400" />
+                  <span className="text-sm font-semibold font-pixel-body text-teal-300 animate-pulse">
+                    Thinking...
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
+                    "{receptionistSubtitle || "How can I help you today?"}"
+                  </p>
+                  {(receptionistSpeaking || playerSpeaking) && (
+                    <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
+                      &gt; SPEAKING...
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
@@ -2452,45 +2575,50 @@ const ReframeGame = ({ onExit }) => {
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("Who are you, really?");
+                  handleReceptionistChoice("Who are you, really?", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 1. Who are you, really?
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I am facing burnout and very tired.");
+                  handleReceptionistChoice("I am facing burnout and very tired.", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 2. I am facing burnout and very tired.
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I need your help.");
+                  handleReceptionistChoice("I need your help.", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 3. I need your help.
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I'm suffering from PTSD");
+                  handleReceptionistChoice("I'm suffering from PTSD", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 4. I'm suffering from PTSD
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I'm suffering from emotional disorder");
+                  handleReceptionistChoice("I'm suffering from emotional disorder", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 5. I'm suffering from emotional disorder
               </button>
@@ -2500,28 +2628,21 @@ const ReframeGame = ({ onExit }) => {
             <div className="flex gap-2 mt-1">
               <input 
                 type="text"
-                placeholder="Say anything to Mira..."
-                className="flex-1 bg-[#2a1740] border-2 border-amber-500 px-3 py-1.5 text-xs font-pixel-body focus:outline-none rounded-none text-amber-100 placeholder:text-amber-300/40"
+                value={receptionistInput}
+                onChange={(e) => setReceptionistInput(e.target.value)}
+                placeholder={receptionistThinking ? "Mira is thinking..." : "Say anything to Mira..."}
+                disabled={receptionistThinking || playerSpeaking}
+                className="flex-1 bg-[#2a1740] border-2 border-amber-500 px-3 py-1.5 text-xs font-pixel-body focus:outline-none rounded-none text-amber-100 placeholder:text-amber-300/40 disabled:opacity-50"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    if (e.target.value.trim()) {
-                      playRetroClickSound();
-                      handleReceptionistChoice(e.target.value.trim());
-                      e.target.value = '';
-                    }
+                    submitReceptionistMessage();
                   }
                 }}
               />
               <button 
-                onClick={(e) => {
-                  const input = e.target.previousSibling;
-                  if (input.value.trim()) {
-                    playRetroClickSound();
-                    handleReceptionistChoice(input.value.trim());
-                    input.value = '';
-                  }
-                }}
-                className="px-4 bg-[#2e1a47] text-amber-200 border-2 border-amber-500 text-xs font-bold font-pixel-body hover:bg-[#3f2560] rounded-none transition"
+                onClick={submitReceptionistMessage}
+                disabled={receptionistThinking || playerSpeaking || !receptionistInput.trim()}
+                className="px-4 bg-[#2e1a47] text-amber-200 border-2 border-amber-500 text-xs font-bold font-pixel-body hover:bg-[#3f2560] rounded-none transition disabled:opacity-50"
               >
                 SEND
               </button>
@@ -2857,10 +2978,18 @@ const ReframeGame = ({ onExit }) => {
                 <button 
                   onClick={() => {
                     playRetroClickSound();
+                    saintRequestIdRef.current += 1;
+                    if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+                    if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+                    setPlayerSpeaking(false);
+                    setMonkSpeaking(false);
+                    setDistortionIsLoading(false);
+                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                     setDistortionDialogueOpen(false);
                     // Reset session on exit
                     setDistortionSessionActive(false);
                     setDistortionSpeaker("Saint");
+                    setDistortionInput("");
                     setDistortionInputPlaceholder("Type what is bothering you...");
                     setDistortionAcknowledgment("");
                     setDistortionValidation("");
@@ -2885,34 +3014,45 @@ const ReframeGame = ({ onExit }) => {
 
             {/* Main dialogue speech text */}
             <div className="py-1">
-              <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                "{distortionSubtitle || "What is bothering you my child?"}"
-              </p>
+              {distortionIsLoading ? (
+                <div className="flex items-center gap-2 py-1">
+                  <Loader2 className="animate-spin w-4 h-4 text-teal-400" />
+                  <span className="text-sm font-semibold font-pixel-body text-teal-300 animate-pulse">
+                    Thinking...
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
+                    "{distortionSubtitle || "What is bothering you my child?"}"
+                  </p>
+                  {(monkSpeaking || playerSpeaking) && (
+                    <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
+                      &gt; SPEAKING...
+                    </span>
+                  )}
+                </>
+              )}
 
               {/* Styled Grounded Affirmation Details Panel */}
-              {!distortionIsCrisis && distortionAcknowledgment && distortionSpeaker === 'Saint' && (
+              {!distortionIsLoading && !distortionIsCrisis && distortionAcknowledgment && distortionSpeaker === 'Saint' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3 pt-3 border-t border-amber-500/20 text-[10px] font-pixel-body">
                   <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-amber-400 font-bold uppercase tracking-wider">1. Acknowledged</span>
+                    <span className="text-amber-400 font-bold uppercase tracking-wider">1. Heard &amp; Understood</span>
                     <span className="text-amber-200/90 leading-normal">{distortionAcknowledgment}</span>
                   </div>
                   <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-teal-400 font-bold uppercase tracking-wider">2. Validated</span>
+                    <span className="text-teal-400 font-bold uppercase tracking-wider">2. Gentle Reframe</span>
                     <span className="text-teal-200/90 leading-normal">{distortionValidation}</span>
                   </div>
-                  <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-emerald-400 font-bold uppercase tracking-wider">3. Grounded Hope</span>
-                    <span className="text-emerald-200/90 leading-normal">{distortionGroundedHope}</span>
+                  <div className="bg-[#451414]/30 border border-emerald-500/40 p-2 flex flex-col gap-1 rounded-none">
+                    <span className="text-emerald-400 font-bold uppercase tracking-wider">3. Positive Affirmation</span>
+                    <span className="text-emerald-200 font-semibold leading-normal">{distortionGroundedHope}</span>
                   </div>
                 </div>
               )}
 
               {/* Status Indicators */}
-              {distortionIsLoading && (
-                <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 flex items-center gap-1 font-pixel-body">
-                  <Loader2 className="animate-spin w-3 h-3" /> THINKING...
-                </span>
-              )}
               {distortionIsListening && (
                 <span className="text-[9px] text-red-400 font-bold uppercase tracking-wider animate-pulse mt-2 flex items-center gap-1 font-pixel-body">
                   <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping inline-block mr-1"></span>
@@ -2975,16 +3115,14 @@ const ReframeGame = ({ onExit }) => {
               <div className="flex gap-2 mt-2 pt-2 border-t-2 border-amber-500/20 items-stretch">
                 <input 
                   type="text"
-                  placeholder={distortionInputPlaceholder}
-                  disabled={distortionIsLoading || distortionIsListening}
+                  value={distortionInput}
+                  onChange={(e) => setDistortionInput(e.target.value)}
+                  placeholder={distortionIsLoading ? "Saint is thinking..." : distortionInputPlaceholder}
+                  disabled={distortionIsLoading || distortionIsListening || playerSpeaking}
                   className="flex-1 bg-slate-950 border-2 border-amber-500 text-amber-100 px-3 py-1.5 text-xs font-mono rounded-none focus:outline-none focus:border-amber-400 disabled:opacity-50"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
-                      if (e.target.value.trim()) {
-                        playRetroClickSound();
-                        handleSaintSend(e.target.value.trim());
-                        e.target.value = '';
-                      }
+                      submitSaintMessage();
                     }
                   }}
                 />
@@ -3000,23 +3138,16 @@ const ReframeGame = ({ onExit }) => {
                       startSpeechRecognition();
                     }
                   }}
-                  disabled={distortionIsLoading}
-                  className={`px-3 border-2 flex items-center justify-center rounded-none transition ${distortionIsListening ? 'bg-red-800 text-white border-red-500 animate-pulse' : 'bg-slate-900 text-amber-400 border-amber-500 hover:bg-slate-800'}`}
+                  disabled={distortionIsLoading || playerSpeaking}
+                  className={`px-3 border-2 flex items-center justify-center rounded-none transition ${distortionIsListening ? 'bg-red-800 text-white border-red-500 animate-pulse' : 'bg-slate-900 text-amber-400 border-amber-500 hover:bg-slate-800'} disabled:opacity-50`}
                   title="Speak using microphone"
                 >
                   {distortionIsListening ? <MicOff size={14} /> : <Mic size={14} />}
                 </button>
 
                 <button 
-                  onClick={(e) => {
-                    const input = e.target.previousSibling.previousSibling;
-                    if (input.value.trim()) {
-                      playRetroClickSound();
-                      handleSaintSend(input.value.trim());
-                      input.value = '';
-                    }
-                  }}
-                  disabled={distortionIsLoading || distortionIsListening}
+                  onClick={submitSaintMessage}
+                  disabled={distortionIsLoading || distortionIsListening || playerSpeaking || !distortionInput.trim()}
                   className="px-4 bg-[#451414] text-amber-200 border-2 border-amber-500 text-xs font-bold font-pixel-body hover:bg-[#5c1a1a] rounded-none transition disabled:opacity-50"
                 >
                   SEND
@@ -3026,10 +3157,18 @@ const ReframeGame = ({ onExit }) => {
                   <button 
                     onClick={() => {
                       playRetroClickSound();
+                      saintRequestIdRef.current += 1;
+                      if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+                      if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+                      setPlayerSpeaking(false);
+                      setMonkSpeaking(false);
+                      setDistortionIsLoading(false);
+                      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                       setDistortionDialogueOpen(false);
                       // Reset states
                       setDistortionSessionActive(false);
                       setDistortionSpeaker("Saint");
+                      setDistortionInput("");
                       setDistortionInputPlaceholder("Type what is bothering you...");
                       setDistortionAcknowledgment("");
                       setDistortionValidation("");
