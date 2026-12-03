@@ -282,12 +282,17 @@ const ReframeGame = ({ onExit }) => {
   const [kingSpriteLoaded, setKingSpriteLoaded] = useState(false);
   const [processedKingSprite, setProcessedKingSprite] = useState(null);
 
-  // Rain weather particles reference
+  // Rain weather particles & splashes reference
   const rainParticles = useRef([]);
+  const rainSplashes = useRef([]);
 
-  // Web Audio Rain Loop Refs
-  const rainSourceRef = useRef(null);
-  const audioCtxRef = useRef(null);
+  // Normalized Real Storm Audio Refs (rain_ambient.mp3 + thunder_crack.mp3 + rolling_thunder.mp3)
+  const rainAudioRef = useRef(null);
+  const crackAudioRef = useRef(null);
+  const rumbleAudioRef = useRef(null);
+  const thunderPrimedRef = useRef(false);
+  const thunderDelayTimeoutRef = useRef(null);
+  const thunderDuckTimeoutRef = useRef(null);
 
   // Canvas viewport resize states
   const [canvasDimensions, setCanvasDimensions] = useState({
@@ -527,7 +532,11 @@ const ReframeGame = ({ onExit }) => {
   const animationFrameId = useRef(null);
   const lastTime = useRef(0);
   const flashAlpha = useRef(0);
-  const lastThunderTime = useRef(0);
+  const lightningTimerRef = useRef(-1); // Elapsed seconds within active multi-pulse blink (-1 = idle)
+  const lightningBoltsRef = useRef(null); // Procedural jagged bolt segments + cloud flash origin
+  const lastThunderTime = useRef(-10000);
+  const nextLightningAtRef = useRef(0);
+  const stormStartTriggerPendingRef = useRef(false);
   const transitionAlpha = useRef(0);
   const chatEndRef = useRef(null);
 
@@ -545,127 +554,208 @@ const ReframeGame = ({ onExit }) => {
     return () => window.removeEventListener('resize', handleResize);
   }, [stage]);
 
-  // Synthesize realistic thunder cracks and rumbles procedurally using Web Audio API low-frequency noise
+  const THUNDER_INTERVAL_MS = 30000; // Exact 30 seconds between thunder strikes while rain plays continuously
+
+  const ensureStormAudioElements = () => {
+    if (typeof Audio === 'undefined') return false;
+    if (!rainAudioRef.current) {
+      const rain = new Audio('/sounds/rain_ambient.mp3');
+      rain.loop = true;
+      rain.preload = 'auto';
+      rain.volume = 0.45;
+      rainAudioRef.current = rain;
+    }
+    if (!crackAudioRef.current) {
+      const crack = new Audio('/sounds/thunder_crack.mp3');
+      crack.preload = 'auto';
+      crack.volume = 0.85;
+      crackAudioRef.current = crack;
+    }
+    if (!rumbleAudioRef.current) {
+      const rumble = new Audio('/sounds/rolling_thunder.mp3');
+      rumble.preload = 'auto';
+      rumble.volume = 0.90;
+      rumbleAudioRef.current = rumble;
+    }
+    return true;
+  };
+
+  // Generate jagged branching lightning bolt & storm-cloud anchor for the current strike
+  const generateLightningBolt = (room) => {
+    const startX = room === 'rooftop'
+      ? 610 + Math.random() * 135
+      : 160 + Math.random() * 480;
+    const endY = room === 'rooftop'
+      ? 115 + Math.random() * 52
+      : 95 + Math.random() * 45;
+
+    const buildChain = (x0, y0, targetY, steps, spread, dxBias = 0) => {
+      const pts = [{ x: x0, y: y0 }];
+      let cx = x0;
+      const dy = (targetY - y0) / steps;
+      for (let i = 1; i <= steps; i++) {
+        cx += (Math.random() - 0.5) * spread + dxBias;
+        pts.push({ x: cx, y: y0 + dy * i });
+      }
+      return pts;
+    };
+
+    const main = buildChain(startX, 0, endY, 9, 26, (Math.random() - 0.5) * 8);
+    const branches = [];
+    for (let i = 2; i <= 5; i += 2) {
+      if (main[i] && Math.random() < 0.85) {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        branches.push(buildChain(main[i].x, main[i].y, Math.min(endY + 18, main[i].y + 42), 4, 16, dir * 10));
+      }
+    }
+    return { originX: startX, originY: Math.min(95, endY * 0.65), main, branches };
+  };
+
+  // Multi-pulse lightning light-blink envelope synced 1:1 with thunder_crack + rolling_thunder
+  const evaluateLightningBlinkAlpha = (elapsed) => {
+    if (elapsed < 0 || elapsed >= 0.90) return 0;
+    if (elapsed < 0.08) return 0.92 - (elapsed / 0.08) * 0.72;          // Blink 1 crisp strike
+    if (elapsed < 0.13) return 0.14;                                     // Brief dark beat
+    if (elapsed < 0.27) return 1.00 - ((elapsed - 0.13) / 0.14) * 0.70;  // Blink 2 brightest flash
+    if (elapsed < 0.37) return 0.58 - ((elapsed - 0.27) / 0.10) * 0.36;  // Blink 3 after-flicker
+    return Math.max(0, 0.22 * (1 - (elapsed - 0.37) / 0.53));            // Sky cloud fade
+  };
+
+  // Play real normalized MP3 thunder (thunder_crack.mp3 + rolling_thunder.mp3) synced to lightning blinks
   const triggerThunderAudio = () => {
     try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      const ctx = audioCtxRef.current || new AudioContext();
-      
-      const bufferSize = ctx.sampleRate * 2.5; // 2.5 seconds rumble
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = Math.random() * 2 - 1;
+      if (!ensureStormAudioElements()) return;
+      const crack = crackAudioRef.current;
+      const rumble = rumbleAudioRef.current;
+      const rain = rainAudioRef.current;
+
+      if (thunderDelayTimeoutRef.current) {
+        clearTimeout(thunderDelayTimeoutRef.current);
+        thunderDelayTimeoutRef.current = null;
       }
-      
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-      
-      // Resonant Lowpass Filter to create the deep boom/rumble
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(120, ctx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(12, ctx.currentTime + 2.3);
-      filter.Q.value = 4.0;
-      
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0, ctx.currentTime);
-      // Lightning strike crack peak
-      gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 2.4);
-      
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      
-      noise.start();
+      if (thunderDuckTimeoutRef.current) {
+        clearTimeout(thunderDuckTimeoutRef.current);
+        thunderDuckTimeoutRef.current = null;
+      }
+
+      if (crack) {
+        crack.muted = false;
+        crack.volume = 0.85;
+        crack.currentTime = 0;
+        crack.play().catch(() => {});
+      }
+
+      if (rumble) {
+        thunderDelayTimeoutRef.current = setTimeout(() => {
+          rumble.muted = false;
+          rumble.volume = 0.90;
+          rumble.currentTime = 0;
+          rumble.play().catch(() => {});
+        }, 120);
+      }
+
+      // Gently lower rain volume while thunderclaps boom so thunder rings clearly, then restore
+      if (rain) {
+        rain.volume = 0.28;
+        thunderDuckTimeoutRef.current = setTimeout(() => {
+          if (rainAudioRef.current) rainAudioRef.current.volume = 0.45;
+        }, 7000);
+      }
     } catch (e) {
-      console.warn("Thunder sound generation failed:", e);
+      console.warn("Thunder sound playback failed:", e);
     }
   };
 
-  // Audio rain looping control (Only playing when outside on the rooftop or courtyard)
-  const startRainAudio = () => {
+  // Start & keep continuous real rooftop rain looping while outdoors (rooftop / outside)
+  const startRainAudio = (fromUserGesture = false) => {
     if (currentRoom !== 'rooftop' && currentRoom !== 'outside') return; // Pause/mute indoors
     try {
-      if (rainSourceRef.current) return; // Already running
+      if (!ensureStormAudioElements()) return;
+      const rain = rainAudioRef.current;
+      const crack = crackAudioRef.current;
+      const rumble = rumbleAudioRef.current;
 
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      const audioContext = new AudioContext();
-      audioCtxRef.current = audioContext;
-
-      // Create white noise buffer
-      const bufferSize = 2 * audioContext.sampleRate;
-      const noiseBuffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
-      const output = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        output[i] = Math.random() * 2 - 1;
+      if (rain.paused) {
+        rain.muted = false;
+        rain.volume = 0.45;
+        rain.play().then(() => {
+          if (stormStartTriggerPendingRef.current) {
+            stormStartTriggerPendingRef.current = false;
+            lastThunderTime.current = -THUNDER_INTERVAL_MS;
+            nextLightningAtRef.current = performance.now() + THUNDER_INTERVAL_MS;
+          }
+        }).catch(() => {});
       }
 
-      const whiteNoise = audioContext.createBufferSource();
-      whiteNoise.buffer = noiseBuffer;
-      whiteNoise.loop = true;
-
-      // Filter to shape static white noise into gentle soft rain/wind sound
-      const filter = audioContext.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 850;
-
-      const gain = audioContext.createGain();
-      gain.gain.value = 0.08; // Translucent soft rain background loop
-
-      whiteNoise.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioContext.destination);
-
-      whiteNoise.start();
-      rainSourceRef.current = whiteNoise;
+      // Unlock thunder HTMLAudioElements on the first user gesture so 30s interval strikes play reliably
+      if (fromUserGesture && !thunderPrimedRef.current) {
+        thunderPrimedRef.current = true;
+        [crack, rumble].forEach((el) => {
+          if (!el) return;
+          el.muted = true;
+          el.play().then(() => {
+            el.pause();
+            el.currentTime = 0;
+            el.muted = false;
+          }).catch(() => {
+            el.muted = false;
+          });
+        });
+        if (stormStartTriggerPendingRef.current) {
+          stormStartTriggerPendingRef.current = false;
+          lastThunderTime.current = -THUNDER_INTERVAL_MS;
+          nextLightningAtRef.current = performance.now() + THUNDER_INTERVAL_MS;
+        }
+      }
     } catch (e) {
-      console.warn("Audio context failed to start:", e);
+      console.warn("Rain audio failed to start:", e);
     }
   };
 
   const stopRainAudio = () => {
-    if (rainSourceRef.current) {
-      try {
-        rainSourceRef.current.stop();
-      } catch (e) {}
-      rainSourceRef.current = null;
+    if (thunderDelayTimeoutRef.current) {
+      clearTimeout(thunderDelayTimeoutRef.current);
+      thunderDelayTimeoutRef.current = null;
     }
-    if (audioCtxRef.current) {
-      try {
-        audioCtxRef.current.close();
-      } catch (e) {}
-      audioCtxRef.current = null;
+    if (thunderDuckTimeoutRef.current) {
+      clearTimeout(thunderDuckTimeoutRef.current);
+      thunderDuckTimeoutRef.current = null;
     }
+    [rainAudioRef.current, crackAudioRef.current, rumbleAudioRef.current].forEach((el) => {
+      if (!el) return;
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch (e) {}
+    });
   };
 
-  // Manage rain audio loops dynamically during room transitions
-  useEffect(() => {
-    if (stage === 'select' && (currentRoom === 'rooftop' || currentRoom === 'outside')) {
-      startRainAudio();
-    } else {
-      stopRainAudio();
-    }
-  }, [currentRoom, stage]);
-
-  // Bind audio to user input interactions to support Chrome/Safari autoplay rules
+  // Manage real storm rain & browser audio unlock cleanly when outdoors (rooftop / outside)
   useEffect(() => {
     if (stage !== 'select' || (currentRoom !== 'rooftop' && currentRoom !== 'outside')) {
       stopRainAudio();
       return;
     }
 
-    const triggerPlay = () => {
-      startRainAudio();
+    stormStartTriggerPendingRef.current = true;
+    lastThunderTime.current = -THUNDER_INTERVAL_MS;
+    nextLightningAtRef.current = performance.now() + THUNDER_INTERVAL_MS;
+    startRainAudio(false);
+
+    const triggerUnlock = () => {
+      startRainAudio(true);
     };
 
-    window.addEventListener('click', triggerPlay);
-    window.addEventListener('keydown', triggerPlay);
+    window.addEventListener('pointerdown', triggerUnlock);
+    window.addEventListener('click', triggerUnlock);
+    window.addEventListener('keydown', triggerUnlock);
+    window.addEventListener('touchstart', triggerUnlock);
 
     return () => {
-      window.removeEventListener('click', triggerPlay);
-      window.removeEventListener('keydown', triggerPlay);
+      window.removeEventListener('pointerdown', triggerUnlock);
+      window.removeEventListener('click', triggerUnlock);
+      window.removeEventListener('keydown', triggerUnlock);
+      window.removeEventListener('touchstart', triggerUnlock);
       stopRainAudio();
     };
   }, [stage, currentRoom]);
@@ -1515,8 +1605,17 @@ const ReframeGame = ({ onExit }) => {
         }
       }
 
-      // Decay lightning flash
-      if (flashAlpha.current > 0) {
+      // Update multi-pulse lightning light-blink envelope
+      if (lightningTimerRef.current >= 0) {
+        lightningTimerRef.current += dt;
+        if (lightningTimerRef.current >= 0.90) {
+          lightningTimerRef.current = -1;
+          lightningBoltsRef.current = null;
+          flashAlpha.current = 0;
+        } else {
+          flashAlpha.current = evaluateLightningBlinkAlpha(lightningTimerRef.current);
+        }
+      } else if (flashAlpha.current > 0) {
         flashAlpha.current = Math.max(0, flashAlpha.current - dt * 2.0);
       }
 
@@ -1525,11 +1624,18 @@ const ReframeGame = ({ onExit }) => {
         transitionAlpha.current = Math.max(0, transitionAlpha.current - dt * 2.0);
       }
 
-      // Occasionally trigger procedural lightning strike (only when outdoors: rooftop or outside)
-      if (currentRoom === 'rooftop' || currentRoom === 'outside') {
-        if (Math.random() < 0.003 && (timestamp - lastThunderTime.current) > 5000) {
-          flashAlpha.current = 0.85;
+      // Trigger synchronized lightning bolt + thunderclap every 10 seconds outdoors
+      if ((currentRoom === 'rooftop' || currentRoom === 'outside') && !prefersReducedMotion) {
+        if (
+          lightningTimerRef.current < 0 &&
+          timestamp >= nextLightningAtRef.current &&
+          (timestamp - lastThunderTime.current) >= THUNDER_INTERVAL_MS
+        ) {
+          lightningTimerRef.current = 0;
+          lightningBoltsRef.current = generateLightningBolt(currentRoom);
+          flashAlpha.current = evaluateLightningBlinkAlpha(0);
           lastThunderTime.current = timestamp;
+          nextLightningAtRef.current = timestamp + THUNDER_INTERVAL_MS;
           triggerThunderAudio();
         }
       }
@@ -1849,6 +1955,82 @@ const ReframeGame = ({ onExit }) => {
       const scaleY = canvas.height / 600;
       ctx.scale(scaleX, scaleY);
 
+      // Shared storm animation helper: layered rain streaks + rooftop/courtyard water splashes
+      const drawStormRain = (isRooftop) => {
+        if (prefersReducedMotion || rainParticles.current.length === 0) return;
+
+        const rainAlpha = 0.16 + flashAlpha.current * 0.28;
+        ctx.strokeStyle = `rgba(224, 242, 254, ${rainAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1.1;
+        rainParticles.current.forEach((p, idx) => {
+          const depthScale = idx % 3 === 0 ? 1.25 : 0.9;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - 2.4 * depthScale, p.y + p.len * depthScale);
+          ctx.stroke();
+
+          p.y += p.speed * depthScale * dt;
+          p.x -= (p.speed * 0.18) * depthScale * dt;
+
+          if (p.y > 600) {
+            p.y = -20;
+            p.x = Math.random() * 840;
+          }
+        });
+
+        // Animate elliptical splash ripples on wet stone / rooftop puddle
+        if (rainSplashes.current.length < 18 && Math.random() < 0.35) {
+          const sx = isRooftop ? (245 + Math.random() * 455) : (80 + Math.random() * 640);
+          const sy = isRooftop ? (330 + Math.random() * 235) : (360 + Math.random() * 210);
+          rainSplashes.current.push({ x: sx, y: sy, r: 1, maxR: 5 + Math.random() * 5, alpha: 0.45 });
+        }
+
+        const nextSplashes = [];
+        rainSplashes.current.forEach((sp) => {
+          sp.r += dt * 18;
+          sp.alpha -= dt * 1.15;
+          if (sp.alpha > 0.02 && sp.r < sp.maxR) {
+            ctx.strokeStyle = `rgba(186, 230, 253, ${(sp.alpha + flashAlpha.current * 0.25).toFixed(3)})`;
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.ellipse(sp.x, sp.y, sp.r, sp.r * 0.38, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            nextSplashes.push(sp);
+          }
+        });
+        rainSplashes.current = nextSplashes;
+      };
+
+      const drawAnimatedLightningBolt = () => {
+        const bolt = lightningBoltsRef.current;
+        if (!bolt || flashAlpha.current <= 0.04) return;
+        const a = Math.min(1, flashAlpha.current * 1.1);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = '#7dd3fc';
+        ctx.shadowBlur = 18 * a;
+
+        const strokePath = (pts, width, color) => {
+          if (!pts || pts.length < 2) return;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.stroke();
+        };
+
+        // Main bolt + glowing electric halo + fork branches
+        strokePath(bolt.main, 4.8, `rgba(125, 211, 252, ${(a * 0.55).toFixed(3)})`);
+        strokePath(bolt.main, 1.8, `rgba(248, 250, 252, ${(a * 0.96).toFixed(3)})`);
+        bolt.branches.forEach((br) => {
+          strokePath(br, 2.8, `rgba(125, 211, 252, ${(a * 0.4).toFixed(3)})`);
+          strokePath(br, 1.0, `rgba(240, 249, 255, ${(a * 0.8).toFixed(3)})`);
+        });
+        ctx.restore();
+      };
+
       if (currentRoom === 'rooftop') {
         // Indian-style Rooftop rendering
         if (bgImageRef.current && bgLoaded) {
@@ -1858,25 +2040,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillRect(0, 0, 800, 600);
         }
 
-        // Draw Dynamic Weather Rain (rooftop only)
-        if (!prefersReducedMotion && rainParticles.current.length > 0) {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-          ctx.lineWidth = 1;
-          rainParticles.current.forEach((p) => {
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x - 2, p.y + p.len);
-            ctx.stroke();
-
-            p.y += p.speed * dt;
-            p.x -= (p.speed * 0.18) * dt;
-
-            if (p.y > 600) {
-              p.y = -20;
-              p.x = Math.random() * 800;
-            }
-          });
-        }
+        drawAnimatedLightningBolt();
+        drawStormRain(true);
       } else if (currentRoom === 'lobby') {
         // Ground Floor Lobby interior rendering
         if (lobbyBgRef.current && lobbyBgLoaded) {
@@ -1925,25 +2090,8 @@ const ReframeGame = ({ onExit }) => {
         ctx.fillText("TEMPLE", 630, 135);
         ctx.fillText("EXIT GAME", 400, 530);
 
-        // Draw Dynamic Weather Rain (outside courtyard has rain too!)
-        if (!prefersReducedMotion && rainParticles.current.length > 0) {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-          ctx.lineWidth = 1;
-          rainParticles.current.forEach((p) => {
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x - 2, p.y + p.len);
-            ctx.stroke();
-
-            p.y += p.speed * dt;
-            p.x -= (p.speed * 0.18) * dt;
-
-            if (p.y > 600) {
-              p.y = -20;
-              p.x = Math.random() * 800;
-            }
-          });
-        }
+        drawAnimatedLightningBolt();
+        drawStormRain(false);
       } else if (currentRoom === 'left_wing') {
         // Left Wing Lobby corridor interior rendering
         if (leftWingBgRef.current && leftWingBgLoaded) {
@@ -2268,9 +2416,28 @@ const ReframeGame = ({ onExit }) => {
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, 800, 600);
 
-      // Draw full-screen lightning flash overlay when active (outdoors)
+      // Draw synchronized lightning sky glow, puddle shimmer & atmospheric flash (outdoors)
       if (flashAlpha.current > 0 && (currentRoom === 'rooftop' || currentRoom === 'outside')) {
-        ctx.fillStyle = `rgba(224, 242, 254, ${flashAlpha.current * 0.6})`;
+        const bolt = lightningBoltsRef.current;
+        const glowX = bolt?.originX ?? 700;
+        const glowY = bolt?.originY ?? 85;
+        const skyGlow = ctx.createRadialGradient(glowX, glowY, 12, glowX, glowY, 270);
+        skyGlow.addColorStop(0, `rgba(224, 242, 254, ${(flashAlpha.current * 0.85).toFixed(3)})`);
+        skyGlow.addColorStop(0.45, `rgba(125, 211, 252, ${(flashAlpha.current * 0.35).toFixed(3)})`);
+        skyGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = skyGlow;
+        ctx.fillRect(0, 0, 800, 340);
+
+        if (currentRoom === 'rooftop') {
+          // Wet rooftop puddle shimmer synced with sky flash
+          const puddleGlow = ctx.createRadialGradient(555, 466, 6, 555, 466, 85);
+          puddleGlow.addColorStop(0, `rgba(224, 242, 254, ${(flashAlpha.current * 0.45).toFixed(3)})`);
+          puddleGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+          ctx.fillStyle = puddleGlow;
+          ctx.fillRect(460, 420, 195, 95);
+        }
+
+        ctx.fillStyle = `rgba(224, 242, 254, ${(flashAlpha.current * 0.44).toFixed(3)})`;
         ctx.fillRect(0, 0, 800, 600);
       }
 
