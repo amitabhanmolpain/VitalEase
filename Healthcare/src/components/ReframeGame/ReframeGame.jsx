@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { reframeAPI } from '../../services/reframeApi';
 import BreathingExercise from '../LifeQuest/Components/BreathingExercise';
+import { Player3DCharacter } from './Player3DCharacter';
 
 // Pre-generated pixel-art sprites hosted on Cloudinary
 const CHARACTER_SPRITES = {
@@ -240,9 +241,10 @@ const ReframeGame = ({ onExit }) => {
   const [processedSprites, setProcessedSprites] = useState({});
   const spriteImagesRef = useRef({});
 
-  // Depressed Player Sprite State
+  // Depressed Player Sprite State & 3D Model Ref
   const [processedPlayerSprite, setProcessedPlayerSprite] = useState(null);
   const playerImageRef = useRef(null);
+  const player3DRef = useRef(null);
 
   // Background Image States
   const bgImageRef = useRef(null);
@@ -306,6 +308,10 @@ const ReframeGame = ({ onExit }) => {
   const [receptionistDialogueOpen, setReceptionistDialogueOpen] = useState(false);
   const receptionistAudioRef = useRef(null);
   const [playerSpeaking, setPlayerSpeaking] = useState(false);
+  const playerSpeakingRef = useRef(false);
+  useEffect(() => {
+    playerSpeakingRef.current = playerSpeaking;
+  }, [playerSpeaking]);
   const lobbyMusicPlayerRef = useRef(null);
   const lobbyMusicContainerRef = useRef(null);
 
@@ -851,8 +857,11 @@ const ReframeGame = ({ onExit }) => {
       });
   }, []);
 
-  // Pre-process player (depressed bearded man) sprite
+  // Pre-process player (depressed bearded man) 2D fallback sprite & initialize 3D model
   useEffect(() => {
+    const player3D = new Player3DCharacter(null, 512);
+    player3DRef.current = player3D;
+
     const playerUrl = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784919026/reframe_game/reframe_game/sprite_depressed_man.jpg";
     makeImageTransparent(playerUrl)
       .then((src) => {
@@ -867,6 +876,13 @@ const ReframeGame = ({ onExit }) => {
         img.src = playerUrl;
         playerImageRef.current = img;
       });
+
+    return () => {
+      player3D.dispose();
+      if (player3DRef.current === player3D) {
+        player3DRef.current = null;
+      }
+    };
   }, []);
 
   // Initialize rain particles inside 800x600 coordinate bounds
@@ -1480,6 +1496,8 @@ const ReframeGame = ({ onExit }) => {
       }
 
       const move = player.current.speed * dt;
+      const prevX = player.current.x;
+      const prevY = player.current.y;
       let nextX = player.current.x + dx * move;
       let nextY = player.current.y + dy * move;
 
@@ -2158,17 +2176,18 @@ const ReframeGame = ({ onExit }) => {
         }
       }
 
-      // Draw player character sprite scaled dynamically based on room sizes (increased sizes)
-      let VISUAL_PLAYER_SIZE = 145;
+      // Draw player character sprite scaled proportionally across every room
+      let VISUAL_PLAYER_SIZE = 104;
       if (currentRoom === 'rooftop') {
         let scaleFactor = 1.0;
         if (player.current.x < 240) {
-          scaleFactor = 0.7 + ((player.current.x - 60) / 180) * 0.3;
-          scaleFactor = Math.max(0.7, Math.min(1.0, scaleFactor));
+          scaleFactor = 0.72 + ((player.current.x - 60) / 180) * 0.28;
+          scaleFactor = Math.max(0.72, Math.min(1.0, scaleFactor));
         }
-        VISUAL_PLAYER_SIZE = 145 * scaleFactor;
+        VISUAL_PLAYER_SIZE = 106 * scaleFactor;
       } else if (currentRoom === 'lobby') {
-        VISUAL_PLAYER_SIZE = 130;
+        const lobbyDepth = 0.88 + ((player.current.y - 130) / 380) * 0.18;
+        VISUAL_PLAYER_SIZE = 96 * Math.max(0.86, Math.min(1.06, lobbyDepth));
       } else if (currentRoom === 'outside') {
         let scaleFactor = 1.0;
         const px = player.current.x;
@@ -2186,23 +2205,51 @@ const ReframeGame = ({ onExit }) => {
           }
           scaleFactor = Math.max(0.6, Math.min(1.0, scaleFactor));
         }
-        VISUAL_PLAYER_SIZE = 145 * scaleFactor;
+        VISUAL_PLAYER_SIZE = 100 * scaleFactor;
       } else if (currentRoom === 'left_wing' || currentRoom === 'left_wing_floor_2' || currentRoom === 'left_wing_floor_3') {
-        VISUAL_PLAYER_SIZE = 210;
+        VISUAL_PLAYER_SIZE = 112;
       } else if (currentRoom === 'temple_floor_1') {
-        VISUAL_PLAYER_SIZE = 180;
+        VISUAL_PLAYER_SIZE = 108;
       } else if (currentRoom === 'temple_floor_2') {
-        VISUAL_PLAYER_SIZE = 160;
+        VISUAL_PLAYER_SIZE = 102;
       } else {
-        VISUAL_PLAYER_SIZE = 135;
+        VISUAL_PLAYER_SIZE = 96;
       }
-      if (playerImageRef.current && playerImageRef.current.complete) {
+      const actuallyMoved =
+        Math.abs(player.current.x - prevX) > 0.01 ||
+        Math.abs(player.current.y - prevY) > 0.01;
+      const canvas3D = player3DRef.current?.updateAndRender({
+        dx,
+        dy,
+        dt,
+        isMoving: actuallyMoved,
+        isSpeaking: playerSpeakingRef.current,
+        reducedMotion: prefersReducedMotion
+      });
+
+      // Keep crisp sturdy Image-2 proportions across screen aspect ratios
+      const aspectFix = Math.min(1.02, Math.max(0.90, (scaleY / scaleX) * 1.20));
+      const drawW = VISUAL_PLAYER_SIZE * aspectFix;
+      const drawH = VISUAL_PLAYER_SIZE;
+
+      if (canvas3D) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          canvas3D,
+          player.current.x - drawW / 2,
+          player.current.y - drawH / 2,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      } else if (playerImageRef.current && playerImageRef.current.complete) {
         ctx.drawImage(
           playerImageRef.current,
-          player.current.x - VISUAL_PLAYER_SIZE / 2,
-          player.current.y - VISUAL_PLAYER_SIZE / 2,
-          VISUAL_PLAYER_SIZE,
-          VISUAL_PLAYER_SIZE
+          player.current.x - drawW / 2,
+          player.current.y - drawH / 2,
+          drawW,
+          drawH
         );
       } else {
         ctx.fillStyle = '#14b8a6';
