@@ -1,8 +1,32 @@
 import os
 import json
+import socket
+import http.client
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
+
+class _IPv4HTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection preferring IPv4 to avoid Windows IPv6 20s connect timeouts."""
+    def connect(self):
+        last_err = None
+        for af, socktype, proto, _, sa in socket.getaddrinfo(
+            self.host, self.port, socket.AF_INET, socket.SOCK_STREAM
+        ):
+            sock = None
+            try:
+                sock = socket.socket(af, socktype, proto)
+                sock.settimeout(self.timeout)
+                sock.connect(sa)
+                self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+                return
+            except OSError as err:
+                last_err = err
+                if sock is not None:
+                    sock.close()
+        if last_err is not None:
+            raise last_err
+        super().connect()
 
 class ReframeEvaluation(BaseModel):
     addresses_distortion: bool = Field(
@@ -20,16 +44,13 @@ class ReframeEvaluation(BaseModel):
 
 def call_groq_api(prompt: str, json_schema: dict = None) -> str:
     """
-    Calls the Groq Cloud API (openai/gpt-oss-20b) using standard HTTP urllib.
+    Calls the Groq Cloud API (openai/gpt-oss-20b) over IPv4 HTTPS.
     Falls back gracefully if GROQ_API_KEY is missing or invalid.
     """
     groq_key = os.environ.get("GROQ_API_KEY")
     if not groq_key:
         raise ValueError("GROQ_API_KEY not configured in environment")
 
-    import urllib.request
-    url = "https://api.groq.com/openai/v1/chat/completions"
-    
     payload = {
         "model": "openai/gpt-oss-20b",
         "messages": [
@@ -40,16 +61,22 @@ def call_groq_api(prompt: str, json_schema: dict = None) -> str:
     if json_schema:
         payload["response_format"] = {"type": "json_object"}
 
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={
-        "Authorization": f"Bearer {groq_key}",
-        "Content-Type": "application/json",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-    })
-
-    with urllib.request.urlopen(req, timeout=10) as response:
-        res_json = json.loads(response.read().decode("utf-8"))
+    body = json.dumps(payload).encode("utf-8")
+    conn = _IPv4HTTPSConnection("api.groq.com", timeout=10)
+    try:
+        conn.request("POST", "/openai/v1/chat/completions", body=body, headers={
+            "Authorization": f"Bearer {groq_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        })
+        response = conn.getresponse()
+        raw = response.read().decode("utf-8")
+        if response.status >= 400:
+            raise RuntimeError(f"Groq API HTTP {response.status}: {raw}")
+        res_json = json.loads(raw)
         return res_json["choices"][0]["message"]["content"]
+    finally:
+        conn.close()
 
 def evaluate_reframe(distortion_type: str, monster_statement: str, player_reframe: str) -> dict:
     """
@@ -109,21 +136,30 @@ def generate_receptionist_response(player_statement: str) -> str:
     Generates a warm, in-character response from Mira the receptionist using Groq API.
     """
     prompt = f"""
-You are Mira, the warm and welcoming receptionist of the Reframe Castle.
-The player is a seeker exploring the castle or dealing with difficult emotions.
-They have just typed: "{player_statement}"
+You are Mira, the warm, empathetic, and knowledgeable receptionist of Reframe Castle — an interactive mental wellness and CBT thought-reframing sanctuary.
+The player (a seeker) is standing at your lobby desk and just said:
+"{player_statement}"
 
-Respond to them in character as Mira:
-- Keep the response short (1-2 sentences), warm, and supportive.
+World guide (use only when relevant to what the player asked or shared):
+- Lobby Reflection Suites (doors on the left and right walls of this lobby): private rooms for reframing specific thought patterns — Catastrophizing (upper-left), Black & White Thinking (lower-left), Mind Reading (upper-right), and Overgeneralization / the Grounded Affirmation Saint in Room 103 (lower-right).
+- Sacred Temple (courtyard right): meet the Temple Monk for PTSD/trauma meditation (Floor 1) and guided breathing exercises for anxiety (Floor 2).
+- Left Wing Palace (courtyard left): a calming retreat with the Magical Radio on Floor 2 (soothing music channels for burnout, stress, or fatigue) and the Royal Library on Floor 3.
+
+Instructions:
+- Directly answer the player's specific message, question, or concern first. Do NOT give a generic welcome speech or ignore what they typed.
+- Keep your reply concise (1 to 3 short sentences), warm, natural, and conversational — it will be read aloud via text-to-speech.
+- Do not use markdown, bullet points, emojis, or surrounding quotation marks.
 - Do not be clinical, diagnostic, or preachy.
-- Direct them gently to explore the lobby, meet the monk in the temple, or enter one of the reflection suites on the left to begin reframing their thoughts.
+- If they ask where to go or share an emotional struggle where one of the castle spaces would genuinely help, briefly mention the most fitting space; otherwise just answer their question or respond warmly to what they said.
 """
     # Primary: Try Groq API
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         try:
             print("[Groq API] Generating Mira response via GROQ_API_KEY...")
-            return call_groq_api(prompt).strip()
+            reply = call_groq_api(prompt).strip().strip('"').strip("'")
+            if reply:
+                return reply
         except Exception as groq_err:
             print(f"[Groq API Exception in Mira Response] Error: {groq_err}")
 
@@ -135,11 +171,13 @@ Respond to them in character as Mira:
                 model='gemini-2.0-flash',
                 contents=prompt,
             )
-            return response.text.strip()
+            reply = response.text.strip().strip('"').strip("'")
+            if reply:
+                return reply
         except Exception as e:
             print(f"[Gemini API Failure in Mira Response] Error: {e}")
 
-    return "I understand. Take your time to look around, or step into one of the reflection rooms on the left to start reframing."
+    return "I hear you. Take a gentle breath—we can take things one step at a time, and if you'd like, you can explore the reflection suites here in the lobby or visit the temple monk."
 
 class ScenarioOption(BaseModel):
     text: str = Field(description="The response option text.")

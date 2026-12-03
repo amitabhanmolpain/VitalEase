@@ -295,9 +295,13 @@ const ReframeGame = ({ onExit }) => {
 
   // Receptionist NPC States
   const [receptionistSpeaking, setReceptionistSpeaking] = useState(false);
+  const [receptionistThinking, setReceptionistThinking] = useState(false);
   const [receptionistSubtitle, setReceptionistSubtitle] = useState("");
+  const [receptionistInput, setReceptionistInput] = useState("");
   const [canvasCursor, setCanvasCursor] = useState('default');
   const receptionistTimeoutRef = useRef(null);
+  const playerTimeoutRef = useRef(null);
+  const receptionistRequestIdRef = useRef(0);
   const hasTriggeredSpeech = useRef(false);
   const [receptionistDialogueOpen, setReceptionistDialogueOpen] = useState(false);
   const receptionistAudioRef = useRef(null);
@@ -885,6 +889,13 @@ const ReframeGame = ({ onExit }) => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         playRetroClickSound();
+        receptionistRequestIdRef.current += 1;
+        if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+        if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+        setReceptionistThinking(false);
+        setReceptionistSpeaking(false);
+        setPlayerSpeaking(false);
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         setDistortionDialogueOpen(false);
         setReceptionistDialogueOpen(false);
         setMonkDialogueOpen(false);
@@ -942,12 +953,17 @@ const ReframeGame = ({ onExit }) => {
     }
     return () => {
       if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+      if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
     };
   }, []);
 
   const fallbackWebSpeech = (textToSpeak = "How can I help you today?") => {
+    if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       
       const getIndianFemaleVoice = () => {
@@ -963,19 +979,25 @@ const ReframeGame = ({ onExit }) => {
       utterance.voice = getIndianFemaleVoice();
 
       utterance.onend = () => {
+        if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         setReceptionistSpeaking(false);
       };
 
       utterance.onerror = () => {
+        if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         setReceptionistSpeaking(false);
       };
 
       setReceptionistSpeaking(true);
+      // Safety fallback in case Chrome drops speechSynthesis onend
+      receptionistTimeoutRef.current = setTimeout(() => {
+        setReceptionistSpeaking(false);
+      }, Math.max(8000, textToSpeak.length * 100));
       setTimeout(() => {
         window.speechSynthesis.speak(utterance);
       }, 50);
     } else {
-      if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+      setReceptionistSpeaking(true);
       receptionistTimeoutRef.current = setTimeout(() => {
         setReceptionistSpeaking(false);
       }, 3000);
@@ -1013,8 +1035,21 @@ const ReframeGame = ({ onExit }) => {
   };
 
   const fallbackPlayerWebSpeech = (textToSpeak, onEnd) => {
+    if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+      setPlayerSpeaking(false);
+      if (onEnd) onEnd();
+    };
+
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       
       const getMaleVoice = () => {
@@ -1031,24 +1066,17 @@ const ReframeGame = ({ onExit }) => {
       utterance.rate = 1.0;  // Normal conversational speed
       utterance.pitch = 1.15; // Youthful and clear male pitch (distinct from deep monk)
 
-      utterance.onend = () => {
-        setPlayerSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      utterance.onerror = () => {
-        setPlayerSpeaking(false);
-        if (onEnd) onEnd();
-      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
       setPlayerSpeaking(true);
+      // Safety fallback in case browser drops speechSynthesis onend
+      playerTimeoutRef.current = setTimeout(finish, Math.max(4000, textToSpeak.length * 100));
       setTimeout(() => {
         window.speechSynthesis.speak(utterance);
       }, 50);
     } else {
       setPlayerSpeaking(true);
-      setTimeout(() => {
-        setPlayerSpeaking(false);
-        if (onEnd) onEnd();
-      }, 2000);
+      playerTimeoutRef.current = setTimeout(finish, 2000);
     }
   };
 
@@ -1067,39 +1095,72 @@ const ReframeGame = ({ onExit }) => {
     }, 2500);
   };
 
-  const handleReceptionistChoice = (choiceText) => {
-    console.log("Selected/sent choice:", choiceText);
-    triggerPlayerSpeech(choiceText, async () => {
-      let reply = "";
-      const lower = choiceText.toLowerCase();
-      if (lower.includes("emotional")) {
-        reply = "Go to the room 103";
-      } else if (lower.includes("ptsd")) {
-        reply = "Please meet the monk in the temple he has the solution of your problem";
-      } else if (lower.includes("really")) {
-        reply = "I am Mira. I welcome seekers to the Reframe Castle.";
-      } else if (lower.includes("burnout") || lower.includes("tired")) {
-        reply = "Go to the left wing palace you will surely feel relaxed.";
-      } else if (lower.includes("help")) {
-        reply = "To clean your mind, step into the reflection doorways on the left.";
-      }
+  const handleReceptionistChoice = async (choiceText, isPreset = false) => {
+    const trimmedText = choiceText.trim();
+    if (!trimmedText || receptionistThinking || playerSpeaking) return;
+    console.log("Selected/sent choice:", trimmedText, { isPreset });
 
-      if (reply) {
-        setReceptionistSpeaking(false);
-        triggerReceptionistSpeech(reply);
-      } else {
-        // Don't show speaking ring/bubble while waiting for AI — just silently fetch
-        setReceptionistSpeaking(false);
-        setReceptionistSubtitle("");
-        try {
-          const res = await reframeAPI.respondReceptionist(choiceText);
-          triggerReceptionistSpeech(res.response);
-        } catch (err) {
-          console.error("Lobby AI Error:", err);
-          triggerReceptionistSpeech("I understand. Take your time to look around, or step into one of the reflection rooms on the left to start reframing.");
+    const reqId = ++receptionistRequestIdRef.current;
+
+    if (isPreset) {
+      setReceptionistSpeaking(false);
+      setReceptionistThinking(false);
+      triggerPlayerSpeech(trimmedText, () => {
+        if (receptionistRequestIdRef.current !== reqId) return;
+        let reply = "";
+        const lower = trimmedText.toLowerCase();
+        if (lower.includes("emotional")) {
+          reply = "Go to the room 103";
+        } else if (lower.includes("ptsd")) {
+          reply = "Please meet the monk in the temple he has the solution of your problem";
+        } else if (lower.includes("really")) {
+          reply = "I am Mira. I welcome seekers to the Reframe Castle.";
+        } else if (lower.includes("burnout") || lower.includes("tired")) {
+          reply = "Go to the left wing palace you will surely feel relaxed.";
+        } else if (lower.includes("help")) {
+          reply = "To clean your mind, step into the reflection doorways on the left.";
         }
-      }
+
+        setReceptionistSpeaking(false);
+        triggerReceptionistSpeech(reply || "How can I help you today?");
+      });
+      return;
+    }
+
+    // Typed free-form message:
+    // 1. Start AI request immediately in background so response is fast
+    // 2. Main character ("You") speaks the typed message first
+    // 3. Then Mira shows "Thinking..." in the box and speaks out her reply
+    setReceptionistSpeaking(false);
+    setReceptionistThinking(false);
+
+    const aiPromise = reframeAPI.respondReceptionist(trimmedText)
+      .then((res) => ({ ok: true, response: res?.response }))
+      .catch((err) => {
+        console.error("Lobby AI Error:", err);
+        return {
+          ok: false,
+          response: "I hear you. Let's take a gentle breath together—feel free to ask me anything else or explore the rooms nearby."
+        };
+      });
+
+    triggerPlayerSpeech(trimmedText, async () => {
+      if (receptionistRequestIdRef.current !== reqId) return;
+      setReceptionistThinking(true);
+      const minThinkDelay = new Promise((resolve) => setTimeout(resolve, 400));
+      const [aiResult] = await Promise.all([aiPromise, minThinkDelay]);
+      if (receptionistRequestIdRef.current !== reqId) return;
+      setReceptionistThinking(false);
+      triggerReceptionistSpeech(aiResult.response || "I hear you. How can I help you feel more at ease?");
     });
+  };
+
+  const submitReceptionistMessage = () => {
+    const trimmed = receptionistInput.trim();
+    if (!trimmed || receptionistThinking || playerSpeaking) return;
+    playRetroClickSound();
+    setReceptionistInput("");
+    handleReceptionistChoice(trimmed, false);
   };
 
   const fallbackMonkWebSpeech = (textToSpeak = "What do you want?") => {
@@ -1461,6 +1522,15 @@ const ReframeGame = ({ onExit }) => {
           }
         } else {
           // Reset trigger when the player walks away
+          if (hasTriggeredSpeech.current) {
+            receptionistRequestIdRef.current += 1;
+            if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+            if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+            setReceptionistThinking(false);
+            setReceptionistSpeaking(false);
+            setPlayerSpeaking(false);
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          }
           hasTriggeredSpeech.current = false;
           setReceptionistDialogueOpen(false);
         }
@@ -2418,7 +2488,8 @@ const ReframeGame = ({ onExit }) => {
                       triggerReceptionistSpeech(receptionistSubtitle || "How can I help you today?");
                     }
                   }}
-                  className="px-2 py-1 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-amber-200 transition rounded-none font-bold text-sm"
+                  disabled={receptionistThinking}
+                  className="px-2 py-1 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-amber-200 transition rounded-none font-bold text-sm disabled:opacity-50"
                   title="Play/Replay audio"
                 >
                   🔊
@@ -2426,6 +2497,13 @@ const ReframeGame = ({ onExit }) => {
                 <button 
                   onClick={() => {
                     playRetroClickSound();
+                    receptionistRequestIdRef.current += 1;
+                    if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+                    if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+                    setReceptionistThinking(false);
+                    setReceptionistSpeaking(false);
+                    setPlayerSpeaking(false);
+                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                     setReceptionistDialogueOpen(false);
                   }}
                   className="px-3 py-1 bg-slate-950 text-white border-2 border-amber-500 font-pixel-body text-[10px] hover:bg-slate-800 transition rounded-none"
@@ -2437,13 +2515,24 @@ const ReframeGame = ({ onExit }) => {
 
             {/* Main dialogue speech text (Text is larger) */}
             <div className="py-1">
-              <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                "{receptionistSubtitle || "How can I help you today?"}"
-              </p>
-              {(receptionistSpeaking || playerSpeaking) && (
-                <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
-                  &gt; SPEAKING...
-                </span>
+              {receptionistThinking ? (
+                <div className="flex items-center gap-2 py-1">
+                  <Loader2 className="animate-spin w-4 h-4 text-teal-400" />
+                  <span className="text-sm font-semibold font-pixel-body text-teal-300 animate-pulse">
+                    Thinking...
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
+                    "{receptionistSubtitle || "How can I help you today?"}"
+                  </p>
+                  {(receptionistSpeaking || playerSpeaking) && (
+                    <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
+                      &gt; SPEAKING...
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
@@ -2452,45 +2541,50 @@ const ReframeGame = ({ onExit }) => {
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("Who are you, really?");
+                  handleReceptionistChoice("Who are you, really?", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 1. Who are you, really?
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I am facing burnout and very tired.");
+                  handleReceptionistChoice("I am facing burnout and very tired.", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 2. I am facing burnout and very tired.
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I need your help.");
+                  handleReceptionistChoice("I need your help.", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 3. I need your help.
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I'm suffering from PTSD");
+                  handleReceptionistChoice("I'm suffering from PTSD", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 4. I'm suffering from PTSD
               </button>
               <button 
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I'm suffering from emotional disorder");
+                  handleReceptionistChoice("I'm suffering from emotional disorder", true);
                 }}
-                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 5. I'm suffering from emotional disorder
               </button>
@@ -2500,28 +2594,21 @@ const ReframeGame = ({ onExit }) => {
             <div className="flex gap-2 mt-1">
               <input 
                 type="text"
-                placeholder="Say anything to Mira..."
-                className="flex-1 bg-[#2a1740] border-2 border-amber-500 px-3 py-1.5 text-xs font-pixel-body focus:outline-none rounded-none text-amber-100 placeholder:text-amber-300/40"
+                value={receptionistInput}
+                onChange={(e) => setReceptionistInput(e.target.value)}
+                placeholder={receptionistThinking ? "Mira is thinking..." : "Say anything to Mira..."}
+                disabled={receptionistThinking || playerSpeaking}
+                className="flex-1 bg-[#2a1740] border-2 border-amber-500 px-3 py-1.5 text-xs font-pixel-body focus:outline-none rounded-none text-amber-100 placeholder:text-amber-300/40 disabled:opacity-50"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    if (e.target.value.trim()) {
-                      playRetroClickSound();
-                      handleReceptionistChoice(e.target.value.trim());
-                      e.target.value = '';
-                    }
+                    submitReceptionistMessage();
                   }
                 }}
               />
               <button 
-                onClick={(e) => {
-                  const input = e.target.previousSibling;
-                  if (input.value.trim()) {
-                    playRetroClickSound();
-                    handleReceptionistChoice(input.value.trim());
-                    input.value = '';
-                  }
-                }}
-                className="px-4 bg-[#2e1a47] text-amber-200 border-2 border-amber-500 text-xs font-bold font-pixel-body hover:bg-[#3f2560] rounded-none transition"
+                onClick={submitReceptionistMessage}
+                disabled={receptionistThinking || playerSpeaking || !receptionistInput.trim()}
+                className="px-4 bg-[#2e1a47] text-amber-200 border-2 border-amber-500 text-xs font-bold font-pixel-body hover:bg-[#3f2560] rounded-none transition disabled:opacity-50"
               >
                 SEND
               </button>
