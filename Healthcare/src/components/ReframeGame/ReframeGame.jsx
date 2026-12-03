@@ -174,53 +174,6 @@ const makeBlackTransparent = (imgUrl) => {
   });
 };
 
-const drawSpeechBubble = (ctx, text, x, y) => {
-  ctx.save();
-  // Bubble body
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)'; // dark slate
-  ctx.strokeStyle = '#2dd4bf'; // teal border
-  ctx.lineWidth = 1.5;
-  
-  const w = 240;
-  const h = 40;
-  const rx = x;
-  const ry = y;
-
-  // Draw box
-  ctx.beginPath();
-  if (ctx.roundRect) {
-    ctx.roundRect(rx, ry, w, h, 6);
-  } else {
-    ctx.rect(rx, ry, w, h);
-  }
-  ctx.fill();
-  ctx.stroke();
-
-  // Draw bubble pointer (pointing left towards the receptionist)
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-  ctx.beginPath();
-  ctx.moveTo(rx, ry + 15);
-  ctx.lineTo(rx - 8, ry + 20);
-  ctx.lineTo(rx, ry + 25);
-  ctx.closePath();
-  ctx.fill();
-  
-  ctx.strokeStyle = '#2dd4bf';
-  ctx.beginPath();
-  ctx.moveTo(rx, ry + 15);
-  ctx.lineTo(rx - 8, ry + 20);
-  ctx.lineTo(rx, ry + 25);
-  ctx.stroke();
-
-  // Render text
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '7px "Press Start 2P"';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, rx + w / 2, ry + h / 2);
-  ctx.restore();
-};
-
 const ReframeGame = ({ onExit }) => {
   const [stage, setStage] = useState('select'); // 'select', 'chat', 'settled'
   const [currentRoom, setCurrentRoom] = useState('rooftop'); // 'rooftop', 'lobby', 'distortion_room'
@@ -2056,22 +2009,6 @@ const ReframeGame = ({ onExit }) => {
         ctx.font = '8px "Press Start 2P"';
         ctx.textAlign = 'center';
         ctx.fillText("ROOFTOP", 420, 36);
-
-        // Visual speaking indicator (subtle glowing ring around the receptionist) — only when actively speaking real dialogue
-        if (receptionistSpeaking && receptionistSubtitle && receptionistSubtitle.length > 0) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(45, 212, 191, 0.6)';
-          ctx.lineWidth = 2;
-          ctx.shadowColor = '#2dd4bf';
-          ctx.shadowBlur = 10;
-          ctx.beginPath();
-          ctx.arc(210, 240, 35 + Math.sin(timestamp / 100) * 3, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-
-          // Draw the subtitle speech bubble near the receptionist
-          drawSpeechBubble(ctx, receptionistSubtitle, 260, 180);
-        }
       } else if (currentRoom === 'outside') {
         // Outside Courtyard rendering
         if (outsideBgRef.current && outsideBgLoaded) {
