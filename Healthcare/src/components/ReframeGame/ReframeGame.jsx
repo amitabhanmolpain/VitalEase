@@ -327,12 +327,15 @@ const ReframeGame = ({ onExit }) => {
   const [distortionSessionActive, setDistortionSessionActive] = useState(false);
   const [distortionSpeaker, setDistortionSpeaker] = useState("Saint"); // "Saint" or "You"
   const [distortionInputPlaceholder, setDistortionInputPlaceholder] = useState("Type what is bothering you...");
+  const [distortionInput, setDistortionInput] = useState("");
   const [distortionIsLoading, setDistortionIsLoading] = useState(false);
   const [distortionAcknowledgment, setDistortionAcknowledgment] = useState("");
   const [distortionValidation, setDistortionValidation] = useState("");
   const [distortionGroundedHope, setDistortionGroundedHope] = useState("");
   const [distortionIsCrisis, setDistortionIsCrisis] = useState(false);
   const [distortionIsListening, setDistortionIsListening] = useState(false);
+  const saintRequestIdRef = useRef(0);
+  const monkTimeoutRef = useRef(null);
 
   // Breathing Exercise states
   const [breathingExerciseActive, setBreathingExerciseActive] = useState(false);
@@ -890,11 +893,15 @@ const ReframeGame = ({ onExit }) => {
       if (e.key === 'Escape') {
         playRetroClickSound();
         receptionistRequestIdRef.current += 1;
+        saintRequestIdRef.current += 1;
         if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+        if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setReceptionistThinking(false);
         setReceptionistSpeaking(false);
         setPlayerSpeaking(false);
+        setMonkSpeaking(false);
+        setDistortionIsLoading(false);
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         setDistortionDialogueOpen(false);
         setReceptionistDialogueOpen(false);
@@ -954,6 +961,7 @@ const ReframeGame = ({ onExit }) => {
     return () => {
       if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
       if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+      if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
     };
   }, []);
 
@@ -1164,8 +1172,12 @@ const ReframeGame = ({ onExit }) => {
   };
 
   const fallbackMonkWebSpeech = (textToSpeak = "What do you want?") => {
+    if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       
       const getIndianMaleVoice = () => {
@@ -1180,22 +1192,27 @@ const ReframeGame = ({ onExit }) => {
       };
 
       utterance.voice = getIndianMaleVoice();
-      utterance.rate = 0.72; // Meditative, highly deliberate slow pacing (Monk signature)
-      utterance.pitch = 0.82; // Deeper, calm, and resonant tone (guarantees no mixup with player)
+      utterance.rate = 0.78; // Calm, clear therapist pacing
+      utterance.pitch = 0.85;
 
       utterance.onend = () => {
+        if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setMonkSpeaking(false);
       };
       utterance.onerror = () => {
+        if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setMonkSpeaking(false);
       };
       setMonkSpeaking(true);
+      monkTimeoutRef.current = setTimeout(() => {
+        setMonkSpeaking(false);
+      }, Math.max(10000, textToSpeak.length * 110));
       setTimeout(() => {
         window.speechSynthesis.speak(utterance);
       }, 50);
     } else {
       setMonkSpeaking(true);
-      setTimeout(() => {
+      monkTimeoutRef.current = setTimeout(() => {
         setMonkSpeaking(false);
       }, 3000);
     }
@@ -2286,54 +2303,71 @@ const ReframeGame = ({ onExit }) => {
   };
 
   const handleSaintSend = async (text) => {
-    if (!text.trim() || distortionIsLoading) return;
     const typedText = text.trim();
+    if (!typedText || distortionIsLoading || playerSpeaking) return;
 
-    // 1. Display Seeker's thought
+    const reqId = ++saintRequestIdRef.current;
+
+    // 1. Display Seeker's thought and start speaking it first
+    setMonkSpeaking(false);
     setDistortionSpeaker("You");
     setDistortionSubtitle(typedText);
-    setDistortionIsLoading(true);
     setDistortionAcknowledgment("");
     setDistortionValidation("");
     setDistortionGroundedHope("");
-    
-    // Play Seeker's voice
-    fallbackPlayerWebSpeech(typedText);
 
-    try {
-      // 2. Call Affirmation API
-      const response = await reframeAPI.respondAffirmation(typedText);
+    // 2. Kick off the 2-agent therapist affirmation API immediately in parallel
+    const aiPromise = reframeAPI.respondAffirmation(typedText)
+      .then((res) => ({ ok: true, data: res }))
+      .catch((err) => {
+        console.error("API Error in Saint Grounded Affirmation:", err);
+        return {
+          ok: false,
+          data: {
+            needs_human_support: false,
+            acknowledgment: "It is completely understandable to feel weighed down when thoughts like this show up.",
+            validation: "A hard thought is just a feeling passing through—it does not define who you are.",
+            grounded_hope: "I am doing my best right now, and I can take this one small step at a time.",
+            full_response: "It is completely understandable to feel weighed down when thoughts like this show up. A hard thought does not define you. Say this softly to yourself: I am doing my best right now, and I can take this one small step at a time."
+          }
+        };
+      });
 
-      setTimeout(() => {
-        setDistortionIsLoading(false);
-        setDistortionSpeaker("Saint");
+    // 3. Play Seeker's voice first, then switch to Saint Thinking -> Saint speaks positive affirmation
+    fallbackPlayerWebSpeech(typedText, async () => {
+      if (saintRequestIdRef.current !== reqId) return;
+      setDistortionSpeaker("Saint");
+      setDistortionIsLoading(true);
 
-        if (response.needs_human_support) {
-          // Crisis triggered
-          setDistortionSubtitle(response.message);
-          setDistortionIsCrisis(true);
-          fallbackMonkWebSpeech(response.message);
-        } else {
-          // Grounded Affirmation successfully returned
-          setDistortionSubtitle(response.full_response);
-          setDistortionAcknowledgment(response.acknowledgment);
-          setDistortionValidation(response.validation);
-          setDistortionGroundedHope(response.grounded_hope);
-          setDistortionSessionActive(true);
-          setDistortionInputPlaceholder("What else is bothering you my child?");
-          fallbackMonkWebSpeech(response.full_response);
-        }
-      }, 1500);
-    } catch (err) {
-      console.error("API Error in Saint Grounded Affirmation:", err);
-      setTimeout(() => {
-        setDistortionSpeaker("Saint");
-        setDistortionIsLoading(false);
-        const errorText = "I hear you, my child. Take a deep breath. Sometimes the mind feels clouded, but peace is always within reach. What else is on your mind?";
-        setDistortionSubtitle(errorText);
-        fallbackMonkWebSpeech(errorText);
-      }, 1500);
-    }
+      const minThinkDelay = new Promise((resolve) => setTimeout(resolve, 400));
+      const [{ data: response }] = await Promise.all([aiPromise, minThinkDelay]);
+      if (saintRequestIdRef.current !== reqId) return;
+
+      setDistortionIsLoading(false);
+
+      if (response.needs_human_support) {
+        setDistortionSubtitle(response.message);
+        setDistortionIsCrisis(true);
+        fallbackMonkWebSpeech(response.message);
+      } else {
+        const spokenText = response.full_response || response.grounded_hope;
+        setDistortionSubtitle(spokenText);
+        setDistortionAcknowledgment(response.acknowledgment);
+        setDistortionValidation(response.validation);
+        setDistortionGroundedHope(response.grounded_hope || response.positive_affirmation);
+        setDistortionSessionActive(true);
+        setDistortionInputPlaceholder("Share another thought if you'd like...");
+        fallbackMonkWebSpeech(spokenText);
+      }
+    });
+  };
+
+  const submitSaintMessage = () => {
+    const trimmed = distortionInput.trim();
+    if (!trimmed || distortionIsLoading || distortionIsListening || playerSpeaking) return;
+    playRetroClickSound();
+    setDistortionInput("");
+    handleSaintSend(trimmed);
   };
 
   const handleStartGame = (typeKey, initialThought = null) => {
@@ -2944,10 +2978,18 @@ const ReframeGame = ({ onExit }) => {
                 <button 
                   onClick={() => {
                     playRetroClickSound();
+                    saintRequestIdRef.current += 1;
+                    if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+                    if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+                    setPlayerSpeaking(false);
+                    setMonkSpeaking(false);
+                    setDistortionIsLoading(false);
+                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                     setDistortionDialogueOpen(false);
                     // Reset session on exit
                     setDistortionSessionActive(false);
                     setDistortionSpeaker("Saint");
+                    setDistortionInput("");
                     setDistortionInputPlaceholder("Type what is bothering you...");
                     setDistortionAcknowledgment("");
                     setDistortionValidation("");
@@ -2972,34 +3014,45 @@ const ReframeGame = ({ onExit }) => {
 
             {/* Main dialogue speech text */}
             <div className="py-1">
-              <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                "{distortionSubtitle || "What is bothering you my child?"}"
-              </p>
+              {distortionIsLoading ? (
+                <div className="flex items-center gap-2 py-1">
+                  <Loader2 className="animate-spin w-4 h-4 text-teal-400" />
+                  <span className="text-sm font-semibold font-pixel-body text-teal-300 animate-pulse">
+                    Thinking...
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
+                    "{distortionSubtitle || "What is bothering you my child?"}"
+                  </p>
+                  {(monkSpeaking || playerSpeaking) && (
+                    <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
+                      &gt; SPEAKING...
+                    </span>
+                  )}
+                </>
+              )}
 
               {/* Styled Grounded Affirmation Details Panel */}
-              {!distortionIsCrisis && distortionAcknowledgment && distortionSpeaker === 'Saint' && (
+              {!distortionIsLoading && !distortionIsCrisis && distortionAcknowledgment && distortionSpeaker === 'Saint' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3 pt-3 border-t border-amber-500/20 text-[10px] font-pixel-body">
                   <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-amber-400 font-bold uppercase tracking-wider">1. Acknowledged</span>
+                    <span className="text-amber-400 font-bold uppercase tracking-wider">1. Heard &amp; Understood</span>
                     <span className="text-amber-200/90 leading-normal">{distortionAcknowledgment}</span>
                   </div>
                   <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-teal-400 font-bold uppercase tracking-wider">2. Validated</span>
+                    <span className="text-teal-400 font-bold uppercase tracking-wider">2. Gentle Reframe</span>
                     <span className="text-teal-200/90 leading-normal">{distortionValidation}</span>
                   </div>
-                  <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-emerald-400 font-bold uppercase tracking-wider">3. Grounded Hope</span>
-                    <span className="text-emerald-200/90 leading-normal">{distortionGroundedHope}</span>
+                  <div className="bg-[#451414]/30 border border-emerald-500/40 p-2 flex flex-col gap-1 rounded-none">
+                    <span className="text-emerald-400 font-bold uppercase tracking-wider">3. Positive Affirmation</span>
+                    <span className="text-emerald-200 font-semibold leading-normal">{distortionGroundedHope}</span>
                   </div>
                 </div>
               )}
 
               {/* Status Indicators */}
-              {distortionIsLoading && (
-                <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 flex items-center gap-1 font-pixel-body">
-                  <Loader2 className="animate-spin w-3 h-3" /> THINKING...
-                </span>
-              )}
               {distortionIsListening && (
                 <span className="text-[9px] text-red-400 font-bold uppercase tracking-wider animate-pulse mt-2 flex items-center gap-1 font-pixel-body">
                   <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping inline-block mr-1"></span>
@@ -3062,16 +3115,14 @@ const ReframeGame = ({ onExit }) => {
               <div className="flex gap-2 mt-2 pt-2 border-t-2 border-amber-500/20 items-stretch">
                 <input 
                   type="text"
-                  placeholder={distortionInputPlaceholder}
-                  disabled={distortionIsLoading || distortionIsListening}
+                  value={distortionInput}
+                  onChange={(e) => setDistortionInput(e.target.value)}
+                  placeholder={distortionIsLoading ? "Saint is thinking..." : distortionInputPlaceholder}
+                  disabled={distortionIsLoading || distortionIsListening || playerSpeaking}
                   className="flex-1 bg-slate-950 border-2 border-amber-500 text-amber-100 px-3 py-1.5 text-xs font-mono rounded-none focus:outline-none focus:border-amber-400 disabled:opacity-50"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
-                      if (e.target.value.trim()) {
-                        playRetroClickSound();
-                        handleSaintSend(e.target.value.trim());
-                        e.target.value = '';
-                      }
+                      submitSaintMessage();
                     }
                   }}
                 />
@@ -3087,23 +3138,16 @@ const ReframeGame = ({ onExit }) => {
                       startSpeechRecognition();
                     }
                   }}
-                  disabled={distortionIsLoading}
-                  className={`px-3 border-2 flex items-center justify-center rounded-none transition ${distortionIsListening ? 'bg-red-800 text-white border-red-500 animate-pulse' : 'bg-slate-900 text-amber-400 border-amber-500 hover:bg-slate-800'}`}
+                  disabled={distortionIsLoading || playerSpeaking}
+                  className={`px-3 border-2 flex items-center justify-center rounded-none transition ${distortionIsListening ? 'bg-red-800 text-white border-red-500 animate-pulse' : 'bg-slate-900 text-amber-400 border-amber-500 hover:bg-slate-800'} disabled:opacity-50`}
                   title="Speak using microphone"
                 >
                   {distortionIsListening ? <MicOff size={14} /> : <Mic size={14} />}
                 </button>
 
                 <button 
-                  onClick={(e) => {
-                    const input = e.target.previousSibling.previousSibling;
-                    if (input.value.trim()) {
-                      playRetroClickSound();
-                      handleSaintSend(input.value.trim());
-                      input.value = '';
-                    }
-                  }}
-                  disabled={distortionIsLoading || distortionIsListening}
+                  onClick={submitSaintMessage}
+                  disabled={distortionIsLoading || distortionIsListening || playerSpeaking || !distortionInput.trim()}
                   className="px-4 bg-[#451414] text-amber-200 border-2 border-amber-500 text-xs font-bold font-pixel-body hover:bg-[#5c1a1a] rounded-none transition disabled:opacity-50"
                 >
                   SEND
@@ -3113,10 +3157,18 @@ const ReframeGame = ({ onExit }) => {
                   <button 
                     onClick={() => {
                       playRetroClickSound();
+                      saintRequestIdRef.current += 1;
+                      if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
+                      if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+                      setPlayerSpeaking(false);
+                      setMonkSpeaking(false);
+                      setDistortionIsLoading(false);
+                      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                       setDistortionDialogueOpen(false);
                       // Reset states
                       setDistortionSessionActive(false);
                       setDistortionSpeaker("Saint");
+                      setDistortionInput("");
                       setDistortionInputPlaceholder("Type what is bothering you...");
                       setDistortionAcknowledgment("");
                       setDistortionValidation("");
