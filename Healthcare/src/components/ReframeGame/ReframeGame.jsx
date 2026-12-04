@@ -17,6 +17,7 @@ import {
 import { reframeAPI } from '../../services/reframeApi';
 import BreathingExercise from '../LifeQuest/Components/BreathingExercise';
 import { Player3DCharacter } from './Player3DCharacter';
+import { Reception3DModel } from './Reception3DModel';
 
 // Pre-generated pixel-art sprites hosted on Cloudinary
 const CHARACTER_SPRITES = {
@@ -198,6 +199,7 @@ const ReframeGame = ({ onExit }) => {
   const [processedPlayerSprite, setProcessedPlayerSprite] = useState(null);
   const playerImageRef = useRef(null);
   const player3DRef = useRef(null);
+  const reception3DRef = useRef(null);
 
   // Background Image States
   const bgImageRef = useRef(null);
@@ -255,6 +257,10 @@ const ReframeGame = ({ onExit }) => {
 
   // Receptionist NPC States
   const [receptionistSpeaking, setReceptionistSpeaking] = useState(false);
+  const receptionistSpeakingRef = useRef(false);
+  useEffect(() => {
+    receptionistSpeakingRef.current = receptionistSpeaking;
+  }, [receptionistSpeaking]);
   const [receptionistThinking, setReceptionistThinking] = useState(false);
   const [receptionistSubtitle, setReceptionistSubtitle] = useState("");
   const [receptionistInput, setReceptionistInput] = useState("");
@@ -783,10 +789,10 @@ const ReframeGame = ({ onExit }) => {
       setBgLoaded(true);
     };
 
-    // Load Indian palace hotel lobby background (only Mira, no other background people)
+    // Load Indian palace hotel lobby background (cleaned of flat 2D Mira & computer so 3D models render cleanly)
     const lobbyImg = new Image();
     lobbyImg.crossOrigin = "anonymous";
-    lobbyImg.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784957893/reframe_game/reframe_game/background_indian_lobby.jpg";
+    lobbyImg.src = "/models/lobby_clean_bg.png";
     lobbyImg.onload = () => {
       lobbyBgRef.current = lobbyImg;
       setLobbyBgLoaded(true);
@@ -900,10 +906,13 @@ const ReframeGame = ({ onExit }) => {
       });
   }, []);
 
-  // Pre-process player (depressed bearded man) 2D fallback sprite & initialize 3D model
+  // Pre-process player (depressed bearded man) 2D fallback sprite & initialize 3D character + 3D reception models
   useEffect(() => {
     const player3D = new Player3DCharacter(null, 512);
     player3DRef.current = player3D;
+
+    const reception3D = new Reception3DModel(560, 380);
+    reception3DRef.current = reception3D;
 
     const playerUrl = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784919026/reframe_game/reframe_game/sprite_depressed_man.jpg";
     makeImageTransparent(playerUrl)
@@ -924,6 +933,10 @@ const ReframeGame = ({ onExit }) => {
       player3D.dispose();
       if (player3DRef.current === player3D) {
         player3DRef.current = null;
+      }
+      reception3D.dispose();
+      if (reception3DRef.current === reception3D) {
+        reception3DRef.current = null;
       }
     };
   }, []);
@@ -1342,7 +1355,8 @@ const ReframeGame = ({ onExit }) => {
     const logicalY = (clickY / rect.height) * 600;
 
     if (currentRoom === 'lobby') {
-      if (logicalX >= 170 && logicalX <= 250 && logicalY >= 190 && logicalY <= 330) {
+      if (logicalX >= 135 && logicalX <= 255 && logicalY >= 115 && logicalY <= 330) {
+        setReceptionistDialogueOpen(true);
         triggerReceptionistSpeech();
       }
     } else if (currentRoom === 'temple_floor_1') {
@@ -1364,7 +1378,7 @@ const ReframeGame = ({ onExit }) => {
     const logicalY = (mouseY / rect.height) * 600;
 
     if (currentRoom === 'lobby') {
-      if (logicalX >= 170 && logicalX <= 250 && logicalY >= 190 && logicalY <= 330) {
+      if (logicalX >= 135 && logicalX <= 255 && logicalY >= 115 && logicalY <= 330) {
         setCanvasCursor('pointer');
         return;
       }
@@ -1996,12 +2010,24 @@ const ReframeGame = ({ onExit }) => {
         drawAnimatedLightningBolt();
         drawStormRain(true);
       } else if (currentRoom === 'lobby') {
-        // Ground Floor Lobby interior rendering
+        // Ground Floor Lobby interior rendering (cleaned Nano Banana background + 3D Mira & 3D Computer on desk)
         if (lobbyBgRef.current && lobbyBgLoaded) {
           ctx.drawImage(lobbyBgRef.current, 0, 0, 800, 600);
         } else {
           ctx.fillStyle = '#451a03';
           ctx.fillRect(0, 0, 800, 600);
+        }
+
+        const receptionCanvas = reception3DRef.current?.updateAndRender({
+          dt,
+          miraSpeaking: receptionistSpeakingRef.current,
+          reducedMotion: prefersReducedMotion,
+        });
+        if (receptionCanvas) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(receptionCanvas, 74, 83, 238, 162);
+          ctx.restore();
         }
 
         // Draw visual label for ROOFTOP exit (centered at top visually near door archway)
