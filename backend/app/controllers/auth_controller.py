@@ -47,35 +47,38 @@ def _increment_failed_attempts(user):
     user.save()    
 
 def register_user(data):
-    required = ["name","email","password","phone","gender","dob","address","emergency_contact_name","emergency_contact_phone"]
-    if not all(data.get(field) for field in required):
-        return {"message": "All profile fields are required"},400
+    data = data or {}
+    required = ["name", "email", "password"]
+    if not all(isinstance(data.get(field), str) and data.get(field).strip() for field in required):
+        return {"message": "Name, email, and password are required"}, 400
 
     email = data["email"].lower().strip()
 
     if User.objects(email=email).first():
-        return {"message":"User already exists"},409
+        return {"message": "User already exists"}, 409
 
     hashed_password = bcrypt.generate_password_hash(data["password"]).decode("utf-8")
 
-
     user = User(
-        name = data["name"].strip(),
-        email = email,
-        password = hashed_password,
-    )    
+        name=data["name"].strip(),
+        email=email,
+        password=hashed_password,
+    )
     user.save()
 
-    # Create UserProfile with personal info
-    emergency_contact = EmergencyContact(name=data["emergency_contact_name"], phone=data["emergency_contact_phone"])
+    # Create UserProfile with required identity info and optional profile details
+    emergency_contact = EmergencyContact(
+        name=data.get("emergency_contact_name", ""),
+        phone=data.get("emergency_contact_phone", ""),
+    )
     personal_info = PersonalInfo(
-        full_name=data["name"],
+        full_name=data["name"].strip(),
         email=email,
-        phone=data["phone"],
-        gender=data["gender"],
-        dob=data["dob"],
-        address=data["address"],
-        emergency_contact=emergency_contact
+        phone=data.get("phone", ""),
+        gender=data.get("gender", ""),
+        dob=data.get("dob") or None,
+        address=data.get("address", ""),
+        emergency_contact=emergency_contact,
     )
     profile = UserProfile(user_id=str(user.id), personal_info=personal_info)
     profile.save()
