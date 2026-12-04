@@ -1998,6 +1998,130 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawLobbyBrassLamp = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        const globalFlicker = prefersReducedMotion
+          ? 0
+          : Math.sin(t * 6.8) * 0.5 + Math.sin(t * 13.1) * 0.3 + Math.cos(t * 21.4) * 0.2;
+
+        ctx.save();
+
+        // 1. Warm golden carpet light pool & brass bowl oil shimmer
+        ctx.globalCompositeOperation = 'lighter';
+        const carpetPool = ctx.createRadialGradient(399, 355, 8, 399, 362, 108 + globalFlicker * 6);
+        carpetPool.addColorStop(0, `rgba(251, 191, 36, ${(0.22 + globalFlicker * 0.045).toFixed(3)})`);
+        carpetPool.addColorStop(0.45, `rgba(245, 158, 11, ${(0.12 + globalFlicker * 0.025).toFixed(3)})`);
+        carpetPool.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = carpetPool;
+        ctx.beginPath();
+        ctx.ellipse(399, 362, 110, 74, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shimmering oil dish & brass pedestal highlight reflections
+        const oilGlow = ctx.createRadialGradient(399, 336, 2, 399, 336, 36);
+        oilGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.28 + globalFlicker * 0.07).toFixed(3)})`);
+        oilGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = oilGlow;
+        ctx.beginPath();
+        ctx.ellipse(399, 336, 34, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const stemGlow = ctx.createRadialGradient(399, 372, 2, 399, 372, 28);
+        stemGlow.addColorStop(0, `rgba(253, 224, 71, ${(0.16 + globalFlicker * 0.04).toFixed(3)})`);
+        stemGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = stemGlow;
+        ctx.fillRect(370, 342, 58, 56);
+
+        // 2. Five independently dancing diya flames anchored to exact wicks
+        const flames = [
+          { x: 369.1, y: 327.5, h: 16.5, w: 4.5, phase: 0.0 },
+          { x: 385.2, y: 318.8, h: 19.5, w: 5.0, phase: 1.4 },
+          { x: 398.8, y: 342.8, h: 15.5, w: 4.4, phase: 2.7 },
+          { x: 414.1, y: 318.8, h: 19.5, w: 5.0, phase: 4.1 },
+          { x: 429.3, y: 327.5, h: 16.5, w: 4.5, phase: 5.3 },
+        ];
+
+        const drawFlameTeardrop = (bx, by, height, width, swayX, color, alpha) => {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.bezierCurveTo(
+            bx - width,
+            by - height * 0.28,
+            bx - width * 0.6 + swayX * 0.5,
+            by - height * 0.72,
+            bx + swayX,
+            by - height
+          );
+          ctx.bezierCurveTo(
+            bx + width * 0.6 + swayX * 0.5,
+            by - height * 0.72,
+            bx + width,
+            by - height * 0.28,
+            bx,
+            by
+          );
+          ctx.fill();
+          ctx.restore();
+        };
+
+        flames.forEach((f) => {
+          const sway = prefersReducedMotion
+            ? 0
+            : Math.sin(t * 6.4 + f.phase) * 1.35 + Math.sin(t * 11.7 + f.phase * 1.9) * 0.55;
+          const stretch = prefersReducedMotion
+            ? 1.0
+            : 1.0 + Math.sin(t * 8.1 + f.phase * 1.3) * 0.16 + Math.cos(t * 14.3 + f.phase) * 0.08;
+          const haloAlpha = prefersReducedMotion
+            ? 0.28
+            : 0.28 + Math.sin(t * 7.5 + f.phase) * 0.07;
+
+          // Soft ember veil behind the swaying tongue
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = 'rgba(194, 65, 12, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y - f.h * 0.52, f.w * 0.85, f.h * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Warm outer halo + layered flickering flame tongues
+          ctx.globalCompositeOperation = 'lighter';
+          const halo = ctx.createRadialGradient(
+            f.x + sway * 0.3,
+            f.y - f.h * 0.45,
+            1,
+            f.x + sway * 0.3,
+            f.y - f.h * 0.45,
+            22
+          );
+          halo.addColorStop(0, `rgba(251, 146, 60, ${haloAlpha.toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(f.x - 24, f.y - f.h - 14, 48, f.h + 26);
+
+          drawFlameTeardrop(f.x, f.y, f.h * stretch, f.w, sway, '#ea580c', 0.85);
+          drawFlameTeardrop(f.x, f.y - 1.2, f.h * stretch * 0.78, f.w * 0.72, sway * 0.85, '#facc15', 0.92);
+          drawFlameTeardrop(f.x, f.y - 2.0, f.h * stretch * 0.52, f.w * 0.44, sway * 0.6, '#fefce8', 0.96);
+        });
+
+        // 3. Subtle rising golden ember motes drifting upward from the lit lamp
+        if (!prefersReducedMotion) {
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < 7; i++) {
+            const origin = flames[i % flames.length];
+            const life = ((t * 0.42 + i * 0.29) % 1);
+            const sx = origin.x + Math.sin(t * 2.3 + i * 1.7) * 5.2;
+            const sy = origin.y - origin.h * 0.7 - life * 34;
+            const alpha = Math.sin(life * Math.PI) * 0.78;
+            ctx.fillStyle = `rgba(253, 230, 138, ${alpha.toFixed(3)})`;
+            ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 2, 2);
+          }
+        }
+
+        ctx.restore();
+      };
+
       if (currentRoom === 'rooftop') {
         // Indian-style Rooftop rendering
         if (bgImageRef.current && bgLoaded) {
@@ -2029,6 +2153,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.drawImage(receptionCanvas, 74, 83, 238, 162);
           ctx.restore();
         }
+
+        drawLobbyBrassLamp(timestamp * 0.001);
 
         // Draw visual label for ROOFTOP exit (centered at top visually near door archway)
         ctx.fillStyle = '#ffffff';
