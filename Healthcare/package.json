@@ -17,6 +17,7 @@
     "@fortawesome/react-fontawesome": "^0.2.2",
     "@readyplayerme/react-avatar-creator": "^0.5.0",
     "@readyplayerme/visage": "^6.16.0",
+    "axios": "^1.22.0",
     "framer-motion": "^12.27.0",
     "lucide-react": "^0.484.0",
     "openai": "^4.90.0",
