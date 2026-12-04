@@ -1,20 +1,46 @@
 import * as THREE from 'three';
 
-const MIRA_POSES = ['writing_1', 'writing_2', 'namaste_greet', 'speaking'];
+const MIRA_POSES = [
+  'writing_1',
+  'writing_2',
+  'tea_reach',
+  'tea_sip',
+  'glance_right',
+  'namaste_greet',
+  'speak_mid',
+  'speak_open',
+];
+
+const SPEAK_LIP_SEQUENCE = [
+  'namaste_greet',
+  'speak_mid',
+  'speak_open',
+  'speak_mid',
+  'speak_open',
+  'speak_open',
+  'speak_mid',
+  'namaste_greet',
+  'speak_open',
+  'speak_mid',
+];
+
+const TEA_WORK_SECONDS = 30.0;
+const TEA_CYCLE_SECONDS = 33.6;
 
 /**
  * Animated 2.5D Three.js Reception Station:
- * - Nano Banana Mira behind the reception counter (calmly writing in the open guest ledger,
- *   greeting visitors with Namaste, and nodding warmly when speaking).
- * - Nano Banana angled charcoal hotel monitor + keyboard + corded mouse cleanly seated on
- *   the right side of the wooden desk top with subtle 3D shadow and warm screen glow.
+ * - Idle activities: writing in the guest ledger, checking the computer/lobby, and drinking
+ *   masala chai directly from the teacup kept on the reception table every 30 seconds.
+ * - Speaking: folds hands cleanly in Namaste while animating lip/mouth movements.
+ * - Nano Banana props cleanly seated on the desk (monitor/keyboard/mouse + steaming teacup).
  */
 export class Reception3DModel {
   constructor(width = 560, height = 380) {
     this.width = width;
     this.height = height;
     this.disposed = false;
-    this.time = 0;
+    // Start close enough to the first break (~5.5s) while enforcing 30s between tea breaks
+    this.time = TEA_WORK_SECONDS - 5.5;
     this.speakTime = 0;
     this.textures = [];
     this.miraTextures = {};
@@ -48,6 +74,7 @@ export class Reception3DModel {
     this._setupLights();
     this._buildDeskShadowCatcher();
     this._buildMiraSpriteRig();
+    this._buildTeaCupStation();
     this._buildComputerStation();
   }
 
@@ -130,6 +157,37 @@ export class Reception3DModel {
     });
   }
 
+  _buildTeaCupStation() {
+    // Terracotta masala chai cup resting on the wooden desk beside the open ledger
+    this.teaCupGroup = new THREE.Group();
+    this.teaCupGroup.position.set(0.06, 0.0, 0.25);
+    this.scene.add(this.teaCupGroup);
+
+    const shadowGeo = new THREE.CircleGeometry(0.09, 18);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const shadowMesh = new THREE.Mesh(
+      shadowGeo,
+      new THREE.MeshBasicMaterial({ color: 0x1a0e06, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    shadowMesh.scale.set(1.15, 1, 0.68);
+    shadowMesh.position.set(0, 0.01, -0.01);
+    this.teaCupGroup.add(shadowMesh);
+
+    const cupTex = this._loadTex('/models/reception_3d/tea_cup_table.png');
+    const cupMat = new THREE.MeshBasicMaterial({
+      map: cupTex,
+      transparent: true,
+      alphaTest: 0.22,
+      side: THREE.DoubleSide,
+    });
+
+    // Aspect ratio of tea_cup_table.png (160x144 = 1.111) scaled to compact hotel-desk mug proportion
+    this.teaCupPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.20), cupMat);
+    this.teaCupPlane.position.set(0, 0.10, 0);
+    this.teaCupPlane.rotation.x = -0.26;
+    this.teaCupGroup.add(this.teaCupPlane);
+  }
+
   _buildComputerStation() {
     // Crisp Nano Banana angled monitor + keyboard + corded mouse cleanly seated inside right desk bounds
     this.compGroup = new THREE.Group();
@@ -178,28 +236,54 @@ export class Reception3DModel {
     const clampedDt = Math.min(dt, 0.05);
     this.time += clampedDt;
 
-    // Gentle receptionist activity: writing in the guest ledger, pausing to greet with Namaste, or speaking
     let activePose = 'writing_1';
     let headBobY = 0;
     let gentleLeanZ = 0;
+    let cupOnTable = true;
 
     if (miraSpeaking) {
-      this.speakTime += clampedDt * 6.0;
-      activePose = 'speaking';
+      // Strictly folded-hands Namaste pose with continuous lip/mouth speech movement
+      this.speakTime += clampedDt * (reducedMotion ? 7.0 : 9.5);
+      const lipIdx = Math.floor(this.speakTime) % SPEAK_LIP_SEQUENCE.length;
+      activePose = SPEAK_LIP_SEQUENCE[lipIdx];
       if (!reducedMotion) {
-        headBobY = Math.abs(Math.sin(this.speakTime)) * 0.018;
+        headBobY = Math.sin(this.time * 4.5) * 0.010;
       }
-    } else if (!reducedMotion) {
-      const cycle = this.time % 8.4;
-      if (cycle < 5.8) {
-        // Writing steadily in the open guest register book
-        activePose = Math.floor(this.time * 2.2) % 2 === 0 ? 'writing_1' : 'writing_2';
-        gentleLeanZ = Math.sin(this.time * 3.0) * 0.015;
-      } else {
-        // Periodic warm Namaste welcome glance toward guests
-        activePose = 'namaste_greet';
-        headBobY = Math.sin((cycle - 5.8) * 1.2) * 0.012;
+    } else {
+      this.speakTime = 0;
+      if (!reducedMotion) {
+        const cycle = this.time % TEA_CYCLE_SECONDS;
+        if (cycle < TEA_WORK_SECONDS) {
+          // 30s calm desk work while the teacup sits waiting on the reception table
+          const workSeg = cycle % 10.0;
+          if (workSeg >= 7.8 && workSeg < 9.5) {
+            activePose = 'glance_right';
+            headBobY = Math.sin(this.time * 2.0) * 0.006;
+          } else {
+            activePose = Math.floor(this.time * 2.3) % 2 === 0 ? 'writing_1' : 'writing_2';
+            gentleLeanZ = Math.sin(this.time * 3.0) * 0.014;
+          }
+        } else if (cycle < TEA_WORK_SECONDS + 0.75) {
+          // Reach down to pick up the teacup resting on the table
+          activePose = 'tea_reach';
+          cupOnTable = true;
+          headBobY = Math.sin(this.time * 2.0) * 0.004;
+        } else if (cycle < TEA_WORK_SECONDS + 2.85) {
+          // Lift cup off the table to take a calm sip of masala chai
+          activePose = 'tea_sip';
+          cupOnTable = false;
+          headBobY = 0.006;
+        } else {
+          // Set the teacup cleanly back onto the table
+          activePose = 'tea_reach';
+          cupOnTable = true;
+          headBobY = Math.sin(this.time * 2.0) * 0.004;
+        }
       }
+    }
+
+    if (this.teaCupGroup) {
+      this.teaCupGroup.visible = cupOnTable;
     }
 
     const poseTex = this.miraTextures[activePose] || this.miraTextures.writing_1;
