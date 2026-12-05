@@ -2015,6 +2015,32 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawFlameTeardrop = (bx, by, height, width, swayX, color, alpha) => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.bezierCurveTo(
+          bx - width,
+          by - height * 0.28,
+          bx - width * 0.6 + swayX * 0.5,
+          by - height * 0.72,
+          bx + swayX,
+          by - height
+        );
+        ctx.bezierCurveTo(
+          bx + width * 0.6 + swayX * 0.5,
+          by - height * 0.72,
+          bx + width,
+          by - height * 0.28,
+          bx,
+          by
+        );
+        ctx.fill();
+        ctx.restore();
+      };
+
       const drawLobbyBrassLamp = (timeSec) => {
         const t = prefersReducedMotion ? 0 : timeSec;
         const globalFlicker = prefersReducedMotion
@@ -2057,32 +2083,6 @@ const ReframeGame = ({ onExit }) => {
           { x: 414.1, y: 318.8, h: 19.5, w: 5.0, phase: 4.1 },
           { x: 429.3, y: 327.5, h: 16.5, w: 4.5, phase: 5.3 },
         ];
-
-        const drawFlameTeardrop = (bx, by, height, width, swayX, color, alpha) => {
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.moveTo(bx, by);
-          ctx.bezierCurveTo(
-            bx - width,
-            by - height * 0.28,
-            bx - width * 0.6 + swayX * 0.5,
-            by - height * 0.72,
-            bx + swayX,
-            by - height
-          );
-          ctx.bezierCurveTo(
-            bx + width * 0.6 + swayX * 0.5,
-            by - height * 0.72,
-            bx + width,
-            by - height * 0.28,
-            bx,
-            by
-          );
-          ctx.fill();
-          ctx.restore();
-        };
 
         flames.forEach((f) => {
           const sway = prefersReducedMotion
@@ -2221,6 +2221,73 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawRooftopDiyas = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        const rooftopDiyas = [
+          { x: 67.3, y: 447.3, h: 11.5, w: 3.4, phase: 0.2 },
+          { x: 183.8, y: 392.7, h: 10.5, w: 3.0, phase: 1.7 },
+          { x: 231.5, y: 373.3, h: 9.2, w: 2.7, phase: 3.3 },
+          { x: 275.0, y: 351.5, h: 7.5, w: 2.3, phase: 4.8 },
+        ];
+        // Rain-storm breeze subtly bends flames together with individual flutter
+        const stormGust = prefersReducedMotion ? 0 : 0.45 + Math.sin(t * 1.6) * 0.55;
+
+        ctx.save();
+        rooftopDiyas.forEach((d) => {
+          const sway = prefersReducedMotion
+            ? 0
+            : Math.sin(t * 7.6 + d.phase) * 1.25 +
+              Math.sin(t * 15.2 + d.phase * 1.9) * 0.55 +
+              stormGust * 0.9;
+          const stretch = prefersReducedMotion
+            ? 1.0
+            : 1.0 + Math.sin(t * 9.0 + d.phase * 1.4) * 0.18 + Math.cos(t * 16.1 + d.phase) * 0.08;
+          const glowAlpha = prefersReducedMotion
+            ? 0.26
+            : 0.26 + Math.sin(t * 8.2 + d.phase) * 0.07;
+
+          // Subtle amber stone reflection right beneath each clay diya
+          ctx.globalCompositeOperation = 'lighter';
+          const floorGlow = ctx.createRadialGradient(d.x, d.y + 4, 1, d.x, d.y + 4, d.w * 7.5);
+          floorGlow.addColorStop(0, `rgba(251, 146, 60, ${(glowAlpha * 0.72).toFixed(3)})`);
+          floorGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = floorGlow;
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y + 4, d.w * 7.5, d.w * 3.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Warm outer halo around flame
+          const halo = ctx.createRadialGradient(
+            d.x + sway * 0.25,
+            d.y - d.h * 0.45,
+            1,
+            d.x + sway * 0.25,
+            d.y - d.h * 0.45,
+            d.h * 1.8
+          );
+          halo.addColorStop(0, `rgba(253, 186, 116, ${glowAlpha.toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(d.x - d.h * 2, d.y - d.h * 2.4, d.h * 4, d.h * 3.6);
+
+          // Layered flickering diya tongues
+          drawFlameTeardrop(d.x, d.y, d.h * stretch, d.w, sway, '#ea580c', 0.86);
+          drawFlameTeardrop(d.x, d.y - 0.8, d.h * stretch * 0.78, d.w * 0.72, sway * 0.85, '#facc15', 0.92);
+          drawFlameTeardrop(d.x, d.y - 1.4, d.h * stretch * 0.50, d.w * 0.44, sway * 0.6, '#fefce8', 0.96);
+
+          // Tiny rising ember spark every ~2s
+          if (!prefersReducedMotion) {
+            const life = (t * 0.52 + d.phase * 0.25) % 1;
+            const ex = d.x + sway * 0.5 + Math.sin(t * 3.4 + d.phase) * 2.5;
+            const ey = d.y - d.h * 0.8 - life * 14;
+            const ea = Math.sin(life * Math.PI) * 0.72;
+            ctx.fillStyle = `rgba(253, 230, 138, ${ea.toFixed(3)})`;
+            ctx.fillRect(Math.round(ex), Math.round(ey), 1.5, 1.5);
+          }
+        });
+        ctx.restore();
+      };
+
       if (currentRoom === 'rooftop') {
         // Indian-style Rooftop rendering
         if (bgImageRef.current && bgLoaded) {
@@ -2230,6 +2297,7 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillRect(0, 0, 800, 600);
         }
 
+        drawRooftopDiyas(timestamp * 0.001);
         drawAnimatedLightningBolt();
         drawStormRain(true);
       } else if (currentRoom === 'lobby') {
