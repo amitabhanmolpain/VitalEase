@@ -207,6 +207,7 @@ const ReframeGame = ({ onExit }) => {
 
   const lobbyBgRef = useRef(null);
   const [lobbyBgLoaded, setLobbyBgLoaded] = useState(false);
+  const lobbyPlantsRef = useRef([]);
 
   const outsideBgRef = useRef(null);
   const [outsideBgLoaded, setOutsideBgLoaded] = useState(false);
@@ -789,14 +790,24 @@ const ReframeGame = ({ onExit }) => {
       setBgLoaded(true);
     };
 
-    // Load Indian palace hotel lobby background (cleaned of flat 2D Mira & computer so 3D models render cleanly)
+    // Load Indian palace hotel lobby background (cleaned of Mira, computer, and top 4 plant crowns for live animation)
     const lobbyImg = new Image();
     lobbyImg.crossOrigin = "anonymous";
-    lobbyImg.src = "/models/lobby_clean_bg.png";
+    lobbyImg.src = "/models/lobby_clean_wind_bg.png";
     lobbyImg.onload = () => {
       lobbyBgRef.current = lobbyImg;
       setLobbyBgLoaded(true);
     };
+
+    // Load foliage crown sprites for ONLY the top 4 lobby plants (wind sway animation)
+    const loadedPlants = [];
+    for (let i = 1; i <= 4; i++) {
+      const pImg = new Image();
+      pImg.crossOrigin = "anonymous";
+      pImg.src = `/models/lobby_plants/plant_${i}.png`;
+      loadedPlants.push(pImg);
+    }
+    lobbyPlantsRef.current = loadedPlants;
 
     // Load Indian palace hotel outside background
     const outsideImg = new Image();
@@ -2128,96 +2139,84 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawWindSwayingPlants = (timeSec) => {
+        const plants = lobbyPlantsRef.current;
+        if (!plants || plants.length < 4) return;
+        const sx = 800 / 1024;
+        const sy = 600 / 1024;
+        // Exact 800x600 bounding rects matching ONLY the top 4 plants (bottom 2 remain static)
+        const specs = [
+          { idx: 0, x: 55 * sx, y: 240 * sy, w: 57 * sx, h: 79 * sy, phase: 0.7, maxRad: 0.034 },
+          { idx: 1, x: 330 * sx, y: 260 * sy, w: 84 * sx, h: 76 * sy, phase: 0.1, maxRad: 0.042 },
+          { idx: 2, x: 623 * sx, y: 293 * sy, w: 89 * sx, h: 79 * sy, phase: 0.4, maxRad: 0.036 },
+          { idx: 3, x: 255 * sx, y: 491 * sy, w: 83 * sx, h: 76 * sy, phase: 1.3, maxRad: 0.038 },
+        ];
+        const t = prefersReducedMotion ? 0 : timeSec;
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        specs.forEach((sp) => {
+          const img = plants[sp.idx];
+          if (!img || !img.complete || img.naturalWidth === 0) return;
+
+          // Natural intermittent evening breeze gust + soft secondary leaf flutter pivoted at trunk/pot
+          const gust = prefersReducedMotion
+            ? 0
+            : 0.55 + 0.45 * Math.sin(t * 0.65 + sp.phase * 0.4);
+          const angle = prefersReducedMotion
+            ? 0
+            : (Math.sin(t * 1.4 + sp.phase) * sp.maxRad +
+                Math.sin(t * 2.85 + sp.phase * 1.6) * (sp.maxRad * 0.34)) *
+              gust;
+
+          const pivotX = sp.x + sp.w * 0.5;
+          const pivotY = sp.y + sp.h - 1.5;
+
+          ctx.save();
+          ctx.translate(pivotX, pivotY);
+          ctx.rotate(angle);
+          ctx.scale(1 + Math.abs(angle) * 0.18, 1 - Math.abs(angle) * 0.28);
+          ctx.drawImage(img, -sp.w * 0.5, -(sp.h - 1.5), sp.w, sp.h);
+          ctx.restore();
+        });
+        ctx.restore();
+      };
+
       const drawLobbyRoomAmbient = (timeSec) => {
         const t = prefersReducedMotion ? 0 : timeSec;
         ctx.save();
-
-        // 1. Soft breathing sunlit shaft from the open ROOFTOP doorway
         ctx.globalCompositeOperation = 'lighter';
-        const sunPulse = prefersReducedMotion ? 0 : Math.sin(t * 0.9) * 0.025 + Math.cos(t * 1.7) * 0.015;
-        const sunGrad = ctx.createLinearGradient(399, 95, 399, 250);
-        sunGrad.addColorStop(0, `rgba(254, 243, 199, ${(0.14 + sunPulse).toFixed(3)})`);
-        sunGrad.addColorStop(0.55, `rgba(253, 230, 138, ${(0.08 + sunPulse * 0.6).toFixed(3)})`);
-        sunGrad.addColorStop(1, 'rgba(253, 230, 138, 0)');
-        ctx.fillStyle = sunGrad;
-        ctx.beginPath();
-        ctx.moveTo(356, 100);
-        ctx.lineTo(442, 100);
-        ctx.lineTo(476, 252);
-        ctx.lineTo(324, 252);
-        ctx.closePath();
-        ctx.fill();
 
-        // 2. Reception desk brass lantern warm candle flicker
+        // Subtle warm flicker right on the reception desk brass lantern
         const lanternFlicker = prefersReducedMotion ? 0 : Math.sin(t * 7.8 + 0.9) * 0.55 + Math.cos(t * 14.1) * 0.3;
-        const lGlow = ctx.createRadialGradient(103.6, 181.7, 2, 103.6, 181.7, 32 + lanternFlicker * 3);
-        lGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.34 + lanternFlicker * 0.06).toFixed(3)})`);
-        lGlow.addColorStop(0.5, `rgba(245, 158, 11, ${(0.16 + lanternFlicker * 0.03).toFixed(3)})`);
-        lGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-        ctx.fillStyle = lGlow;
+        const lRoom = ctx.createRadialGradient(103.6, 181.7, 2, 103.6, 181.7, 30 + lanternFlicker * 2.5);
+        lRoom.addColorStop(0, `rgba(254, 240, 138, ${(0.26 + lanternFlicker * 0.04).toFixed(3)})`);
+        lRoom.addColorStop(0.5, `rgba(245, 158, 11, ${(0.12 + lanternFlicker * 0.025).toFixed(3)})`);
+        lRoom.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = lRoom;
         ctx.fillRect(68, 146, 72, 72);
 
-        // 3. Five palace pillar & hallway sconces flickering warmly
+        // Five physical palace pillar & hallway wall sconces subtle flame flicker
         const sconces = [
-          { x: 270.9, y: 91.1, r: 26, p: 0.4 },
-          { x: 519.7, y: 90.4, r: 26, p: 1.9 },
-          { x: 212.0, y: 267.0, r: 24, p: 3.1 },
-          { x: 213.1, y: 404.5, r: 24, p: 4.5 },
-          { x: 578.5, y: 407.0, r: 24, p: 5.7 },
+          { x: 270.9, y: 91.1, r: 24, p: 0.4 },
+          { x: 519.7, y: 90.4, r: 24, p: 1.9 },
+          { x: 212.0, y: 267.0, r: 22, p: 3.1 },
+          { x: 213.1, y: 404.5, r: 22, p: 4.5 },
+          { x: 578.5, y: 407.0, r: 22, p: 5.7 },
         ];
         sconces.forEach((s) => {
           const fl = prefersReducedMotion ? 0 : Math.sin(t * 6.9 + s.p) * 0.5 + Math.sin(t * 13.7 + s.p) * 0.35;
-          const sg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r + fl * 2.5);
-          sg.addColorStop(0, `rgba(254, 240, 138, ${(0.28 + fl * 0.06).toFixed(3)})`);
-          sg.addColorStop(0.45, `rgba(251, 146, 60, ${(0.14 + fl * 0.03).toFixed(3)})`);
+          const sg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r + fl * 2);
+          sg.addColorStop(0, `rgba(254, 240, 138, ${(0.22 + fl * 0.04).toFixed(3)})`);
+          sg.addColorStop(0.45, `rgba(251, 146, 60, ${(0.10 + fl * 0.02).toFixed(3)})`);
           sg.addColorStop(1, 'rgba(251, 146, 60, 0)');
           ctx.fillStyle = sg;
           ctx.fillRect(s.x - s.r - 4, s.y - s.r - 4, (s.r + 4) * 2, (s.r + 4) * 2);
 
-          // Tiny crisp dancing candle glint on the sconce flame tip
-          const swayX = prefersReducedMotion ? 0 : Math.sin(t * 7.5 + s.p) * 0.9;
-          ctx.fillStyle = `rgba(255, 251, 235, ${(0.55 + fl * 0.2).toFixed(3)})`;
+          const swayX = prefersReducedMotion ? 0 : Math.sin(t * 7.5 + s.p) * 0.8;
+          ctx.fillStyle = `rgba(255, 251, 235, ${(0.52 + fl * 0.16).toFixed(3)})`;
           ctx.fillRect(Math.round(s.x + swayX) - 1, Math.round(s.y - 3), 2, 3);
         });
-
-        // 4. Lounge side-table ceramic teapot & right-wing brass kettle steam wisps
-        if (!prefersReducedMotion) {
-          ctx.globalCompositeOperation = 'source-over';
-          const steamSpots = [
-            { x: 223.4, y: 492.0, phase: 0.0 },
-            { x: 542.6, y: 480.0, phase: 2.1 },
-          ];
-          steamSpots.forEach((spot) => {
-            for (let i = 0; i < 3; i++) {
-              const life = (t * 0.45 + spot.phase + i * 0.33) % 1;
-              const wx = spot.x + Math.sin(t * 2.6 + i * 1.9 + spot.phase) * 3.0;
-              const wy = spot.y - life * 16;
-              const a = Math.sin(life * Math.PI) * 0.52;
-              ctx.fillStyle = `rgba(255, 248, 235, ${a.toFixed(3)})`;
-              ctx.fillRect(Math.round(wx), Math.round(wy), 2, 2);
-            }
-          });
-
-          // Gentle brass kettle shimmer & foliage breeze glints
-          ctx.globalCompositeOperation = 'lighter';
-          const kettlePulse = Math.max(0, Math.sin(t * 2.2)) * 0.22;
-          if (kettlePulse > 0.02) {
-            ctx.fillStyle = `rgba(254, 240, 138, ${kettlePulse.toFixed(3)})`;
-            ctx.fillRect(541, 483, 2, 2);
-          }
-
-          // Floating golden palace dust motes in rooftop doorway breeze & central hall
-          for (let i = 0; i < 14; i++) {
-            const seed = i * 1.73;
-            const px = 250 + ((i * 53) % 300) + Math.sin(t * (0.45 + (i % 3) * 0.14) + seed) * 14;
-            const py = 125 + ((t * (10 + (i % 4) * 3) + i * 37) % 360);
-            const fade = Math.sin(((py - 125) / 360) * Math.PI) * (0.35 + 0.35 * Math.sin(t * 2.4 + seed));
-            if (fade > 0.04) {
-              ctx.fillStyle = `rgba(254, 243, 199, ${fade.toFixed(3)})`;
-              ctx.fillRect(Math.round(px), Math.round(py), i % 3 === 0 ? 2 : 1.5, i % 3 === 0 ? 2 : 1.5);
-            }
-          }
-        }
 
         ctx.restore();
       };
@@ -2241,6 +2240,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillStyle = '#451a03';
           ctx.fillRect(0, 0, 800, 600);
         }
+
+        drawWindSwayingPlants(timestamp * 0.001);
 
         const receptionCanvas = reception3DRef.current?.updateAndRender({
           dt,
