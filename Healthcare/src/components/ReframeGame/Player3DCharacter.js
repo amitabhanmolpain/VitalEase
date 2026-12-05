@@ -182,13 +182,15 @@ export class Player3DCharacter {
     let frameKey = sector.idle;
     let bounceY = 0;
     let scaleYMod = 1.0;
+    let strideTiltZ = 0;
 
     if (!reducedMotion) {
       if (isMoving) {
         this.walkTime += clampedDt * 7.5;
         const idx = Math.floor(this.walkTime) % sector.walk.length;
         frameKey = sector.walk[idx];
-        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * 0.032;
+        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * 0.028;
+        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * 0.022;
       } else {
         this.walkTime = 0;
         this.idleTime += clampedDt * 2.4;
@@ -207,8 +209,9 @@ export class Player3DCharacter {
       this.currentKey = frameKey;
     }
 
-    // Subtle 3D residual turn tilt gives smooth directional continuity between 45-deg turnaround views
+    // Subtle 3D residual turn tilt & stride weight shift give smooth directional continuity
     this.spriteMesh.rotation.y = THREE.MathUtils.clamp(residual * 0.45, -0.22, 0.22);
+    this.spriteMesh.rotation.z = strideTiltZ;
     this.spriteMesh.position.y = 0.04 + bounceY;
     this.spriteMesh.scale.set(1.0, scaleYMod, 1.0);
 
