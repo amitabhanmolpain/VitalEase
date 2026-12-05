@@ -1,22 +1,23 @@
-# Health Care App
+# Vital Ease a  Gamified Mental Health Platform & Hospital  Management website  
 
-A full-stack health care application featuring real-time communication, cloud storage, and a modern UI. This project is designed for appointment management, doctor and medicine listings, mental health games, and more.
+scalable mental health platform to support users dealing with depression, anxiety, and PTSD through interactive therapeutic games  & a  hospital Management website  
 
 ## Features
 
-- **Real-time Communication:** WebSocket support for live updates and chat.
+- **Real-time Communication:** WebSocket support for live updates and smooth Flow of Data.
 - **Cloud Storage:** Integration with Cloudinary for secure media uploads.
 - **Modern Frontend:** Built with React and styled using Tailwind CSS.
 - **Robust Backend:** Python (Flask) API with MongoDB for data storage and Redis for caching/session management.
-- **Admin Dashboard:** Manage doctors, medicines, appointments, and users.
+- **Admin Dashboard:** Manage doctors, medicines, appointments, users and RESTAPI being used for connecting  the user panel and admin panel .
 - **Mental Health Games:** Interactive games to support mental well-being.
+
 
 ## Tools & Technologies Used
 
 - **Frontend:** React, Tailwind CSS, Vite
 - **Backend:** Python (Flask)
 - **Database:** MongoDB
-- **Cache/Session:** Redis
+- **Cache/Session:** Redis for storing  the  Realtime scores of the games  and leaderboard  data  of the therapeutic games 
 - **WebSockets:** For real-time features
 - **Cloud Storage:** Cloudinary
 
@@ -59,7 +60,7 @@ A full-stack health care application featuring real-time communication, cloud st
    ```
 
 ### WebSocket Usage
-- The backend supports WebSocket connections for real-time features (e.g., chat, notifications).
+- . WebSocket support for live updates and smooth Flow of Data
 
 ### Cloudinary Integration
 - Media uploads (e.g., doctor profile images, reports) are stored securely in Cloudinary. Configure your Cloudinary credentials in the backend `.env` file.
