@@ -211,6 +211,7 @@ const ReframeGame = ({ onExit }) => {
   const [lobbyBgLoaded, setLobbyBgLoaded] = useState(false);
   const lobbyPlantsRef = useRef([]);
   const stormPalmsRef = useRef([]);
+  const templeBellsRef = useRef([]);
 
   const outsideBgRef = useRef(null);
   const [outsideBgLoaded, setOutsideBgLoaded] = useState(false);
@@ -911,14 +912,26 @@ const ReframeGame = ({ onExit }) => {
       setOutsideBgLoaded(true);
     };
 
-    // Load Temple Floor 1 background
+    // Load Temple Floor 1 clean background + animated hanging temple bells
     const temple1Img = new Image();
     temple1Img.crossOrigin = "anonymous";
-    temple1Img.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784979618/reframe_game/reframe_game/background_temple_floor_1.jpg";
     temple1Img.onload = () => {
       temple1BgRef.current = temple1Img;
       setTemple1BgLoaded(true);
     };
+    temple1Img.onerror = () => {
+      if (!temple1Img.dataset.fallback) {
+        temple1Img.dataset.fallback = '1';
+        temple1Img.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784979618/reframe_game/reframe_game/background_temple_floor_1.jpg";
+      }
+    };
+    temple1Img.src = "/models/temple_bells/temple1_clean_bg.png?v=2";
+
+    templeBellsRef.current = [0, 1, 2, 3].map((idx) => {
+      const bellImg = new Image();
+      bellImg.src = `/models/temple_bells/bell_${idx}.png?v=2`;
+      return bellImg;
+    });
 
     // Load Temple Floor 2 background
     const temple2Img = new Image();
@@ -2388,6 +2401,210 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawTemple1Ambient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+
+        // 1. Warm pulsing sanctum deity aura & shimmering marble floor reflection
+        ctx.globalCompositeOperation = 'lighter';
+        const sanctumPulse = prefersReducedMotion ? 1 : 0.92 + Math.sin(t * 1.4) * 0.08;
+        const deityAura = ctx.createRadialGradient(400, 316, 12, 400, 316, 128);
+        deityAura.addColorStop(0, `rgba(253, 224, 71, ${(0.12 * sanctumPulse).toFixed(3)})`);
+        deityAura.addColorStop(0.55, `rgba(245, 158, 11, ${(0.06 * sanctumPulse).toFixed(3)})`);
+        deityAura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = deityAura;
+        ctx.fillRect(265, 185, 270, 260);
+
+        // Diagonal golden light rays descending softly from upper sanctum arch toward center marble
+        for (let rIdx = 0; rIdx < 3; rIdx++) {
+          const rayPulse = prefersReducedMotion ? 0.032 : 0.025 + Math.sin(t * 0.9 + rIdx * 1.5) * 0.012;
+          const rxTop = 365 + rIdx * 35;
+          const rayGrad = ctx.createLinearGradient(rxTop, 220, rxTop - 35, 520);
+          rayGrad.addColorStop(0, `rgba(254, 240, 138, ${rayPulse.toFixed(3)})`);
+          rayGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = rayGrad;
+          ctx.beginPath();
+          ctx.moveTo(rxTop - 14, 220);
+          ctx.lineTo(rxTop + 22, 220);
+          ctx.lineTo(rxTop - 8, 525);
+          ctx.lineTo(rxTop - 68, 525);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. Ceiling chandeliers warm candle flames & glow (upper + lower chandeliers)
+        const chandelierLights = [
+          { x: 363, y: 27, s: 0.72, p: 0.4 },
+          { x: 382, y: 31, s: 0.68, p: 1.9 },
+          { x: 418, y: 31, s: 0.68, p: 3.1 },
+          { x: 437, y: 27, s: 0.72, p: 4.5 },
+          { x: 364, y: 97, s: 0.8, p: 0.9 },
+          { x: 383, y: 103, s: 0.76, p: 2.3 },
+          { x: 417, y: 103, s: 0.76, p: 3.8 },
+          { x: 436, y: 97, s: 0.8, p: 5.1 },
+        ];
+        chandelierLights.forEach((c) => {
+          const flk = prefersReducedMotion ? 1 : 0.85 + Math.sin(t * 6.8 + c.p) * 0.16;
+          const g = ctx.createRadialGradient(c.x, c.y, 1, c.x, c.y, 16 * c.s);
+          g.addColorStop(0, `rgba(254, 240, 138, ${(0.28 * flk).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 16 * c.s, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 3. Physically swinging hanging bronze temple bells (pendulum rotation from top chain anchor)
+        const bells = [
+          { idx: 0, ax: 96, ay: 135, w: 48, h: 90, cx: 24, freq: 1.55, amp: 0.068, phase: 0.2, bellY: 66 },
+          { idx: 1, ax: 271.5, ay: 65, w: 39, h: 179, cx: 19.5, freq: 1.22, amp: 0.048, phase: 1.85, bellY: 156 },
+          { idx: 2, ax: 528.5, ay: 65, w: 39, h: 179, cx: 19.5, freq: 1.28, amp: 0.048, phase: 3.4, bellY: 156 },
+          { idx: 3, ax: 704, ay: 135, w: 48, h: 90, cx: 24, freq: 1.52, amp: 0.068, phase: 4.95, bellY: 66 },
+        ];
+        bells.forEach((b) => {
+          const swingAngle = prefersReducedMotion
+            ? 0
+            : Math.sin(t * b.freq + b.phase) * b.amp + Math.sin(t * b.freq * 2.1 + b.phase) * (b.amp * 0.16);
+          const bellImg = templeBellsRef.current?.[b.idx];
+
+          ctx.save();
+          ctx.translate(b.ax, b.ay);
+          ctx.rotate(swingAngle);
+
+          if (bellImg && bellImg.complete && bellImg.naturalWidth > 0) {
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(bellImg, -b.cx, 0, b.w, b.h);
+          }
+
+          // Traveling bronze glint along swinging bell dome
+          ctx.globalCompositeOperation = 'lighter';
+          const sheen = prefersReducedMotion ? 0.14 : 0.14 + Math.abs(Math.sin(t * b.freq + b.phase)) * 0.14;
+          const glintX = swingAngle * 38;
+          const bellGlow = ctx.createRadialGradient(glintX, b.bellY, 1, glintX, b.bellY, 15);
+          bellGlow.addColorStop(0, `rgba(253, 224, 71, ${sheen.toFixed(3)})`);
+          bellGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+          ctx.fillStyle = bellGlow;
+          ctx.beginPath();
+          ctx.arc(glintX, b.bellY, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 4. All stone pillar, sanctum stand & marble floor oil diyas flickering naturally
+        const templeDiyas = [
+          // Upper & mid pillar ledges
+          { x: 86.5, y: 108, h: 6.8, w: 2.1, p: 0.3, floorRefl: false },
+          { x: 713.8, y: 108, h: 6.8, w: 2.1, p: 1.1, floorRefl: false },
+          { x: 138, y: 162, h: 6.2, w: 1.9, p: 2.0, floorRefl: false },
+          { x: 187.8, y: 168, h: 5.8, w: 1.8, p: 2.9, floorRefl: false },
+          { x: 612.3, y: 168, h: 5.8, w: 1.8, p: 3.7, floorRefl: false },
+          { x: 662.8, y: 162, h: 6.2, w: 1.9, p: 4.4, floorRefl: false },
+          // Lower stone pillar ledges
+          { x: 49.4, y: 332.8, h: 7.4, w: 2.3, p: 0.6, floorRefl: false },
+          { x: 77.5, y: 326.9, h: 7.6, w: 2.4, p: 1.5, floorRefl: false },
+          { x: 165.3, y: 329.9, h: 6.8, w: 2.1, p: 2.4, floorRefl: false },
+          { x: 183.5, y: 324.8, h: 6.4, w: 2.0, p: 3.2, floorRefl: false },
+          { x: 226.5, y: 329, h: 6.2, w: 1.9, p: 4.1, floorRefl: false },
+          { x: 570, y: 326.9, h: 6.2, w: 1.9, p: 5.0, floorRefl: false },
+          { x: 617.9, y: 325.5, h: 6.6, w: 2.0, p: 0.8, floorRefl: false },
+          { x: 637.5, y: 330.4, h: 6.8, w: 2.1, p: 1.9, floorRefl: false },
+          { x: 722, y: 326.7, h: 7.6, w: 2.4, p: 2.7, floorRefl: false },
+          { x: 749.1, y: 332.6, h: 7.4, w: 2.3, p: 3.6, floorRefl: false },
+          // Inner Garbhagriha multi-tier oil lamps & arch
+          { x: 350, y: 296, h: 5.6, w: 1.7, p: 0.5, floorRefl: false },
+          { x: 351.3, y: 314.5, h: 5.6, w: 1.7, p: 1.6, floorRefl: false },
+          { x: 349.8, y: 335, h: 5.6, w: 1.7, p: 2.8, floorRefl: false },
+          { x: 451.3, y: 296, h: 5.6, w: 1.7, p: 3.9, floorRefl: false },
+          { x: 450, y: 314.4, h: 5.6, w: 1.7, p: 4.8, floorRefl: false },
+          { x: 450.5, y: 334.8, h: 5.6, w: 1.7, p: 5.7, floorRefl: false },
+          // Right aisle standing brass diya lamp
+          { x: 526, y: 371, h: 6.0, w: 1.8, p: 1.2, floorRefl: false },
+          { x: 547, y: 372, h: 6.0, w: 1.8, p: 2.5, floorRefl: false },
+          // Walkway floor diyas with warm marble tile reflections
+          { x: 261.4, y: 459.1, h: 7.2, w: 2.2, p: 0.7, floorRefl: true },
+          { x: 538.6, y: 443.2, h: 7.2, w: 2.2, p: 2.1, floorRefl: true },
+          { x: 209.6, y: 501.1, h: 8.0, w: 2.4, p: 3.4, floorRefl: true },
+          { x: 586.8, y: 503.8, h: 8.0, w: 2.4, p: 4.6, floorRefl: true },
+          { x: 160.5, y: 524.6, h: 8.6, w: 2.6, p: 1.4, floorRefl: true },
+          { x: 129.8, y: 560.3, h: 9.2, w: 2.8, p: 2.9, floorRefl: true },
+          { x: 669.7, y: 559.8, h: 9.2, w: 2.8, p: 5.2, floorRefl: true },
+        ];
+
+        templeDiyas.forEach((d) => {
+          const sway = prefersReducedMotion
+            ? 0
+            : Math.sin(t * 6.4 + d.p) * 0.85 + Math.cos(t * 13.1 + d.p * 1.7) * 0.35;
+          const stretch = prefersReducedMotion
+            ? 1
+            : 1 + Math.sin(t * 7.8 + d.p * 1.3) * 0.14 + Math.cos(t * 14.5 + d.p) * 0.06;
+          const glowAlpha = prefersReducedMotion ? 0.22 : 0.22 + Math.sin(t * 7.1 + d.p) * 0.06;
+
+          const halo = ctx.createRadialGradient(
+            d.x + sway * 0.2,
+            d.y - d.h * 0.4,
+            0.5,
+            d.x + sway * 0.2,
+            d.y - d.h * 0.4,
+            d.h * 2.1
+          );
+          halo.addColorStop(0, `rgba(253, 186, 116, ${glowAlpha.toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(d.x - d.h * 2.2, d.y - d.h * 2.5, d.h * 4.4, d.h * 4.2);
+
+          if (d.floorRefl) {
+            const refl = ctx.createRadialGradient(d.x, d.y + 18, 1, d.x, d.y + 18, d.w * 7.2);
+            refl.addColorStop(0, `rgba(251, 191, 36, ${(glowAlpha * 0.58).toFixed(3)})`);
+            refl.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = refl;
+            ctx.beginPath();
+            ctx.ellipse(d.x, d.y + 18, d.w * 4.2, d.w * 7.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          drawFlameTeardrop(d.x, d.y, d.h * stretch, d.w, sway, '#ea580c', 0.84);
+          drawFlameTeardrop(d.x, d.y - 0.6, d.h * stretch * 0.76, d.w * 0.72, sway * 0.85, '#facc15', 0.9);
+          drawFlameTeardrop(d.x, d.y - 1.1, d.h * stretch * 0.48, d.w * 0.42, sway * 0.6, '#fefce8', 0.95);
+        });
+
+        // 5. Rising scented dhuna / incense smoke wisps from the silver burner pot (x=444, y=372)
+        if (!prefersReducedMotion) {
+          ctx.globalCompositeOperation = 'source-over';
+          for (let sIdx = 0; sIdx < 7; sIdx++) {
+            const life = (t * 0.28 + sIdx / 7) % 1;
+            const sx = 443.5 + Math.sin(life * 5.2 + t * 1.4 + sIdx) * (2.5 + life * 7.5);
+            const sy = 371 - life * 54;
+            const sr = 3.2 + life * 8.5;
+            const sa = Math.sin(life * Math.PI) * 0.26;
+            const sGrad = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, sr);
+            sGrad.addColorStop(0, `rgba(226, 232, 240, ${sa.toFixed(3)})`);
+            sGrad.addColorStop(1, 'rgba(226, 232, 240, 0)');
+            ctx.fillStyle = sGrad;
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 6. Floating serene golden dust & prana motes throughout the temple hall
+          ctx.globalCompositeOperation = 'lighter';
+          for (let m = 0; m < 28; m++) {
+            const seed = (m * 73.13) % 1;
+            const cycle = (t * (0.045 + seed * 0.03) + m * 0.17) % 1;
+            const mx = 75 + ((m * 137.5) % 650) + Math.sin(t * 0.65 + m) * 14;
+            const my = 510 - cycle * 390;
+            const alpha = Math.sin(cycle * Math.PI) * (0.28 + seed * 0.26);
+            const radius = 1.0 + (m % 3) * 0.45;
+            ctx.fillStyle = `rgba(253, 230, 138, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(mx, my, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      };
+
       const drawStormPalmTree = (palmIdx, baseX, baseY, drawH, phase, timeSec, stormSurge) => {
         const palms = stormPalmsRef.current;
         const img = palms?.[palmIdx];
@@ -2819,6 +3036,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillStyle = '#312e81';
           ctx.fillRect(0, 0, 800, 600);
         }
+
+        drawTemple1Ambient(timestamp * 0.001);
 
         ctx.fillStyle = '#ffffff';
         ctx.font = '8px "Press Start 2P"';
