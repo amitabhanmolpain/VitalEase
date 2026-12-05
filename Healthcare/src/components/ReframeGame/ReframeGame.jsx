@@ -1416,6 +1416,12 @@ const ReframeGame = ({ onExit }) => {
       if (newX - r < 200 || newX + r > 600 || newY - r < minY || newY + r > 540) {
         return true;
       }
+      // Block walking over the central ceremonial brass floor lamp on the carpet
+      const lampDx = newX - 399.5;
+      const lampDy = newY - 330;
+      if ((lampDx * lampDx) / (56 * 56) + (lampDy * lampDy) / (60 * 60) <= 1) {
+        return true;
+      }
     } else if (currentRoom === 'distortion_room') {
       // Keeps the player inside the private distortion room walls
       // For catastrophizing room, allow walking down into the bottom archway (X between 410 and 550, Y up to 570)
@@ -2122,6 +2128,100 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawLobbyRoomAmbient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+
+        // 1. Soft breathing sunlit shaft from the open ROOFTOP doorway
+        ctx.globalCompositeOperation = 'lighter';
+        const sunPulse = prefersReducedMotion ? 0 : Math.sin(t * 0.9) * 0.025 + Math.cos(t * 1.7) * 0.015;
+        const sunGrad = ctx.createLinearGradient(399, 95, 399, 250);
+        sunGrad.addColorStop(0, `rgba(254, 243, 199, ${(0.14 + sunPulse).toFixed(3)})`);
+        sunGrad.addColorStop(0.55, `rgba(253, 230, 138, ${(0.08 + sunPulse * 0.6).toFixed(3)})`);
+        sunGrad.addColorStop(1, 'rgba(253, 230, 138, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.moveTo(356, 100);
+        ctx.lineTo(442, 100);
+        ctx.lineTo(476, 252);
+        ctx.lineTo(324, 252);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Reception desk brass lantern warm candle flicker
+        const lanternFlicker = prefersReducedMotion ? 0 : Math.sin(t * 7.8 + 0.9) * 0.55 + Math.cos(t * 14.1) * 0.3;
+        const lGlow = ctx.createRadialGradient(103.6, 181.7, 2, 103.6, 181.7, 32 + lanternFlicker * 3);
+        lGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.34 + lanternFlicker * 0.06).toFixed(3)})`);
+        lGlow.addColorStop(0.5, `rgba(245, 158, 11, ${(0.16 + lanternFlicker * 0.03).toFixed(3)})`);
+        lGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = lGlow;
+        ctx.fillRect(68, 146, 72, 72);
+
+        // 3. Five palace pillar & hallway sconces flickering warmly
+        const sconces = [
+          { x: 270.9, y: 91.1, r: 26, p: 0.4 },
+          { x: 519.7, y: 90.4, r: 26, p: 1.9 },
+          { x: 212.0, y: 267.0, r: 24, p: 3.1 },
+          { x: 213.1, y: 404.5, r: 24, p: 4.5 },
+          { x: 578.5, y: 407.0, r: 24, p: 5.7 },
+        ];
+        sconces.forEach((s) => {
+          const fl = prefersReducedMotion ? 0 : Math.sin(t * 6.9 + s.p) * 0.5 + Math.sin(t * 13.7 + s.p) * 0.35;
+          const sg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r + fl * 2.5);
+          sg.addColorStop(0, `rgba(254, 240, 138, ${(0.28 + fl * 0.06).toFixed(3)})`);
+          sg.addColorStop(0.45, `rgba(251, 146, 60, ${(0.14 + fl * 0.03).toFixed(3)})`);
+          sg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(s.x - s.r - 4, s.y - s.r - 4, (s.r + 4) * 2, (s.r + 4) * 2);
+
+          // Tiny crisp dancing candle glint on the sconce flame tip
+          const swayX = prefersReducedMotion ? 0 : Math.sin(t * 7.5 + s.p) * 0.9;
+          ctx.fillStyle = `rgba(255, 251, 235, ${(0.55 + fl * 0.2).toFixed(3)})`;
+          ctx.fillRect(Math.round(s.x + swayX) - 1, Math.round(s.y - 3), 2, 3);
+        });
+
+        // 4. Lounge side-table ceramic teapot & right-wing brass kettle steam wisps
+        if (!prefersReducedMotion) {
+          ctx.globalCompositeOperation = 'source-over';
+          const steamSpots = [
+            { x: 223.4, y: 492.0, phase: 0.0 },
+            { x: 542.6, y: 480.0, phase: 2.1 },
+          ];
+          steamSpots.forEach((spot) => {
+            for (let i = 0; i < 3; i++) {
+              const life = (t * 0.45 + spot.phase + i * 0.33) % 1;
+              const wx = spot.x + Math.sin(t * 2.6 + i * 1.9 + spot.phase) * 3.0;
+              const wy = spot.y - life * 16;
+              const a = Math.sin(life * Math.PI) * 0.52;
+              ctx.fillStyle = `rgba(255, 248, 235, ${a.toFixed(3)})`;
+              ctx.fillRect(Math.round(wx), Math.round(wy), 2, 2);
+            }
+          });
+
+          // Gentle brass kettle shimmer & foliage breeze glints
+          ctx.globalCompositeOperation = 'lighter';
+          const kettlePulse = Math.max(0, Math.sin(t * 2.2)) * 0.22;
+          if (kettlePulse > 0.02) {
+            ctx.fillStyle = `rgba(254, 240, 138, ${kettlePulse.toFixed(3)})`;
+            ctx.fillRect(541, 483, 2, 2);
+          }
+
+          // Floating golden palace dust motes in rooftop doorway breeze & central hall
+          for (let i = 0; i < 14; i++) {
+            const seed = i * 1.73;
+            const px = 250 + ((i * 53) % 300) + Math.sin(t * (0.45 + (i % 3) * 0.14) + seed) * 14;
+            const py = 125 + ((t * (10 + (i % 4) * 3) + i * 37) % 360);
+            const fade = Math.sin(((py - 125) / 360) * Math.PI) * (0.35 + 0.35 * Math.sin(t * 2.4 + seed));
+            if (fade > 0.04) {
+              ctx.fillStyle = `rgba(254, 243, 199, ${fade.toFixed(3)})`;
+              ctx.fillRect(Math.round(px), Math.round(py), i % 3 === 0 ? 2 : 1.5, i % 3 === 0 ? 2 : 1.5);
+            }
+          }
+        }
+
+        ctx.restore();
+      };
+
       if (currentRoom === 'rooftop') {
         // Indian-style Rooftop rendering
         if (bgImageRef.current && bgLoaded) {
@@ -2155,6 +2255,7 @@ const ReframeGame = ({ onExit }) => {
         }
 
         drawLobbyBrassLamp(timestamp * 0.001);
+        drawLobbyRoomAmbient(timestamp * 0.001);
 
         // Draw visual label for ROOFTOP exit (centered at top visually near door archway)
         ctx.fillStyle = '#ffffff';
