@@ -59,7 +59,9 @@ export class Player3DCharacter {
     this.idleTime = 0;
     this.speakTime = 0;
     this.textures = {};
+    this.barefootTextures = {};
     this.currentKey = 'front_idle';
+    this.currentBarefoot = false;
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -141,6 +143,27 @@ export class Player3DCharacter {
           console.warn(`Failed to load seeker sprite ${key}:`, err);
         }
       );
+
+      // Preload barefoot sprite variants for sacred temple interiors
+      loader.load(
+        `/models/seeker_sprites_barefoot/${key}.png`,
+        (tex) => {
+          if (this.disposed) {
+            tex.dispose();
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.magFilter = THREE.NearestFilter;
+          tex.minFilter = THREE.NearestFilter;
+          tex.generateMipmaps = false;
+          tex.needsUpdate = true;
+          this.barefootTextures[key] = tex;
+        },
+        undefined,
+        () => {
+          // Falls back silently to default sprite if barefoot texture unavailable
+        }
+      );
     });
   }
 
@@ -166,6 +189,8 @@ export class Player3DCharacter {
     dt = 0.016,
     isMoving = false,
     isSpeaking = false,
+    barefoot = false,
+    onStairs = false,
     reducedMotion = false,
   }) {
     if (!this.ready || !this.renderer || this.disposed) return null;
@@ -183,14 +208,17 @@ export class Player3DCharacter {
     let bounceY = 0;
     let scaleYMod = 1.0;
     let strideTiltZ = 0;
+    let leanX = 0;
 
     if (!reducedMotion) {
       if (isMoving) {
-        this.walkTime += clampedDt * 7.5;
+        const pace = onStairs ? 9.6 : 7.5;
+        this.walkTime += clampedDt * pace;
         const idx = Math.floor(this.walkTime) % sector.walk.length;
         frameKey = sector.walk[idx];
-        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * 0.028;
-        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * 0.022;
+        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * (onStairs ? 0.068 : 0.028);
+        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * (onStairs ? 0.038 : 0.022);
+        leanX = onStairs ? 0.08 : 0;
       } else {
         this.walkTime = 0;
         this.idleTime += clampedDt * 2.4;
@@ -202,15 +230,23 @@ export class Player3DCharacter {
       }
     }
 
-    const chosenTex = this.textures[frameKey] || this.textures[sector.idle] || this.textures.front_idle;
-    if (chosenTex && this.spriteMat.map !== chosenTex) {
+    const pool = barefoot ? this.barefootTextures : this.textures;
+    const chosenTex =
+      pool[frameKey] ||
+      pool[sector.idle] ||
+      this.textures[frameKey] ||
+      this.textures[sector.idle] ||
+      this.textures.front_idle;
+    if (chosenTex && (this.spriteMat.map !== chosenTex || this.currentBarefoot !== barefoot)) {
       this.spriteMat.map = chosenTex;
       this.spriteMat.needsUpdate = true;
       this.currentKey = frameKey;
+      this.currentBarefoot = barefoot;
     }
 
-    // Subtle 3D residual turn tilt & stride weight shift give smooth directional continuity
+    // Subtle 3D residual turn tilt, stair lean & stride weight shift
     this.spriteMesh.rotation.y = THREE.MathUtils.clamp(residual * 0.45, -0.22, 0.22);
+    this.spriteMesh.rotation.x = leanX;
     this.spriteMesh.rotation.z = strideTiltZ;
     this.spriteMesh.position.y = 0.04 + bounceY;
     this.spriteMesh.scale.set(1.0, scaleYMod, 1.0);
@@ -229,6 +265,8 @@ export class Player3DCharacter {
     this.ready = false;
     Object.values(this.textures).forEach((tex) => tex.dispose());
     this.textures = {};
+    Object.values(this.barefootTextures).forEach((tex) => tex.dispose());
+    this.barefootTextures = {};
     if (this.scene) {
       this.scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();

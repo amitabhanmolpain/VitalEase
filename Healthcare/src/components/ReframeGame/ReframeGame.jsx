@@ -506,7 +506,9 @@ const ReframeGame = ({ onExit }) => {
   const lastTime = useRef(0);
   const flashAlpha = useRef(0);
   const lightningTimerRef = useRef(-1); // Elapsed seconds within active multi-pulse blink (-1 = idle)
-  const lightningBoltsRef = useRef(null); // Procedural jagged bolt segments + cloud flash origin
+  const lightningBoltsRef = useRef(null);
+  const outsideAutoWalkRef = useRef(null);
+  const queuedActionKeyRef = useRef(null); // Procedural jagged bolt segments + cloud flash origin
   const lastThunderTime = useRef(-10000);
   const nextLightningAtRef = useRef(0);
   const stormStartTriggerPendingRef = useRef(false);
@@ -1141,6 +1143,9 @@ const ReframeGame = ({ onExit }) => {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
         e.preventDefault();
       }
+      if (key === 'e' || key === 'f') {
+        queuedActionKeyRef.current = { key, ts: performance.now() };
+      }
       keysPressed.current[key] = true;
     };
 
@@ -1574,22 +1579,24 @@ const ReframeGame = ({ onExit }) => {
           return true;
         }
       }
-    } else if (currentRoom === 'outside') {
-      // Courtyard horizontal & bottom bounds (wider scope to allow steps sides X=70 to 730)
+        } else if (currentRoom === 'outside') {
+      // Courtyard horizontal & bottom bounds
       if (newX - r < 70 || newX + r > 730 || newY + r > 550) {
         return true;
       }
-      // If climbing stairs or steps above the general floor line (Y < 410)
-      if (newY - r < 410) {
+      // Allow open brick courtyard forward up to y=394 (newY - r < 374) everywhere
+      if (newY - r < 374) {
         if (newX >= 70 && newX <= 160) {
           // Left Wing Palace steps: Y can go down to 280
           if (newY - r < 280) return true;
-        } else if (newX >= 450 && newX <= 550) {
-          // Hotel Lobby steps: Y can go down to 360
-          if (newY - r < 360) return true;
-        } else if (newX >= 540 && newX <= 630) {
-          // Temple steps: Y can go down to 280
-          if (newY - r < 280) return true;
+        } else if (newX >= 340 && newX <= 465) {
+          // Palace Hotel golden front steps & doorway
+          if (newY - r < 362) return true;
+        } else if (newX >= 526 && newX <= 658) {
+          // Temple 4-step stone stairs (x=526..592) -> raised mandapa porch (x=592..658)
+          const stairT = Math.max(0, Math.min(1, (newX - 526) / 66));
+          const idealY = 396 - stairT * 46; // 396 courtyard lip -> 350 raised mandapa porch
+          if (newY < idealY - 32 || newY > idealY + 42) return true;
         } else {
           // Block all other sky/wall flying zones
           return true;
@@ -1680,10 +1687,11 @@ const ReframeGame = ({ onExit }) => {
         // Left Wing stairs incline: UP/LEFT goes left/up, DOWN/RIGHT goes right/down
         if (up || left) { dx -= 1; dy -= 1.2; }
         if (down || right) { dx += 1; dy += 1.2; }
-      } else if (currentRoom === 'outside' && player.current.x >= 540 && player.current.x <= 630 && player.current.y <= 410) {
-        // Temple stairs incline: UP/RIGHT goes right/up, DOWN/LEFT goes left/down (same as Left Wing steps)
-        if (up || right) { dx += 1; dy -= 1.2; }
-        if (down || left) { dx -= 1; dy += 1.2; }
+      } else if (currentRoom === 'outside' && player.current.x >= 526 && player.current.x <= 658 && player.current.y <= 415) {
+        // Temple 4-step stone incline (x=526..592) & raised mandapa porch (x=592..658)
+        const onSlope = player.current.x <= 592;
+        if (up || right) { dx += 1; dy += onSlope ? -0.72 : 0; }
+        if (down || left) { dx -= 1; dy += onSlope ? 0.72 : 0; }
       } else {
         // Standard movement
         if (up) dy -= 1;
@@ -1701,20 +1709,75 @@ const ReframeGame = ({ onExit }) => {
       const move = player.current.speed * dt;
       const prevX = player.current.x;
       const prevY = player.current.y;
-      let nextX = player.current.x + dx * move;
-      let nextY = player.current.y + dy * move;
+      let autoWalkingStairs = false;
 
-      if (!checkCollision(nextX, player.current.y)) player.current.x = nextX;
-      if (!checkCollision(player.current.x, nextY)) player.current.y = nextY;
+      if (currentRoom === 'outside' && outsideAutoWalkRef.current) {
+        const aw = outsideAutoWalkRef.current;
+        const wp = aw.waypoints[aw.wpIndex];
+        if (wp) {
+          const toX = wp.x - player.current.x;
+          const toY = wp.y - player.current.y;
+          const dist = Math.hypot(toX, toY);
+          const autoStep = 115 * dt;
+          autoWalkingStairs = Boolean(wp.stairs);
+          if (dist <= autoStep + 2) {
+            player.current.x = wp.x;
+            player.current.y = wp.y;
+            dx = dist > 0.01 ? toX / dist : dx;
+            dy = dist > 0.01 ? toY / dist : dy;
+            aw.wpIndex += 1;
+          } else {
+            dx = toX / dist;
+            dy = toY / dist;
+            player.current.x += dx * autoStep;
+            player.current.y += dy * autoStep;
+          }
+        }
+        if (!aw.waypoints[aw.wpIndex]) {
+          outsideAutoWalkRef.current = null;
+          if (aw.room) {
+            const destRoom = aw.room;
+            const sx = aw.spawnX;
+            const sy = aw.spawnY;
+            const speechMsg = aw.speech;
+            setCurrentRoom(destRoom);
+            player.current.x = sx;
+            player.current.y = sy;
+            cancelAnimationFrame(animationFrameId.current);
+            animationFrameId.current = requestAnimationFrame(gameLoop);
+            if (speechMsg) {
+              triggerPlayerRoomSpeech(speechMsg);
+            }
+            return;
+          }
+        }
+      } else {
+        let nextX = player.current.x + dx * move;
+        let nextY = player.current.y + dy * move;
 
-      // Lock player Y on stairs diagonal incline
-      if (currentRoom === 'rooftop' && player.current.x < 240) {
-        player.current.y = 460 - (240 - player.current.x) * 0.6;
-      } else if (currentRoom === 'outside') {
-        if (player.current.x >= 70 && player.current.x <= 160 && player.current.y <= 410) {
-          player.current.y = 410 - (160 - player.current.x) * 1.2;
-        } else if (player.current.x >= 540 && player.current.x <= 630 && player.current.y <= 410) {
-          player.current.y = 410 - (player.current.x - 540) * 1.2;
+        const onOutsideTempleSteps =
+          currentRoom === 'outside' &&
+          (player.current.x >= 526 && player.current.x <= 658 && player.current.y <= 406);
+
+        if (onOutsideTempleSteps) {
+          const stairT = Math.max(0, Math.min(1, (nextX - 526) / 66));
+          const snappedStairY = nextX < 526 ? Math.max(nextY, 396) : 396 - stairT * 46;
+          if (!checkCollision(nextX, snappedStairY)) {
+            player.current.x = nextX;
+            player.current.y = snappedStairY;
+          }
+        } else {
+          if (!checkCollision(nextX, player.current.y)) player.current.x = nextX;
+          if (!checkCollision(player.current.x, nextY)) player.current.y = nextY;
+        }
+
+        // Lock player Y on rooftop & left-wing stairs diagonal incline
+        if (currentRoom === 'rooftop' && player.current.x < 240) {
+          player.current.y = 460 - (240 - player.current.x) * 0.6;
+        } else if (currentRoom === 'outside') {
+          if (player.current.x >= 70 && player.current.x <= 160 && player.current.y <= 390) {
+            player.current.y = 390 - (160 - player.current.x) * 1.1;
+          }
         }
       }
 
@@ -1836,13 +1899,22 @@ const ReframeGame = ({ onExit }) => {
           return;
         }
 
-        // Stepped onto the Lobby exit mat to leave building (centered at X=420, Y=560)
-        // Trigger transition if Y is near the bottom edge (> 510) and X is within the door [380, 460]
-        if (player.current.y > 510 && player.current.x >= 380 && player.current.x <= 460) {
+        // Press F near Lobby exit door OR walk onto mat -> auto walk down Palace Hotel front steps into courtyard
+        const consumeF =
+          isPressed('f', 'f') ||
+          (queuedActionKeyRef.current?.key === 'f' && performance.now() - queuedActionKeyRef.current.ts < 350);
+        const nearLobbyExit = player.current.y >= 440 && player.current.x >= 320 && player.current.x <= 490;
+        if ((nearLobbyExit && consumeF) || (player.current.y >= 522 && player.current.x >= 360 && player.current.x <= 480)) {
+          keysPressed.current['f'] = false;
+          queuedActionKeyRef.current = null;
           setCurrentRoom('outside');
-          // Spawn player at the hotel doorway in the courtyard
-          player.current.x = 500;
-          player.current.y = 405;
+          player.current.x = 400;
+          player.current.y = 368;
+          outsideAutoWalkRef.current = {
+            room: null,
+            wpIndex: 0,
+            waypoints: [{ x: 400, y: 422, stairs: true }],
+          };
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
@@ -1881,10 +1953,54 @@ const ReframeGame = ({ onExit }) => {
           return;
         }
       } else if (currentRoom === 'outside') {
-        // Enters Hotel Lobby door (centered at X: [450, 550], Y <= 390)
-        if (player.current.y <= 390 && player.current.x >= 450 && player.current.x <= 550) {
+        if (!outsideAutoWalkRef.current) {
+          const px = player.current.x;
+          const py = player.current.y;
+          let outsidePrompt = null;
+          if (px >= 335 && px <= 465 && py >= 355 && py <= 475) {
+            outsidePrompt = {
+              room: 'lobby',
+              spawnX: 420,
+              spawnY: 480,
+              waypoints: (py > 398 ? [{ x: 400, y: 392 }] : []).concat([{ x: 400, y: 368, stairs: true }]),
+            };
+          } else if (px >= 485 && px <= 665 && py >= 325 && py <= 475) {
+            const wps = [];
+            if (px < 528) wps.push({ x: 528, y: 396 });
+            if (px < 592) wps.push({ x: 592, y: 350, stairs: true });
+            wps.push({ x: 632, y: 350 });
+            outsidePrompt = {
+              room: 'temple_floor_1',
+              spawnX: 400,
+              spawnY: 475,
+              waypoints: wps,
+            };
+          } else if (px >= 65 && px <= 205 && py >= 275 && py <= 465) {
+            const wps = [];
+            if (px > 158) wps.push({ x: 155, y: 390 });
+            wps.push({ x: 82, y: 312, stairs: true });
+            outsidePrompt = {
+              room: 'left_wing',
+              spawnX: 400,
+              spawnY: 480,
+              speech: 'Looks like no one is here',
+              waypoints: wps,
+            };
+          }
+
+          const consumeE =
+            isPressed('e', 'e') ||
+            (queuedActionKeyRef.current?.key === 'e' && performance.now() - queuedActionKeyRef.current.ts < 350);
+          if (outsidePrompt && consumeE) {
+            keysPressed.current['e'] = false;
+            queuedActionKeyRef.current = null;
+            outsideAutoWalkRef.current = { ...outsidePrompt, wpIndex: 0 };
+          }
+        }
+
+        // Fallback direct walk-in for Hotel Lobby golden double doors (X: [345, 455], Y <= 385)
+        if (!outsideAutoWalkRef.current && player.current.y <= 385 && player.current.x >= 345 && player.current.x <= 455) {
           setCurrentRoom('lobby');
-          // Spawn safely near the bottom exit door of the Lobby
           player.current.x = 420;
           player.current.y = 480;
           cancelAnimationFrame(animationFrameId.current);
@@ -1895,7 +2011,6 @@ const ReframeGame = ({ onExit }) => {
         // Enters Left Wing palace building at the top of Left Wing stairs (X: [60, 90], Y <= 325)
         if (player.current.y <= 325 && player.current.x >= 60 && player.current.x <= 90) {
           setCurrentRoom('left_wing');
-          // Spawn inside the Left Wing building lobby
           player.current.x = 400;
           player.current.y = 480;
           cancelAnimationFrame(animationFrameId.current);
@@ -1904,12 +2019,11 @@ const ReframeGame = ({ onExit }) => {
           return;
         }
 
-        // Enters Temple at the top of Temple stairs (X: [610, 640], Y <= 325)
-        if (player.current.y <= 325 && player.current.x >= 610 && player.current.x <= 640) {
+        // Enters Temple cleanly via the raised mandapa porch doorway (X >= 624, Y: [325, 380])
+        if (player.current.x >= 624 && player.current.y >= 325 && player.current.y <= 380) {
           setCurrentRoom('temple_floor_1');
-          // Spawn player inside Temple Floor 1
           player.current.x = 400;
-          player.current.y = 480;
+          player.current.y = 475;
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
@@ -1950,12 +2064,25 @@ const ReframeGame = ({ onExit }) => {
           return;
         }
 
-        // Stepped onto exit door in Left Wing lobby (bottom center X: [350, 450], Y > 510)
-        if (player.current.y > 510 && player.current.x >= 350 && player.current.x <= 450) {
+        // Press F near Left Wing exit door OR step onto exit -> auto walk down Left Wing stairs into courtyard
+        const consumeFLeft =
+          isPressed('f', 'f') ||
+          (queuedActionKeyRef.current?.key === 'f' && performance.now() - queuedActionKeyRef.current.ts < 350);
+        const nearLeftWingExit = player.current.y >= 440 && player.current.x >= 320 && player.current.x <= 480;
+        if ((nearLeftWingExit && consumeFLeft) || (player.current.y >= 522 && player.current.x >= 340 && player.current.x <= 460)) {
+          keysPressed.current['f'] = false;
+          queuedActionKeyRef.current = null;
           setCurrentRoom('outside');
-          // Spawn player slightly down the Left Wing stairs in the courtyard to prevent instant re-entry loop
-          player.current.x = 95;
-          player.current.y = 310;
+          player.current.x = 82;
+          player.current.y = 312;
+          outsideAutoWalkRef.current = {
+            room: null,
+            wpIndex: 0,
+            waypoints: [
+              { x: 158, y: 394, stairs: true },
+              { x: 185, y: 414 },
+            ],
+          };
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
@@ -2011,23 +2138,40 @@ const ReframeGame = ({ onExit }) => {
           setMonkDialogueOpen(false);
         }
 
-        // Stepped onto exit door in Temple Floor 1 (bottom center X: [350, 450], Y > 510)
-        if (player.current.y > 510 && player.current.x >= 350 && player.current.x <= 450) {
+        // Press F near Temple Floor 1 EXIT (or walk past threshold y >= 522) -> close monk dialogue, restore boots & auto walk down Temple stone stairs
+        const consumeFTemple =
+          isPressed('f', 'f') ||
+          (queuedActionKeyRef.current?.key === 'f' && performance.now() - queuedActionKeyRef.current.ts < 350);
+        const nearTempleExit = player.current.y >= 422 && player.current.x >= 280 && player.current.x <= 520;
+        if ((nearTempleExit && consumeFTemple) || (player.current.y >= 522 && player.current.x >= 340 && player.current.x <= 460)) {
+          keysPressed.current['f'] = false;
+          queuedActionKeyRef.current = null;
+          setMonkDialogueOpen(false);
+          setMonkSpeaking(false);
+          hasTriggeredMonkSpeech.current = false;
           setCurrentRoom('outside');
-          // Spawn player slightly down the Temple stairs in the courtyard to prevent instant re-entry loop
-          player.current.x = 605;
-          player.current.y = 310;
+          player.current.x = 632;
+          player.current.y = 350;
+          outsideAutoWalkRef.current = {
+            room: null,
+            wpIndex: 0,
+            waypoints: [
+              { x: 592, y: 350 },
+              { x: 528, y: 396, stairs: true },
+              { x: 495, y: 416 },
+            ],
+          };
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
 
-        // Stepped onto stairs to Floor 2 (bottom left X: [100, 180], Y > 510)
-        if (player.current.y > 510 && player.current.x >= 100 && player.current.x <= 180) {
+        // Stepped onto stairs to Floor 2 (bottom left X: [100, 190], Y >= 502)
+        if (player.current.y >= 502 && player.current.x >= 100 && player.current.x <= 190) {
           setCurrentRoom('temple_floor_2');
           // Spawn player on Floor 2 at the top of the stone stairs (safely on the walkway)
           player.current.x = 450;
-          player.current.y = 485;
+          player.current.y = 472;
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
@@ -2047,13 +2191,13 @@ const ReframeGame = ({ onExit }) => {
           setMonkDialogueOpen(false);
         }
 
-        // Stepped onto stairs to Floor 1 (bottom center X: [350, 550], Y > 510)
-        if (player.current.y > 510 && player.current.x >= 350 && player.current.x <= 550) {
+        // Stepped onto stairs to Floor 1 (bottom center X: [350, 550], Y >= 502)
+        if (player.current.y >= 502 && player.current.x >= 350 && player.current.x <= 550) {
           setCurrentRoom('temple_floor_1');
           hasTriggeredFloor2Breathing.current = false; // Reset trigger on room change
           // Spawn player at bottom-left stairs landing on Floor 1
           player.current.x = 140;
-          player.current.y = 480;
+          player.current.y = 470;
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
@@ -2641,21 +2785,40 @@ const ReframeGame = ({ onExit }) => {
             ctx.fillRect(8, 145, 452, 250);
           }
 
-          // Slanted monsoon rain streaks falling cleanly outdoors outside the open arches
-          ctx.strokeStyle = 'rgba(186, 224, 255, 0.36)';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          for (let rIdx = 0; rIdx < 42; rIdx++) {
-            const seed = (rIdx * 47.7) % 1;
-            const speed = 250 + seed * 110;
-            const dropCycle = (t * speed + rIdx * 49) % 255;
-            const rx = 12 + ((rIdx * 37.3 + seed * 19) % 445) - dropCycle * 0.16;
-            const ry = 142 + dropCycle;
-            const len = 11 + seed * 9;
-            ctx.moveTo(rx, ry);
-            ctx.lineTo(rx - len * 0.18, ry + len);
+          // Slanted perspective monsoon rain outside the colonnade arches (3 depth planes)
+          for (let layer = 0; layer < 3; layer++) {
+            const count = layer === 0 ? 18 : layer === 1 ? 26 : 30;
+            const layerSpeed = layer === 0 ? 440 : layer === 1 ? 330 : 230;
+            const baseLen = layer === 0 ? 18 : layer === 1 ? 11 : 7;
+            const lw = layer === 0 ? 0.9 : layer === 1 ? 0.65 : 0.45;
+            const baseAlpha = layer === 0 ? 0.24 : layer === 1 ? 0.16 : 0.10;
+            ctx.lineWidth = lw;
+
+            for (let rIdx = 0; rIdx < count; rIdx++) {
+              const seed = ((rIdx * 61.3 + layer * 19.7) % 1);
+              const speed = layerSpeed + seed * 95;
+              const dropCycle = (t * speed + rIdx * 47 + layer * 83) % 270;
+              const baseX = 10 + ((rIdx * 37.9 + seed * 41 + layer * 13) % 442);
+              // Scale streak length & brightness smoothly down across receding arches (left=close, right=far)
+              const archDepth = Math.max(0.42, 1.0 - (baseX / 460) * 0.56);
+              const rx = baseX - dropCycle * (0.22 * archDepth);
+              const ry = 142 + dropCycle;
+              const len = baseLen * (0.75 + seed * 0.5) * archDepth;
+              const endX = rx - len * 0.22;
+              const endY = ry + len;
+              const a = (baseAlpha * (0.7 + seed * 0.55) * archDepth) + flash * 0.22;
+
+              const streakGrad = ctx.createLinearGradient(rx, ry, endX, endY);
+              streakGrad.addColorStop(0, 'rgba(186, 224, 255, 0)');
+              streakGrad.addColorStop(0.6, `rgba(186, 224, 255, ${(a * 0.7).toFixed(3)})`);
+              streakGrad.addColorStop(1, `rgba(224, 242, 254, ${Math.min(0.45, a).toFixed(3)})`);
+              ctx.strokeStyle = streakGrad;
+              ctx.beginPath();
+              ctx.moveTo(rx, ry);
+              ctx.lineTo(endX, endY);
+              ctx.stroke();
+            }
           }
-          ctx.stroke();
 
           // Soft drifting cool monsoon mist along outdoor sky horizon
           for (let fIdx = 0; fIdx < 4; fIdx++) {
@@ -3399,12 +3562,13 @@ const ReframeGame = ({ onExit }) => {
           if (px >= 80 && px <= 200) {
             // Left wing stairs depth scaling
             scaleFactor = 1.0 - ((410 - py) / 110) * 0.35;
-          } else if (px >= 540 && px <= 630) {
-            // Temple stairs depth scaling
-            scaleFactor = 1.0 - ((410 - py) / 110) * 0.35;
-          } else if (px >= 450 && px <= 550) {
+          } else if (px >= 528 && px <= 658) {
+            // Gentle depth taper from courtyard bricks (1.0) onto raised temple porch (0.80)
+            const climbFactor = Math.max(0, Math.min(1, (405 - py) / 65));
+            scaleFactor = 1.0 - climbFactor * 0.20;
+          } else if (px >= 340 && px <= 465) {
             // Hotel Lobby steps depth scaling
-            scaleFactor = 1.0 - ((410 - py) / 30) * 0.15;
+            scaleFactor = 1.0 - Math.max(0, Math.min(1, (410 - py) / 38)) * 0.14;
           }
           scaleFactor = Math.max(0.6, Math.min(1.0, scaleFactor));
         }
@@ -3421,12 +3585,23 @@ const ReframeGame = ({ onExit }) => {
       const actuallyMoved =
         Math.abs(player.current.x - prevX) > 0.01 ||
         Math.abs(player.current.y - prevY) > 0.01;
+      const isBarefootTemple =
+        currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2';
+      const isOnStairs =
+        autoWalkingStairs ||
+        (currentRoom === 'rooftop' && player.current.x < 240) ||
+        (currentRoom === 'outside' &&
+          player.current.y <= 406 &&
+          ((player.current.x >= 70 && player.current.x <= 160) ||
+            (player.current.x >= 526 && player.current.x <= 596)));
       const canvas3D = player3DRef.current?.updateAndRender({
         dx,
         dy,
         dt,
         isMoving: actuallyMoved,
         isSpeaking: playerSpeakingRef.current,
+        barefoot: isBarefootTemple,
+        onStairs: isOnStairs,
         reducedMotion: prefersReducedMotion
       });
 
@@ -3470,6 +3645,62 @@ const ReframeGame = ({ onExit }) => {
       vignette.addColorStop(1, currentRoom === 'distortion_room' ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.65)');
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, 800, 600);
+
+      // Draw compact floating "E — enter ..." / "F — exit ..." prompt capsule above player
+      if (!outsideAutoWalkRef.current) {
+        let promptLabel = null;
+        if (currentRoom === 'outside') {
+          promptLabel =
+            player.current.x >= 335 && player.current.x <= 465 && player.current.y >= 355 && player.current.y <= 475
+              ? 'E — enter Palace Hotel'
+              : player.current.x >= 485 && player.current.x <= 665 && player.current.y >= 325 && player.current.y <= 475
+                ? 'E — enter Temple'
+                : player.current.x >= 65 && player.current.x <= 205 && player.current.y >= 275 && player.current.y <= 465
+                  ? 'E — enter Palace Wing'
+                  : null;
+        } else if (currentRoom === 'temple_floor_1' && player.current.y >= 422 && player.current.x >= 280 && player.current.x <= 520) {
+          promptLabel = 'F — exit Temple';
+        } else if (currentRoom === 'lobby' && player.current.y >= 440 && player.current.x >= 320 && player.current.x <= 490) {
+          promptLabel = 'F — exit Palace Hotel';
+        } else if (currentRoom === 'left_wing' && player.current.y >= 440 && player.current.x >= 320 && player.current.x <= 480) {
+          promptLabel = 'F — exit Palace Wing';
+        }
+
+        if (promptLabel) {
+          ctx.save();
+          ctx.font = '600 8px Inter, system-ui, -apple-system, sans-serif';
+          const textW = ctx.measureText(promptLabel).width;
+          const padX = 8;
+          const pillW = Math.ceil(textW + padX * 2);
+          const pillH = 15;
+          const pillX = Math.max(10, Math.min(800 - pillW - 10, player.current.x - pillW / 2));
+          const pillY = Math.max(12, player.current.y - drawH / 2 - pillH - 8);
+          const rPill = pillH / 2;
+
+          ctx.fillStyle = 'rgba(15, 14, 18, 0.86)';
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.42)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(pillX + rPill, pillY);
+          ctx.lineTo(pillX + pillW - rPill, pillY);
+          ctx.arcTo(pillX + pillW, pillY, pillX + pillW, pillY + pillH, rPill);
+          ctx.lineTo(pillX + pillW, pillY + pillH - rPill);
+          ctx.arcTo(pillX + pillW, pillY + pillH, pillX + pillW - rPill, pillY + pillH, rPill);
+          ctx.lineTo(pillX + rPill, pillY + pillH);
+          ctx.arcTo(pillX, pillY + pillH, pillX, pillY, rPill);
+          ctx.lineTo(pillX, pillY + rPill);
+          ctx.arcTo(pillX, pillY, pillX + rPill, pillY, rPill);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#f59e0b';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(promptLabel, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+          ctx.restore();
+        }
+      }
 
       // Draw synchronized lightning sky glow, puddle shimmer & atmospheric flash (outdoors)
       if (flashAlpha.current > 0 && (currentRoom === 'rooftop' || currentRoom === 'outside')) {
