@@ -18,6 +18,7 @@ import { reframeAPI } from '../../services/reframeApi';
 import BreathingExercise from '../LifeQuest/Components/BreathingExercise';
 import { Player3DCharacter } from './Player3DCharacter';
 import { Reception3DModel } from './Reception3DModel';
+import { Saint3DModel } from './Saint3DModel';
 
 // Pre-generated pixel-art sprites hosted on Cloudinary
 const CHARACTER_SPRITES = {
@@ -200,6 +201,7 @@ const ReframeGame = ({ onExit }) => {
   const playerImageRef = useRef(null);
   const player3DRef = useRef(null);
   const reception3DRef = useRef(null);
+  const saint3DRef = useRef(null);
 
   // Background Image States
   const bgImageRef = useRef(null);
@@ -287,6 +289,10 @@ const ReframeGame = ({ onExit }) => {
   // Monk NPC States
   const [monkDialogueOpen, setMonkDialogueOpen] = useState(false);
   const [monkSpeaking, setMonkSpeaking] = useState(false);
+  const monkSpeakingRef = useRef(false);
+  useEffect(() => {
+    monkSpeakingRef.current = monkSpeaking;
+  }, [monkSpeaking]);
   const [monkSubtitle, setMonkSubtitle] = useState("");
   const hasTriggeredMonkSpeech = useRef(false);
 
@@ -1012,6 +1018,9 @@ const ReframeGame = ({ onExit }) => {
     const reception3D = new Reception3DModel(560, 380);
     reception3DRef.current = reception3D;
 
+    const saint3D = new Saint3DModel(320, 320);
+    saint3DRef.current = saint3D;
+
     const playerUrl = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784919026/reframe_game/reframe_game/sprite_depressed_man.jpg";
     makeImageTransparent(playerUrl)
       .then((src) => {
@@ -1035,6 +1044,10 @@ const ReframeGame = ({ onExit }) => {
       reception3D.dispose();
       if (reception3DRef.current === reception3D) {
         reception3DRef.current = null;
+      }
+      saint3D.dispose();
+      if (saint3DRef.current === saint3D) {
+        saint3DRef.current = null;
       }
     };
   }, []);
@@ -2813,17 +2826,35 @@ const ReframeGame = ({ onExit }) => {
         ctx.fillText("UP TO FLOOR 2", 140, 500);
         ctx.fillText("EXIT", 400, 530);
 
-        // Render the meditating Pandit with folded legs inside Temple Floor 1 (seated in the green circle area)
-        const panditImg = spriteImagesRef.current['pandit'];
-        if (panditImg && panditImg.complete) {
-          const PANDIT_SIZE = 160; // Increased size
+        // Render the 3D Nano Banana meditating Saint with pranayama breathing & closed-eye speech
+        const PANDIT_SIZE = 160;
+        const saintCanvas = saint3DRef.current?.updateAndRender({
+          dt,
+          isSpeaking: monkSpeakingRef.current,
+          reducedMotion: prefersReducedMotion,
+        });
+        if (saintCanvas) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
           ctx.drawImage(
-            panditImg,
-            250 - PANDIT_SIZE / 2, // Centered in the circle area on the left
-            495 - PANDIT_SIZE,     // Seated on the floor
+            saintCanvas,
+            250 - PANDIT_SIZE / 2,
+            495 - PANDIT_SIZE,
             PANDIT_SIZE,
             PANDIT_SIZE
           );
+          ctx.restore();
+        } else {
+          const panditImg = spriteImagesRef.current['pandit'];
+          if (panditImg && panditImg.complete) {
+            ctx.drawImage(
+              panditImg,
+              250 - PANDIT_SIZE / 2,
+              495 - PANDIT_SIZE,
+              PANDIT_SIZE,
+              PANDIT_SIZE
+            );
+          }
         }
       } else if (currentRoom === 'temple_floor_2') {
         // Temple Floor 2 interior rendering
