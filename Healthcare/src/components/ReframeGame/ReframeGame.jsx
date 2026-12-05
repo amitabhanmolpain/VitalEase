@@ -212,6 +212,8 @@ const ReframeGame = ({ onExit }) => {
   const lobbyPlantsRef = useRef([]);
   const stormPalmsRef = useRef([]);
   const templeBellsRef = useRef([]);
+  const temple2LanternRef = useRef(null);
+  const temple2ForegroundRef = useRef(null);
 
   const outsideBgRef = useRef(null);
   const [outsideBgLoaded, setOutsideBgLoaded] = useState(false);
@@ -933,14 +935,28 @@ const ReframeGame = ({ onExit }) => {
       return bellImg;
     });
 
-    // Load Temple Floor 2 background
+    // Load Temple Floor 2 native clean background + swinging hanging brass lantern
     const temple2Img = new Image();
     temple2Img.crossOrigin = "anonymous";
-    temple2Img.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784979619/reframe_game/reframe_game/background_temple_floor_2.jpg";
     temple2Img.onload = () => {
       temple2BgRef.current = temple2Img;
       setTemple2BgLoaded(true);
     };
+    temple2Img.onerror = () => {
+      if (!temple2Img.dataset.fallback) {
+        temple2Img.dataset.fallback = '1';
+        temple2Img.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784979619/reframe_game/reframe_game/background_temple_floor_2.jpg";
+      }
+    };
+    temple2Img.src = "/models/temple_floor_2/floor2_clean_bg.png";
+
+    const lanternImg = new Image();
+    lanternImg.src = "/models/temple_floor_2/lantern.png";
+    temple2LanternRef.current = lanternImg;
+
+    const floor2FgImg = new Image();
+    floor2FgImg.src = "/models/temple_floor_2/floor2_foreground_pillars.png";
+    temple2ForegroundRef.current = floor2FgImg;
 
     // Load Left Wing Palace building lobby background
     const leftWingImg = new Image();
@@ -2605,6 +2621,177 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawTemple2Ambient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+
+        // 1. Stormy monsoon rain + lightning flash strictly behind carved colonnade pillars & open sky windows
+        const fgImg = temple2ForegroundRef.current;
+        if (!prefersReducedMotion && fgImg && fgImg.complete && fgImg.naturalWidth > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(8, 145, 452, 250);
+          ctx.clip();
+
+          // Subtle distant storm-cloud heat-lightning pulse outside the arches (~every 7.5s)
+          const lPhase = (t * 0.13) % 1;
+          const flash = lPhase < 0.04 ? Math.sin((lPhase / 0.04) * Math.PI) * 0.24 : 0;
+          if (flash > 0.005) {
+            ctx.fillStyle = `rgba(186, 230, 253, ${flash.toFixed(3)})`;
+            ctx.fillRect(8, 145, 452, 250);
+          }
+
+          // Slanted monsoon rain streaks falling cleanly outdoors outside the open arches
+          ctx.strokeStyle = 'rgba(186, 224, 255, 0.36)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          for (let rIdx = 0; rIdx < 42; rIdx++) {
+            const seed = (rIdx * 47.7) % 1;
+            const speed = 250 + seed * 110;
+            const dropCycle = (t * speed + rIdx * 49) % 255;
+            const rx = 12 + ((rIdx * 37.3 + seed * 19) % 445) - dropCycle * 0.16;
+            const ry = 142 + dropCycle;
+            const len = 11 + seed * 9;
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx - len * 0.18, ry + len);
+          }
+          ctx.stroke();
+
+          // Soft drifting cool monsoon mist along outdoor sky horizon
+          for (let fIdx = 0; fIdx < 4; fIdx++) {
+            const driftX = ((t * 14 + fIdx * 120) % 520) - 40;
+            const fy = 298 + (fIdx % 2) * 28;
+            const mist = ctx.createRadialGradient(driftX, fy, 4, driftX, fy, 64);
+            mist.addColorStop(0, 'rgba(148, 163, 184, 0.1)');
+            mist.addColorStop(1, 'rgba(148, 163, 184, 0)');
+            ctx.fillStyle = mist;
+            ctx.fillRect(driftX - 64, fy - 40, 128, 80);
+          }
+          ctx.restore();
+
+          // Stamp pixel-exact opaque foreground stone pillars, arches & railing OVER the outdoor rain layer!
+          ctx.drawImage(fgImg, 0, 0, 480, 600);
+        }
+
+        // 3. Swinging hanging brass lantern suspended from overhead timber beam (401.5, 151)
+        const swingAngle = prefersReducedMotion
+          ? 0
+          : Math.sin(t * 1.45) * 0.052 + Math.sin(t * 2.95) * 0.012;
+        const lanImg = temple2LanternRef.current;
+        ctx.save();
+        ctx.translate(401.5, 151);
+        ctx.rotate(swingAngle);
+
+        if (lanImg && lanImg.complete && lanImg.naturalWidth > 0) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(lanImg, -19.5, 0, 39, 104);
+        }
+
+        // Warm flickering lantern glow around glass housing (center y=78 relative to beam hook)
+        ctx.globalCompositeOperation = 'lighter';
+        const lanPulse = prefersReducedMotion ? 1 : 0.88 + Math.sin(t * 8.4) * 0.12;
+        const lanGlow = ctx.createRadialGradient(0, 78, 2, 0, 78, 44);
+        lanGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.34 * lanPulse).toFixed(3)})`);
+        lanGlow.addColorStop(0.5, `rgba(251, 146, 60, ${(0.14 * lanPulse).toFixed(3)})`);
+        lanGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = lanGlow;
+        ctx.beginPath();
+        ctx.arc(0, 78, 44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Subtle warm bounce shimmer cast onto nearby curved rotunda wall as lantern swings
+        ctx.globalCompositeOperation = 'lighter';
+        const bounceX = 438 + swingAngle * 60;
+        const wallBounce = ctx.createRadialGradient(bounceX, 232, 4, bounceX, 232, 72);
+        wallBounce.addColorStop(0, `rgba(251, 191, 36, ${(0.08 * lanPulse).toFixed(3)})`);
+        wallBounce.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = wallBounce;
+        ctx.beginPath();
+        ctx.arc(bounceX, 232, 72, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. Flickering wall torches (dome mashals + lower arch sconces) with rising ember sparks
+        const floor2Torches = [
+          { x: 213.6, y: 112.5, h: 12.5, w: 4.0, p: 0.4, wind: 0.4 },
+          { x: 349.3, y: 196.5, h: 9.8, w: 3.1, p: 2.1, wind: 0.5 },
+          { x: 244.4, y: 470.5, h: 7.4, w: 2.3, p: 3.7, wind: 0.6 },
+          { x: 155.9, y: 529.0, h: 8.6, w: 2.7, p: 5.1, wind: 0.7 },
+        ];
+        floor2Torches.forEach((f) => {
+          const sway = prefersReducedMotion
+            ? 0
+            : Math.sin(t * 7.2 + f.p) * 1.1 + Math.cos(t * 14.4 + f.p) * 0.45 + f.wind;
+          const stretch = prefersReducedMotion
+            ? 1
+            : 1 + Math.sin(t * 8.6 + f.p) * 0.16 + Math.cos(t * 15.8 + f.p) * 0.07;
+          const glowAlpha = prefersReducedMotion ? 0.25 : 0.24 + Math.sin(t * 7.5 + f.p) * 0.07;
+
+          const halo = ctx.createRadialGradient(
+            f.x + sway * 0.2,
+            f.y - f.h * 0.4,
+            1,
+            f.x + sway * 0.2,
+            f.y - f.h * 0.4,
+            f.h * 2.5
+          );
+          halo.addColorStop(0, `rgba(253, 186, 116, ${glowAlpha.toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = halo;
+          ctx.fillRect(f.x - f.h * 2.6, f.y - f.h * 2.8, f.h * 5.2, f.h * 4.8);
+
+          drawFlameTeardrop(f.x, f.y, f.h * stretch, f.w, sway, '#ea580c', 0.85);
+          drawFlameTeardrop(f.x, f.y - 0.8, f.h * stretch * 0.76, f.w * 0.72, sway * 0.85, '#facc15', 0.92);
+          drawFlameTeardrop(f.x, f.y - 1.5, f.h * stretch * 0.48, f.w * 0.42, sway * 0.6, '#fefce8', 0.96);
+
+          if (!prefersReducedMotion) {
+            for (let s = 0; s < 2; s++) {
+              const life = (t * 0.58 + f.p * 0.2 + s * 0.5) % 1;
+              const ex = f.x + sway * 0.6 + Math.sin(t * 3.8 + f.p + s) * 3.5;
+              const ey = f.y - f.h * 0.7 - life * 22;
+              const ea = Math.sin(life * Math.PI) * 0.75;
+              ctx.fillStyle = `rgba(253, 230, 138, ${ea.toFixed(3)})`;
+              ctx.fillRect(Math.round(ex), Math.round(ey), 1.5, 1.5);
+            }
+          }
+        });
+
+        // 5. Cool nocturnal stairwell mist rising subtly near the locked arched stairwell + drifting amber sparks
+        if (!prefersReducedMotion) {
+          ctx.globalCompositeOperation = 'source-over';
+          for (let sIdx = 0; sIdx < 4; sIdx++) {
+            const life = (t * 0.22 + sIdx * 0.25) % 1;
+            const mx = 650 + Math.sin(t * 0.9 + sIdx * 1.7) * 14;
+            const my = 415 - life * 95;
+            const mr = 10 + life * 16;
+            const ma = Math.sin(life * Math.PI) * 0.11;
+            const mGrad = ctx.createRadialGradient(mx, my, 1, mx, my, mr);
+            mGrad.addColorStop(0, `rgba(148, 163, 184, ${ma.toFixed(3)})`);
+            mGrad.addColorStop(1, 'rgba(148, 163, 184, 0)');
+            ctx.fillStyle = mGrad;
+            ctx.beginPath();
+            ctx.arc(mx, my, mr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.globalCompositeOperation = 'lighter';
+          for (let m = 0; m < 18; m++) {
+            const seed = (m * 59.17) % 1;
+            const cycle = (t * (0.055 + seed * 0.03) + m * 0.19) % 1;
+            const mx = 160 + ((m * 97.3) % 520) + Math.sin(t * 0.8 + m) * 12;
+            const my = 480 - cycle * 350;
+            const alpha = Math.sin(cycle * Math.PI) * (0.24 + seed * 0.22);
+            ctx.fillStyle = `rgba(253, 230, 138, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(mx, my, 1.0 + (m % 2) * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      };
+
       const drawStormPalmTree = (palmIdx, baseX, baseY, drawH, phase, timeSec, stormSurge) => {
         const palms = stormPalmsRef.current;
         const img = palms?.[palmIdx];
@@ -3083,6 +3270,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillStyle = '#311042';
           ctx.fillRect(0, 0, 800, 600);
         }
+
+        drawTemple2Ambient(timestamp * 0.001);
 
         ctx.fillStyle = '#ffffff';
         ctx.font = '8px "Press Start 2P"';
