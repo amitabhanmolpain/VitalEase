@@ -42,16 +42,16 @@ const App = () => {
         />
 
         {/* Game Routes — all survive page reload */}
-        <Route path="/games/thought-battle" element={<ProtectedRoute><ThoughtBattleGamePage /></ProtectedRoute>} />
-        <Route path="/games/life-quest" element={<ProtectedRoute><LifeQuestGamePage /></ProtectedRoute>} />
-        <Route path="/games/emotion-quest" element={<ProtectedRoute><EmotionQuestGamePage /></ProtectedRoute>} />
-        <Route path="/games/reframe" element={<ProtectedRoute><ReframeGamePage /></ProtectedRoute>} />
+        <Route path="/games/thought-battle" element={<ProtectedRoute><GameShell><ThoughtBattleGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/games/life-quest" element={<ProtectedRoute><GameShell><LifeQuestGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/games/emotion-quest" element={<ProtectedRoute><GameShell><EmotionQuestGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/games/reframe" element={<ProtectedRoute><GameShell><ReframeGamePage /></GameShell></ProtectedRoute>} />
 
-        <Route path="/games/growing-tree" element={<ProtectedRoute><GrowingTreeGamePage /></ProtectedRoute>} />
+        <Route path="/games/growing-tree" element={<ProtectedRoute><GameShell><GrowingTreeGamePage /></GameShell></ProtectedRoute>} />
 
         {/* Legacy reframe-game routes (kept for backwards compat) */}
-        <Route path="/reframe-game" element={<ProtectedRoute><ReframeGamePage /></ProtectedRoute>} />
-        <Route path="/reframe-game/world-test" element={<ReframeWorldTest />} />
+        <Route path="/reframe-game" element={<ProtectedRoute><GameShell><ReframeGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/reframe-game/world-test" element={<GameShell><ReframeWorldTest /></GameShell>} />
 
         {/* Home / Landing */}
         <Route path="/" element={<MainLandingPage />} />
@@ -60,6 +60,27 @@ const App = () => {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
+  );
+};
+
+// ── Game Shell (allows Inspect on right-click while preventing image/canvas copy & save) ──
+const GameShell = ({ children }) => {
+  useEffect(() => {
+    const blockDrag = (e) => {
+      if (e.target?.tagName === 'IMG' || e.target?.tagName === 'CANVAS') {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('dragstart', blockDrag, true);
+    return () => {
+      window.removeEventListener('dragstart', blockDrag, true);
+    };
+  }, []);
+
+  return (
+    <div className="game-shell">
+      {children}
+    </div>
   );
 };
 

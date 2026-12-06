@@ -238,14 +238,15 @@ const ReframeWorldTest = () => {
       </div>
 
       {/* Screen container */}
-      <div className="bg-slate-900 border-8 border-slate-700 rounded-none p-2 shadow-none max-w-full overflow-auto">
+      <div className="relative bg-slate-900 border-8 border-slate-700 rounded-none p-2 shadow-none max-w-full overflow-auto">
         <canvas 
           ref={canvasRef} 
           width={COLS * TILE_SIZE} 
           height={ROWS * TILE_SIZE}
-          className="block bg-slate-950 max-w-full"
+          className="block bg-slate-950 max-w-full pointer-events-none"
           style={{ imageRendering: 'pixelated' }}
         />
+        <div className="absolute inset-0 z-[5]" />
       </div>
 
       {/* Retro Instructions Panel */}
