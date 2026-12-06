@@ -63,38 +63,22 @@ const App = () => {
   );
 };
 
-// ── Game Shell (blocks browser right-click menu & image/canvas drag across all games) ──
+// ── Game Shell (allows Inspect on right-click while preventing image/canvas copy & save) ──
 const GameShell = ({ children }) => {
   useEffect(() => {
-    const blockContext = (e) => {
-      const tag = e.target?.tagName;
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        e.preventDefault();
-      }
-    };
     const blockDrag = (e) => {
       if (e.target?.tagName === 'IMG' || e.target?.tagName === 'CANVAS') {
         e.preventDefault();
       }
     };
-    window.addEventListener('contextmenu', blockContext, true);
     window.addEventListener('dragstart', blockDrag, true);
     return () => {
-      window.removeEventListener('contextmenu', blockContext, true);
       window.removeEventListener('dragstart', blockDrag, true);
     };
   }, []);
 
   return (
-    <div
-      className="game-shell"
-      onContextMenu={(e) => {
-        const tag = e.target?.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-          e.preventDefault();
-        }
-      }}
-    >
+    <div className="game-shell">
       {children}
     </div>
   );

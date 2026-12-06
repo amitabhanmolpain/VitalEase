@@ -4826,9 +4826,14 @@ const ReframeGame = ({ onExit }) => {
           ref={canvasRef}
           width={Math.round(canvasDimensions.width * (canvasDimensions.dpr || 1))}
           height={Math.round(canvasDimensions.height * (canvasDimensions.dpr || 1))}
+          className="absolute inset-0 block bg-slate-950 pointer-events-none"
+          style={{ width: `${canvasDimensions.width}px`, height: `${canvasDimensions.height}px` }}
+        />
+        {/* Transparent interaction layer over canvas so right-click Inspect works without "Copy/Save image" */}
+        <div
           onClick={handleCanvasClick}
           onMouseMove={handleCanvasMouseMove}
-          className="absolute inset-0 block bg-slate-950"
+          className="absolute inset-0 z-[5]"
           style={{ width: `${canvasDimensions.width}px`, height: `${canvasDimensions.height}px`, cursor: canvasCursor }}
         />
 

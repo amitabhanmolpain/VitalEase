@@ -179,7 +179,7 @@
   margin: 0 16px; /* Matches mx-4 */
 }
 
-/* Disable browser image/canvas selection, drag & touch callout inside games */
+/* Disable browser image/canvas copy-image/save-image & drag while allowing right-click Inspect */
 .game-shell,
 .game-shell canvas,
 .game-shell img {
@@ -187,6 +187,10 @@
   user-select: none;
   -webkit-user-drag: none;
   -webkit-touch-callout: none;
+}
+
+.game-shell img {
+  pointer-events: none;
 }
 
 .game-shell input,
