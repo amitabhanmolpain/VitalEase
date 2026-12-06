@@ -243,59 +243,50 @@ const ReframeGame = ({ onExit }) => {
   const roomBgImagesRef = useRef({});
   const [roomBgsLoaded, setRoomBgsLoaded] = useState(false);
 
-  // Split Black & White Throne Hall 3D Manager (corner guards, patrolling guards, designated-area courtiers & seated sofa guests)
+  // Dark Obsidian Throne Hall 3D Manager (4 corner guards, 2 bottom-patrolling guards & 4 standing talking guests)
   const bwPalace3DRef = useRef(null);
   const bwCourtiersRef = useRef([
-    // Left Obsidian Carpet Lounge — Royal Scroll Reading & Discussion (matched to main player scale)
-    { x: 194, y: 336, key: 'courtier_man', flipX: 1, activity: 'scroll', size: 88 },
-    { x: 234, y: 344, key: 'courtier_woman', flipX: -1, activity: 'converse', size: 88 },
-    // Right Marble Carpet Lounge — Masala Chai Hospitality & Conversation
-    { x: 564, y: 344, key: 'courtier_woman', flipX: 1, activity: 'tea', size: 88 },
-    { x: 606, y: 336, key: 'courtier_man', flipX: -1, activity: 'converse', size: 88 },
+    // 4 Standing Guests (exact same chunky size as the guard), conversing in pairs OFF both side mats
+    { x: 292, y: 312, key: 'guest_1', flipX: 1, speakPhase: 0.0, size: 100 },
+    { x: 338, y: 318, key: 'guest_2', flipX: -1, speakPhase: Math.PI, size: 100 },
+    { x: 462, y: 318, key: 'guest_3', flipX: 1, speakPhase: 1.2, size: 100 },
+    { x: 508, y: 312, key: 'guest_4', flipX: -1, speakPhase: 1.2 + Math.PI, size: 100 },
   ]);
   const bwGuardsPatrolRef = useRef([
-    // 2 Collision-free patrolling guards walking corner-to-corner on open dark marble floor lanes
+    // 2 Bottom Patrol Guards walking strictly in the left & right front corridors (red-marked zones)
     {
-      x: 292,
-      y: 276,
+      x: 110,
+      y: 568,
       wpIdx: 1,
       dir: 1,
-      loop: true,
-      pauseTimer: 0.35,
+      loop: false,
+      pauseTimer: 0.3,
       dx: 1,
       dy: 0,
       isMoving: true,
       facing: 1,
       waypoints: [
-        { x: 292, y: 276 }, // Upper-left open hall corner (well clear of throne dais & left lounge)
-        { x: 508, y: 276 }, // Upper-right open hall corner
-        { x: 508, y: 354 }, // Mid-right open hall corner
-        { x: 292, y: 354 }, // Mid-left open hall corner
+        { x: 96, y: 568 },
+        { x: 260, y: 568 },
       ],
     },
     {
-      x: 624,
-      y: 486,
-      wpIdx: 6,
+      x: 690,
+      y: 568,
+      wpIdx: 0,
       dir: -1,
       loop: false,
-      pauseTimer: 0.25,
+      pauseTimer: 0.3,
       dx: -1,
       dy: 0,
       isMoving: true,
       facing: -1,
       waypoints: [
-        { x: 176, y: 486 }, // Bottom-left hall corner
-        { x: 260, y: 482 },
-        { x: 276, y: 412 },
-        { x: 345, y: 366 },
-        { x: 455, y: 366 },
-        { x: 524, y: 412 },
-        { x: 540, y: 482 },
-        { x: 624, y: 486 }, // Bottom-right hall corner
+        { x: 540, y: 568 },
+        { x: 704, y: 568 },
       ],
     },
-    // 4 Standing corner guards posted steadily in corners & back archways
+    // 4 Standing Corner Guards posted steadily at back archways & front corners
     { x: 268, y: 178, standing: true, isMoving: false, dx: 0, dy: 1, facing: 1 },
     { x: 532, y: 178, standing: true, isMoving: false, dx: 0, dy: 1, facing: -1 },
     { x: 144, y: 506, standing: true, isMoving: false, dx: 0, dy: 1, facing: 1 },
@@ -4135,17 +4126,34 @@ const ReframeGame = ({ onExit }) => {
             }
           } else {
             const c = ent.item;
-            const cCanvas = manager.renderCourtier(ent.idx, {
+            const res = manager.renderTalkingGuest(ent.idx, {
               key: c.key,
               flipX: c.flipX,
-              activity: c.activity || 'converse',
+              speakPhase: c.speakPhase || 0,
               dt,
               reducedMotion: prefersReducedMotion,
             });
-            if (cCanvas) {
+            if (res?.canvas) {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(cCanvas, c.x - c.size / 2, c.y - c.size * 0.88, c.size, c.size);
+              ctx.drawImage(res.canvas, c.x - c.size / 2, c.y - c.size * 0.88, c.size, c.size);
+              if (res.isSpeaking && !prefersReducedMotion) {
+                // Subtle golden speech bubble dots floating above active speaker
+                const bx = c.x + (c.flipX > 0 ? 10 : -10);
+                const by = c.y - c.size * 0.84;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+                ctx.lineWidth = 0.9;
+                ctx.beginPath();
+                ctx.ellipse(bx, by, 10, 5.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                for (let dIdx = 0; dIdx < 3; dIdx++) {
+                  const dotBounce = Math.sin(res.t * 8.0 - dIdx * 1.1) > 0 ? 1 : 0;
+                  ctx.fillStyle = '#fde68a';
+                  ctx.fillRect(Math.round(bx - 4.5 + dIdx * 4), Math.round(by - 0.8 - dotBounce), 1.8, 1.8);
+                }
+              }
               ctx.restore();
             }
           }
@@ -4246,51 +4254,17 @@ const ReframeGame = ({ onExit }) => {
           }
         }
 
-        // 4. Subtle floating ambient motes on dark & marble halves
+        // 4. Warm ambient motes drifting across the dark obsidian hall
         if (!prefersReducedMotion) {
           for (let m = 0; m < 12; m++) {
             const isRight = m >= 6;
             const p = (t * 0.16 + m * 0.19) % 1;
             const mx = (isRight ? 430 : 120) + ((m * 43) % 240) + Math.sin(t * 0.9 + m) * 7;
             const my = 460 - p * 270;
-            const alpha = Math.sin(p * Math.PI) * (isRight ? 0.36 : 0.48);
-            ctx.fillStyle = isRight
-              ? `rgba(255, 251, 235, ${alpha.toFixed(3)})`
-              : `rgba(253, 224, 130, ${alpha.toFixed(3)})`;
+            const alpha = Math.sin(p * Math.PI) * 0.48;
+            ctx.fillStyle = `rgba(253, 224, 130, ${alpha.toFixed(3)})`;
             ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
           }
-        }
-
-        // 5. Render 3D animated seated court guests properly sized & positioned ON both royal sofa cushions
-        ctx.globalCompositeOperation = 'source-over';
-        const SOFA_COUPLE_SIZE = 136;
-        const manager = bwPalace3DRef.current;
-        const leftSofaCanvas = manager?.renderSofaSitters('left', dt, prefersReducedMotion);
-        if (leftSofaCanvas) {
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(
-            leftSofaCanvas,
-            146 - SOFA_COUPLE_SIZE / 2,
-            336 - SOFA_COUPLE_SIZE / 2,
-            SOFA_COUPLE_SIZE,
-            SOFA_COUPLE_SIZE
-          );
-          ctx.restore();
-        }
-
-        const rightSofaCanvas = manager?.renderSofaSitters('right', dt, prefersReducedMotion);
-        if (rightSofaCanvas) {
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(
-            rightSofaCanvas,
-            654 - SOFA_COUPLE_SIZE / 2,
-            336 - SOFA_COUPLE_SIZE / 2,
-            SOFA_COUPLE_SIZE,
-            SOFA_COUPLE_SIZE
-          );
-          ctx.restore();
         }
 
         ctx.restore();
