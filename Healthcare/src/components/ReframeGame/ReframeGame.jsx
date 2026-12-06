@@ -216,6 +216,7 @@ const ReframeGame = ({ onExit }) => {
   const temple2ForegroundRef = useRef(null);
 
   const outsideBgRef = useRef(null);
+  const outsideSceneLayersRef = useRef(null);
   const [outsideBgLoaded, setOutsideBgLoaded] = useState(false);
 
   const temple1BgRef = useRef(null);
@@ -907,12 +908,258 @@ const ReframeGame = ({ onExit }) => {
     }
     stormPalmsRef.current = loadedPalms;
 
-    // Load Indian palace hotel outside background
+    // Load Indian palace hotel outside background and extract sky mask + swaying trees/plants
     const outsideImg = new Image();
     outsideImg.crossOrigin = "anonymous";
     outsideImg.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784977373/reframe_game/reframe_game/background_indian_outside.jpg";
     outsideImg.onload = () => {
       outsideBgRef.current = outsideImg;
+      try {
+        const W = 800;
+        const H = 600;
+        const cleanBgCanvas = document.createElement('canvas');
+        cleanBgCanvas.width = W;
+        cleanBgCanvas.height = H;
+        const bctx = cleanBgCanvas.getContext('2d');
+        bctx.drawImage(outsideImg, 0, 0, W, H);
+        const bgData = bctx.getImageData(0, 0, W, H);
+        const data = bgData.data;
+
+        const isSkyPixel = (r, g, b) => b >= r + 3 && b >= g + 5 && b > 65;
+        const skyMask = new Uint8Array(W * H);
+        const queue = [];
+
+        for (let x = 0; x < W; x++) {
+          const i = x * 4;
+          if (isSkyPixel(data[i], data[i + 1], data[i + 2])) {
+            skyMask[x] = 1;
+            queue.push(x);
+          }
+        }
+        [200, 300, 520, 620].forEach((sx) => {
+          const idx = 50 * W + sx;
+          const i = idx * 4;
+          if (!skyMask[idx] && isSkyPixel(data[i], data[i + 1], data[i + 2])) {
+            skyMask[idx] = 1;
+            queue.push(idx);
+          }
+        });
+
+        let head = 0;
+        while (head < queue.length) {
+          const cur = queue[head++];
+          const cx = cur % W;
+          const cy = (cur / W) | 0;
+          const neighbors = [
+            cx > 0 ? cur - 1 : -1,
+            cx < W - 1 ? cur + 1 : -1,
+            cy > 0 ? cur - W : -1,
+            cy < 234 ? cur + W : -1,
+          ];
+          for (let k = 0; k < 4; k++) {
+            const n = neighbors[k];
+            if (n >= 0 && !skyMask[n]) {
+              const ni = n * 4;
+              if (isSkyPixel(data[ni], data[ni + 1], data[ni + 2])) {
+                skyMask[n] = 1;
+                queue.push(n);
+              }
+            }
+          }
+        }
+
+        // Extract sky-backed palm crowns & overhanging branch, and inpaint sky behind them
+        const treeSpecs = [
+          { name: 'left_palm', x0: 210, y0: 105, x1: 284, y1: 220, maxBend: 8.5, phase: 0.3, anchor: 'bottom' },
+          { name: 'right_palm', x0: 528, y0: 130, x1: 602, y1: 215, maxBend: 6.5, phase: 1.9, anchor: 'bottom' },
+          { name: 'top_right_branch', x0: 635, y0: 0, x1: 800, y1: 96, maxBend: 6.0, phase: 3.1, anchor: 'right' },
+        ];
+
+        const trees = treeSpecs.map((spec) => {
+          const tw = spec.x1 - spec.x0;
+          const th = spec.y1 - spec.y0;
+          const tCanvas = document.createElement('canvas');
+          tCanvas.width = tw;
+          tCanvas.height = th;
+          const tctx = tCanvas.getContext('2d');
+          const tData = tctx.createImageData(tw, th);
+          const td = tData.data;
+
+          for (let y = spec.y0; y < spec.y1; y++) {
+            for (let x = spec.x0; x < spec.x1; x++) {
+              const idx = y * W + x;
+              const i = idx * 4;
+              const r = data[i];
+              const g = data[i + 1];
+              const b = data[i + 2];
+              const isFoliage = !skyMask[idx] && g >= r - 4 && r < 76 && b < 80;
+              if (!isFoliage) continue;
+
+              const ti = ((y - spec.y0) * tw + (x - spec.x0)) * 4;
+              td[ti] = r;
+              td[ti + 1] = g;
+              td[ti + 2] = b;
+              td[ti + 3] = 255;
+
+              // Find nearest sky sample on same row for clean sky inpainting
+              let sr = 74;
+              let sg = 88;
+              let sb = 112;
+              for (let d = 1; d < 75; d++) {
+                if (x - d >= 0 && skyMask[y * W + (x - d)]) {
+                  const si = (y * W + (x - d)) * 4;
+                  sr = data[si]; sg = data[si + 1]; sb = data[si + 2];
+                  break;
+                }
+                if (x + d < W && skyMask[y * W + (x + d)]) {
+                  const si = (y * W + (x + d)) * 4;
+                  sr = data[si]; sg = data[si + 1]; sb = data[si + 2];
+                  break;
+                }
+              }
+              data[i] = sr;
+              data[i + 1] = sg;
+              data[i + 2] = sb;
+              skyMask[idx] = 1;
+            }
+          }
+          tctx.putImageData(tData, 0, 0);
+          return { ...spec, canvas: tCanvas, w: tw, h: th };
+        });
+
+        // Extract foreground potted plant crowns & inpaint subtle edge behind them
+        const plantSpecs = [
+          { x0: 0, y0: 450, x1: 74, y1: 554, phase: 0.4, maxRad: 0.036, dripX: 44, dripY: 518 },
+          { x0: 112, y0: 384, x1: 158, y1: 416, phase: 1.5, maxRad: 0.042, dripX: 134, dripY: 406 },
+          { x0: 284, y0: 365, x1: 326, y1: 394, phase: 2.6, maxRad: 0.045, dripX: 304, dripY: 386 },
+          { x0: 470, y0: 365, x1: 514, y1: 394, phase: 3.7, maxRad: 0.045, dripX: 492, dripY: 386 },
+          { x0: 742, y0: 450, x1: 800, y1: 554, phase: 4.9, maxRad: 0.036, dripX: 762, dripY: 516 },
+        ];
+
+        const plants = plantSpecs.map((spec) => {
+          const pw = spec.x1 - spec.x0;
+          const ph = spec.y1 - spec.y0;
+          const pCanvas = document.createElement('canvas');
+          pCanvas.width = pw;
+          pCanvas.height = ph;
+          const pctx = pCanvas.getContext('2d');
+          const pData = pctx.createImageData(pw, ph);
+          const pd = pData.data;
+
+          const leafMask = new Uint8Array(pw * ph);
+          for (let y = spec.y0; y < spec.y1; y++) {
+            for (let x = spec.x0; x < spec.x1; x++) {
+              const i = (y * W + x) * 4;
+              const r = data[i];
+              const g = data[i + 1];
+              const b = data[i + 2];
+              if (g > r - 2 && g > b + 4 && r < 92) {
+                const li = (y - spec.y0) * pw + (x - spec.x0);
+                leafMask[li] = 1;
+                const pi = li * 4;
+                pd[pi] = r;
+                pd[pi + 1] = g;
+                pd[pi + 2] = b;
+                pd[pi + 3] = 255;
+              }
+            }
+          }
+          // Inpaint extracted leaves cleanly from nearest non-leaf pixel on the same row
+          for (let y = spec.y0; y < spec.y1; y++) {
+            for (let x = spec.x0; x < spec.x1; x++) {
+              const li = (y - spec.y0) * pw + (x - spec.x0);
+              if (!leafMask[li]) continue;
+              const i = (y * W + x) * 4;
+              for (let d = 1; d < 28; d++) {
+                const lx = x - d;
+                const rx = x + d;
+                if (lx >= spec.x0 && !leafMask[(y - spec.y0) * pw + (lx - spec.x0)]) {
+                  const si = (y * W + lx) * 4;
+                  data[i] = data[si]; data[i + 1] = data[si + 1]; data[i + 2] = data[si + 2];
+                  break;
+                }
+                if (rx < spec.x1 && !leafMask[(y - spec.y0) * pw + (rx - spec.x0)]) {
+                  const si = (y * W + rx) * 4;
+                  data[i] = data[si]; data[i + 1] = data[si + 1]; data[i + 2] = data[si + 2];
+                  break;
+                }
+              }
+            }
+          }
+          pctx.putImageData(pData, 0, 0);
+          return { ...spec, canvas: pCanvas, w: pw, h: ph };
+        });
+
+        // Remove the stone bench in front of the Left Wing stairs by cloning adjacent wet courtyard bricks
+        const benchCopy = new Uint8ClampedArray(data);
+        const bx0 = 50;
+        const by0 = 418;
+        const bx1 = 148;
+        const by1 = 478;
+        for (let y = by0; y < by1; y++) {
+          for (let x = bx0; x < bx1; x++) {
+            const topY = 438 - (x - 50) * 0.225;
+            if (y < topY) continue;
+            if (x < 54 && y < 458) continue;
+
+            const sx = Math.min(325, 225 + (x - 50));
+            const sy = Math.max(422, Math.min(474, y - 4));
+            let si = (sy * W + sx) * 4;
+            let sr = benchCopy[si];
+            let sg = benchCopy[si + 1];
+            let sb = benchCopy[si + 2];
+            if (sb > sr - 8) {
+              const fx = 260 + (x % 32);
+              const fy = 426 + (y % 14);
+              si = (fy * W + fx) * 4;
+              sr = benchCopy[si];
+              sg = benchCopy[si + 1];
+              sb = benchCopy[si + 2];
+            }
+            const dx = Math.min(x - bx0, bx1 - 1 - x);
+            const dy = Math.min(y - topY, by1 - 1 - y);
+            const alpha = Math.min(1, Math.max(0, Math.min(dx, dy) / 5));
+            const i = (y * W + x) * 4;
+            data[i] = Math.round(benchCopy[i] * (1 - alpha) + sr * alpha);
+            data[i + 1] = Math.round(benchCopy[i + 1] * (1 - alpha) + sg * alpha);
+            data[i + 2] = Math.round(benchCopy[i + 2] * (1 - alpha) + sb * alpha);
+          }
+        }
+
+        bctx.putImageData(bgData, 0, 0);
+
+        // Build feathered sky mask canvas & reusable cloud layer canvas
+        const skyMaskCanvas = document.createElement('canvas');
+        skyMaskCanvas.width = W;
+        skyMaskCanvas.height = H;
+        const smctx = skyMaskCanvas.getContext('2d');
+        const smData = smctx.createImageData(W, H);
+        for (let idx = 0; idx < W * H; idx++) {
+          if (skyMask[idx]) {
+            const i = idx * 4;
+            smData.data[i] = 255;
+            smData.data[i + 1] = 255;
+            smData.data[i + 2] = 255;
+            smData.data[i + 3] = 255;
+          }
+        }
+        smctx.putImageData(smData, 0, 0);
+
+        const cloudCanvas = document.createElement('canvas');
+        cloudCanvas.width = W;
+        cloudCanvas.height = H;
+
+        outsideSceneLayersRef.current = {
+          cleanBgCanvas,
+          skyMaskCanvas,
+          cloudCanvas,
+          trees,
+          plants,
+        };
+      } catch (err) {
+        console.warn('Could not build outside sky/plant layers:', err);
+        outsideSceneLayersRef.current = null;
+      }
       setOutsideBgLoaded(true);
     };
 
@@ -1586,16 +1833,14 @@ const ReframeGame = ({ onExit }) => {
         }
       }
         } else if (currentRoom === 'outside') {
-      // Courtyard horizontal & bottom bounds
-      if (newX - r < 70 || newX + r > 730 || newY + r > 550) {
+      // Allow climbing Left Wing stone steps into the arched doorway (x down to 36)
+      const onLeftWingStairBand = newX >= 36 && newX <= 116 && newY >= 370 && newY <= 436;
+      if ((!onLeftWingStairBand && newX - r < 70) || newX + r > 730 || newY + r > 550) {
         return true;
       }
       // Allow open brick courtyard forward up to y=394 (newY - r < 374) everywhere
       if (newY - r < 374) {
-        if (newX >= 70 && newX <= 160) {
-          // Left Wing Palace steps: Y can go down to 280
-          if (newY - r < 280) return true;
-        } else if (newX >= 340 && newX <= 465) {
+        if (newX >= 340 && newX <= 465) {
           // Palace Hotel golden front steps & doorway
           if (newY - r < 362) return true;
         } else if (newX >= 526 && newX <= 658) {
@@ -1607,6 +1852,10 @@ const ReframeGame = ({ onExit }) => {
           // Block all other sky/wall flying zones
           return true;
         }
+      } else if (onLeftWingStairBand && newX <= 108) {
+        const stairT = Math.max(0, Math.min(1, (108 - newX) / 60));
+        const idealY = 428 - stairT * 46;
+        if (newY < idealY - 24 || newY > idealY + 30) return true;
       }
     } else if (currentRoom === 'temple_floor_2' && newX + r > 640 && newY - r < 300) {
       setLockAlertText("This room is locked.");
@@ -1689,10 +1938,11 @@ const ReframeGame = ({ onExit }) => {
         // Rooftop stairs incline: UP/LEFT goes left/up, DOWN/RIGHT goes right/down
         if (up || left) { dx -= 1; dy -= 0.6; }
         if (down || right) { dx += 1; dy += 0.6; }
-      } else if (currentRoom === 'outside' && player.current.x >= 70 && player.current.x <= 160 && player.current.y <= 410) {
-        // Left Wing stairs incline: UP/LEFT goes left/up, DOWN/RIGHT goes right/down
-        if (up || left) { dx -= 1; dy -= 1.2; }
-        if (down || right) { dx += 1; dy += 1.2; }
+      } else if (currentRoom === 'outside' && player.current.x >= 36 && player.current.x <= 110 && player.current.y <= 434) {
+        // Left Wing 4-step stone incline (x=108..48) -> arched doorway landing
+        const onSlope = player.current.x >= 48;
+        if (up || left) { dx -= 1; dy += onSlope ? -0.766 : -0.15; }
+        if (down || right) { dx += 1; dy += onSlope ? 0.766 : 0.15; }
       } else if (currentRoom === 'outside' && player.current.x >= 526 && player.current.x <= 658 && player.current.y <= 415) {
         // Temple 4-step stone incline (x=526..592) & raised mandapa porch (x=592..658)
         const onSlope = player.current.x <= 592;
@@ -1764,6 +2014,9 @@ const ReframeGame = ({ onExit }) => {
         const onOutsideTempleSteps =
           currentRoom === 'outside' &&
           (player.current.x >= 526 && player.current.x <= 658 && player.current.y <= 406);
+        const onOutsideLeftWingSteps =
+          currentRoom === 'outside' &&
+          (player.current.x >= 36 && player.current.x <= 108 && player.current.y <= 434);
 
         if (onOutsideTempleSteps) {
           const stairT = Math.max(0, Math.min(1, (nextX - 526) / 66));
@@ -1772,18 +2025,21 @@ const ReframeGame = ({ onExit }) => {
             player.current.x = nextX;
             player.current.y = snappedStairY;
           }
+        } else if (onOutsideLeftWingSteps) {
+          const stairT = Math.max(0, Math.min(1, (108 - nextX) / 60));
+          const snappedLeftY = nextX > 108 ? Math.max(nextY, 428) : 428 - stairT * 46;
+          if (!checkCollision(nextX, snappedLeftY)) {
+            player.current.x = nextX;
+            player.current.y = snappedLeftY;
+          }
         } else {
           if (!checkCollision(nextX, player.current.y)) player.current.x = nextX;
           if (!checkCollision(player.current.x, nextY)) player.current.y = nextY;
         }
 
-        // Lock player Y on rooftop & left-wing stairs diagonal incline
+        // Lock player Y on rooftop diagonal incline
         if (currentRoom === 'rooftop' && player.current.x < 240) {
           player.current.y = 460 - (240 - player.current.x) * 0.6;
-        } else if (currentRoom === 'outside') {
-          if (player.current.x >= 70 && player.current.x <= 160 && player.current.y <= 390) {
-            player.current.y = 390 - (160 - player.current.x) * 1.1;
-          }
         }
       }
 
@@ -1981,10 +2237,14 @@ const ReframeGame = ({ onExit }) => {
               spawnY: 475,
               waypoints: wps,
             };
-          } else if (px >= 65 && px <= 205 && py >= 275 && py <= 465) {
+          } else if (px >= 35 && px <= 200 && py >= 370 && py <= 485) {
             const wps = [];
-            if (px > 158) wps.push({ x: 155, y: 390 });
-            wps.push({ x: 82, y: 312, stairs: true });
+            const entryX = Math.max(66, Math.min(104, px));
+            if (py > 432 || px > 112) {
+              wps.push({ x: entryX, y: 428 });
+            }
+            const doorX = Math.min(48, Math.max(40, entryX - 28));
+            wps.push({ x: doorX, y: 382, stairs: true });
             outsidePrompt = {
               room: 'left_wing',
               spawnX: 400,
@@ -2015,8 +2275,8 @@ const ReframeGame = ({ onExit }) => {
           return;
         }
 
-        // Enters Left Wing palace building at the top of Left Wing stairs (X: [60, 90], Y <= 325)
-        if (!outsideAutoWalkRef.current && player.current.y <= 325 && player.current.x >= 60 && player.current.x <= 90) {
+        // Enters Left Wing palace building at the top of Left Wing stairs (X <= 54, Y: [370, 405])
+        if (!outsideAutoWalkRef.current && player.current.x <= 54 && player.current.y >= 370 && player.current.y <= 405) {
           outsideAutoWalkRef.current = null;
           setCurrentRoom('left_wing');
           player.current.x = 400;
@@ -2082,14 +2342,14 @@ const ReframeGame = ({ onExit }) => {
           keysPressed.current['f'] = false;
           queuedActionKeyRef.current = null;
           setCurrentRoom('outside');
-          player.current.x = 82;
-          player.current.y = 312;
+          player.current.x = 48;
+          player.current.y = 382;
           outsideAutoWalkRef.current = {
             room: null,
             wpIndex: 0,
             waypoints: [
-              { x: 158, y: 394, stairs: true },
-              { x: 185, y: 414 },
+              { x: 88, y: 428, stairs: true },
+              { x: 112, y: 454 },
             ],
           };
           cancelAnimationFrame(animationFrameId.current);
@@ -3253,6 +3513,221 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawOutsideCourtyardAmbient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        const layers = outsideSceneLayersRef.current;
+        ctx.save();
+
+        // 1. Realistic multi-layered rolling monsoon storm clouds masked strictly behind roofs, palms & temple spires
+        if (!prefersReducedMotion && layers?.cloudCanvas && layers?.skyMaskCanvas) {
+          const cctx = layers.cloudCanvas.getContext('2d');
+          cctx.clearRect(0, 0, 800, 600);
+          cctx.globalCompositeOperation = 'source-over';
+
+          const drawCloudCluster = (cx, cy, scale, alphaBase, speedLayer) => {
+            const puffs = [
+              { dx: -44, dy: 6, rx: 46, ry: 16 },
+              { dx: -16, dy: -6, rx: 52, ry: 21 },
+              { dx: 18, dy: -3, rx: 50, ry: 19 },
+              { dx: 48, dy: 7, rx: 42, ry: 15 },
+              { dx: 0, dy: 9, rx: 72, ry: 14 },
+            ];
+            puffs.forEach((pf) => {
+              const px = cx + pf.dx * scale;
+              const py = cy + pf.dy * scale;
+              const rx = pf.rx * scale;
+              const ry = pf.ry * scale;
+              const grad = cctx.createRadialGradient(px, py - ry * 0.25, rx * 0.12, px, py, rx);
+              const flashBoost = flashAlpha.current * 0.22;
+              if (speedLayer === 0) {
+                // Distant cool-slate monsoon cloud deck
+                grad.addColorStop(0, `rgba(118, 134, 166, ${(alphaBase + flashBoost).toFixed(3)})`);
+                grad.addColorStop(0.55, `rgba(74, 88, 118, ${(alphaBase * 0.72).toFixed(3)})`);
+                grad.addColorStop(1, 'rgba(42, 52, 76, 0)');
+              } else {
+                // Lower rolling storm cloud bank with subtle dusk-mauve underside
+                grad.addColorStop(0, `rgba(48, 59, 86, ${(alphaBase + flashBoost * 0.6).toFixed(3)})`);
+                grad.addColorStop(0.62, `rgba(98, 92, 118, ${(alphaBase * 0.7).toFixed(3)})`);
+                grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
+              }
+              cctx.fillStyle = grad;
+              cctx.beginPath();
+              cctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+              cctx.fill();
+            });
+          };
+
+          // Far upper dusk cloud drift (slow, soft)
+          for (let c = 0; c < 4; c++) {
+            const cx = 920 - ((t * 6.2 + c * 265) % 1080);
+            const cy = 28 + (c % 2) * 26;
+            drawCloudCluster(cx, cy, 1.15 + (c % 2) * 0.2, 0.34, 0);
+          }
+          // Mid-altitude storm clouds moving across sky gaps behind temple spires & hotel domes
+          for (let c = 0; c < 5; c++) {
+            const cx = 900 - ((t * 11.5 + c * 220) % 1060);
+            const cy = 54 + (c % 3) * 28;
+            drawCloudCluster(cx, cy, 0.95 + (c % 2) * 0.18, 0.38, 1);
+          }
+
+          // Clip clouds strictly to real sky pixels behind buildings & spires
+          cctx.globalCompositeOperation = 'destination-in';
+          cctx.drawImage(layers.skyMaskCanvas, 0, 0);
+          cctx.globalCompositeOperation = 'source-over';
+
+          ctx.drawImage(layers.cloudCanvas, 0, 0);
+        }
+
+        // 2. Swaying background palm trees & top-right tree branch in the monsoon storm wind
+        if (layers?.trees?.length) {
+          const stormSurge = prefersReducedMotion ? 0 : 0.4 + Math.sin(t * 0.95) * 0.35;
+          layers.trees.forEach((tr) => {
+            if (tr.anchor === 'bottom') {
+              const slices = 14;
+              const sH = tr.h / slices;
+              const primaryGust = prefersReducedMotion
+                ? 0
+                : Math.sin(t * 1.7 + tr.phase) * 0.62 +
+                  Math.sin(t * 3.4 + tr.phase * 1.6) * 0.28 +
+                  stormSurge * 0.45;
+              const maxBend = primaryGust * tr.maxBend;
+              for (let s = 0; s < slices; s++) {
+                const u = 1 - (s + 0.5) / slices;
+                const shiftX = maxBend * Math.pow(u, 1.5);
+                const dipY = Math.abs(primaryGust) * 1.2 * u;
+                ctx.drawImage(
+                  tr.canvas,
+                  0, s * sH, tr.w, sH + 0.6,
+                  tr.x0 + shiftX, tr.y0 + s * sH + dipY, tr.w, sH + 0.6
+                );
+              }
+            } else {
+              // Overhanging top-right branch anchored at right frame edge
+              const angle = prefersReducedMotion
+                ? 0
+                : (Math.sin(t * 1.85 + tr.phase) * 0.022 + Math.sin(t * 3.6 + tr.phase) * 0.009) * (0.7 + stormSurge * 0.4);
+              ctx.save();
+              ctx.translate(tr.x1, tr.y0 + 14);
+              ctx.rotate(angle);
+              ctx.drawImage(tr.canvas, -tr.w, -14, tr.w, tr.h);
+              ctx.restore();
+            }
+          });
+        }
+
+        // 3. Swaying foreground potted plants & rain droplets dripping off wet leaves
+        if (layers?.plants?.length) {
+          const windWave = prefersReducedMotion ? 0 : 0.6 + 0.4 * Math.sin(t * 0.85);
+          layers.plants.forEach((pl) => {
+            const angle = prefersReducedMotion
+              ? 0
+              : (Math.sin(t * 2.15 + pl.phase) * pl.maxRad +
+                Math.sin(t * 4.2 + pl.phase * 1.5) * (pl.maxRad * 0.35)) * windWave;
+            const pivotX = pl.x0 + pl.w * 0.5;
+            const pivotY = pl.y1 - 2;
+
+            ctx.save();
+            ctx.translate(pivotX, pivotY);
+            ctx.rotate(angle);
+            ctx.scale(1 + Math.abs(angle) * 0.16, 1 - Math.abs(angle) * 0.22);
+            ctx.drawImage(pl.canvas, -pl.w * 0.5, -(pl.h - 2), pl.w, pl.h);
+            ctx.restore();
+
+            if (!prefersReducedMotion) {
+              // Rainwater bead dripping off swaying leaves
+              for (let d = 0; d < 2; d++) {
+                const life = (t * 0.85 + pl.phase * 0.27 + d * 0.5) % 1;
+                const dx = pl.dripX + (d === 0 ? -4 : 5) + angle * 24;
+                const dy = pl.dripY + life * life * 16;
+                const da = Math.sin(life * Math.PI) * 0.58;
+                ctx.fillStyle = `rgba(186, 230, 253, ${da.toFixed(3)})`;
+                ctx.fillRect(Math.round(dx), Math.round(dy), 1.3, 2.4);
+              }
+            }
+          });
+        }
+
+        // 4. Courtyard street lamp lantern flicker (x=198, y=346) & subtle Palace Hotel doorway shimmer
+        ctx.globalCompositeOperation = 'lighter';
+        const lampFlicker = prefersReducedMotion
+          ? 0
+          : Math.sin(t * 7.1 + 0.5) * 0.55 + Math.cos(t * 14.3) * 0.3;
+        const lampHalo = ctx.createRadialGradient(198, 346, 2, 198, 346, 40 + lampFlicker * 3.5);
+        lampHalo.addColorStop(0, `rgba(254, 240, 138, ${(0.36 + lampFlicker * 0.06).toFixed(3)})`);
+        lampHalo.addColorStop(0.45, `rgba(245, 158, 11, ${(0.14 + lampFlicker * 0.03).toFixed(3)})`);
+        lampHalo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = lampHalo;
+        ctx.beginPath();
+        ctx.arc(198, 346, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        const lampSwayX = prefersReducedMotion ? 0 : Math.sin(t * 6.5) * 0.6;
+        ctx.fillStyle = `rgba(255, 251, 235, ${(0.68 + lampFlicker * 0.14).toFixed(3)})`;
+        ctx.fillRect(Math.round(198 + lampSwayX) - 1, 344, 2.2, 3.2);
+
+        const hotelPulse = prefersReducedMotion ? 0 : Math.sin(t * 3.1) * 0.5 + Math.cos(t * 7.4) * 0.25;
+        const hotelDoorGlow = ctx.createRadialGradient(400, 342, 8, 400, 355, 82 + hotelPulse * 4);
+        hotelDoorGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.16 + hotelPulse * 0.025).toFixed(3)})`);
+        hotelDoorGlow.addColorStop(0.55, `rgba(245, 158, 11, ${(0.08 + hotelPulse * 0.015).toFixed(3)})`);
+        hotelDoorGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = hotelDoorGlow;
+        ctx.fillRect(310, 270, 180, 165);
+
+        // 5. Courtyard puddle ripples & water reflections
+        const courtyardPuddles = [
+          { x: 158, y: 488, rx: 46, ry: 14, p: 0.2 },
+          { x: 292, y: 476, rx: 52, ry: 18, p: 1.5 },
+          { x: 522, y: 472, rx: 56, ry: 16, p: 2.8 },
+          { x: 272, y: 556, rx: 68, ry: 20, p: 4.1 },
+          { x: 582, y: 554, rx: 72, ry: 20, p: 5.3 },
+        ];
+        if (!prefersReducedMotion) {
+          courtyardPuddles.forEach((pd) => {
+            const shimmer = 0.05 + Math.sin(t * 2.6 + pd.p) * 0.025;
+            const pg = ctx.createRadialGradient(pd.x, pd.y, 2, pd.x, pd.y, pd.rx);
+            pg.addColorStop(0, `rgba(186, 230, 253, ${shimmer.toFixed(3)})`);
+            pg.addColorStop(1, 'rgba(125, 211, 252, 0)');
+            ctx.fillStyle = pg;
+            ctx.beginPath();
+            ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            for (let r = 0; r < 2; r++) {
+              const life = (t * 0.72 + pd.p * 0.23 + r * 0.5) % 1;
+              const ox = Math.sin(pd.p * 3.1 + r * 2.4) * (pd.rx * 0.42);
+              const oy = Math.cos(pd.p * 2.2 + r * 1.9) * (pd.ry * 0.38);
+              const rr = 2 + life * 13;
+              const ra = Math.sin(life * Math.PI) * (0.28 + flashAlpha.current * 0.25);
+              ctx.strokeStyle = `rgba(224, 242, 254, ${ra.toFixed(3)})`;
+              ctx.lineWidth = 0.85;
+              ctx.beginPath();
+              ctx.ellipse(pd.x + ox, pd.y + oy, rr, rr * 0.36, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          });
+        }
+
+        // 6. Subtle wind-swept monsoon mist wisps
+        if (!prefersReducedMotion) {
+          ctx.globalCompositeOperation = 'source-over';
+          for (let m = 0; m < 4; m++) {
+            const life = (t * 0.085 + m * 0.25) % 1;
+            const mx = 840 - life * 880;
+            const my = 265 + m * 54 + Math.sin(t * 1.1 + m) * 8;
+            const ma = Math.sin(life * Math.PI) * 0.08;
+            const mist = ctx.createRadialGradient(mx, my, 4, mx, my, 78);
+            mist.addColorStop(0, `rgba(148, 163, 184, ${ma.toFixed(3)})`);
+            mist.addColorStop(1, 'rgba(148, 163, 184, 0)');
+            ctx.fillStyle = mist;
+            ctx.beginPath();
+            ctx.ellipse(mx, my, 78, 18, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      };
+
       if (currentRoom === 'rooftop') {
         // Indian-style Rooftop rendering
         if (bgImageRef.current && bgLoaded) {
@@ -3297,13 +3772,17 @@ const ReframeGame = ({ onExit }) => {
         ctx.textAlign = 'center';
         ctx.fillText("ROOFTOP", 420, 36);
       } else if (currentRoom === 'outside') {
-        // Outside Courtyard rendering
-        if (outsideBgRef.current && outsideBgLoaded) {
+        // Outside Courtyard rendering (sky-inpainted background so clouds & plants animate cleanly)
+        if (outsideSceneLayersRef.current?.cleanBgCanvas && outsideBgLoaded) {
+          ctx.drawImage(outsideSceneLayersRef.current.cleanBgCanvas, 0, 0, 800, 600);
+        } else if (outsideBgRef.current && outsideBgLoaded) {
           ctx.drawImage(outsideBgRef.current, 0, 0, 800, 600);
         } else {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(0, 0, 800, 600);
         }
+
+        drawOutsideCourtyardAmbient(timestamp * 0.001);
 
         // Draw visual labels for doorway interactions
         ctx.fillStyle = '#ffffff';
@@ -3568,10 +4047,11 @@ const ReframeGame = ({ onExit }) => {
         let scaleFactor = 1.0;
         const px = player.current.x;
         const py = player.current.y;
-        if (py < 410) {
-          if (px >= 80 && px <= 200) {
-            // Left wing stairs depth scaling
-            scaleFactor = 1.0 - ((410 - py) / 110) * 0.35;
+        if (py < 432) {
+          if (px >= 36 && px <= 116) {
+            // Left wing stairs depth scaling (1.0 at bottom step y=428 -> 0.80 at doorway y=382)
+            const climbFactor = Math.max(0, Math.min(1, (428 - py) / 46));
+            scaleFactor = 1.0 - climbFactor * 0.20;
           } else if (px >= 528 && px <= 658) {
             // Gentle depth taper from courtyard bricks (1.0) onto raised temple porch (0.80)
             const climbFactor = Math.max(0, Math.min(1, (405 - py) / 65));
@@ -3601,9 +4081,8 @@ const ReframeGame = ({ onExit }) => {
         autoWalkingStairs ||
         (currentRoom === 'rooftop' && player.current.x < 240) ||
         (currentRoom === 'outside' &&
-          player.current.y <= 406 &&
-          ((player.current.x >= 70 && player.current.x <= 160) ||
-            (player.current.x >= 526 && player.current.x <= 596)));
+          ((player.current.x >= 36 && player.current.x <= 110 && player.current.y <= 432) ||
+            (player.current.y <= 406 && player.current.x >= 526 && player.current.x <= 596)));
       const canvas3D = player3DRef.current?.updateAndRender({
         dx,
         dy,
@@ -3665,7 +4144,7 @@ const ReframeGame = ({ onExit }) => {
               ? 'E — enter Palace Hotel'
               : player.current.x >= 485 && player.current.x <= 665 && player.current.y >= 325 && player.current.y <= 475
                 ? 'E — enter Temple'
-                : player.current.x >= 65 && player.current.x <= 205 && player.current.y >= 275 && player.current.y <= 465
+                : player.current.x >= 35 && player.current.x <= 200 && player.current.y >= 370 && player.current.y <= 485
                   ? 'E — enter Palace Wing'
                   : null;
         } else if (currentRoom === 'temple_floor_1' && player.current.y >= 422 && player.current.x >= 260 && player.current.x <= 540) {
@@ -3731,6 +4210,24 @@ const ReframeGame = ({ onExit }) => {
           puddleGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
           ctx.fillStyle = puddleGlow;
           ctx.fillRect(460, 420, 195, 95);
+        } else if (currentRoom === 'outside') {
+          // Wet courtyard puddles shimmer synced with sky lightning flash
+          const outsideFlashPuddles = [
+            { x: 158, y: 488, r: 62 },
+            { x: 292, y: 476, r: 72 },
+            { x: 522, y: 472, r: 74 },
+            { x: 272, y: 556, r: 88 },
+            { x: 582, y: 554, r: 92 },
+          ];
+          outsideFlashPuddles.forEach((fp) => {
+            const pGlow = ctx.createRadialGradient(fp.x, fp.y, 4, fp.x, fp.y, fp.r);
+            pGlow.addColorStop(0, `rgba(224, 242, 254, ${(flashAlpha.current * 0.42).toFixed(3)})`);
+            pGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+            ctx.fillStyle = pGlow;
+            ctx.beginPath();
+            ctx.ellipse(fp.x, fp.y, fp.r, fp.r * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+          });
         }
 
         ctx.fillStyle = `rgba(224, 242, 254, ${(flashAlpha.current * 0.44).toFixed(3)})`;

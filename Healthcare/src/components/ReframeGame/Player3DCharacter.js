@@ -29,17 +29,25 @@ const SPRITE_KEYS = [
   'left_walk1',
   'front_left_idle',
   'front_left_walk1',
+  'stairs_back_left_1',
+  'stairs_back_left_2',
+  'stairs_back_right_1',
+  'stairs_back_right_2',
+  'stairs_front_right_1',
+  'stairs_front_right_2',
+  'stairs_front_left_1',
+  'stairs_front_left_2',
 ];
 
 const SECTORS = [
-  { angle: 0, walk: ['front_walk1', 'front_idle', 'front_walk2', 'front_idle'], idle: 'front_idle' },
-  { angle: Math.PI / 4, walk: ['front_right_walk1', 'front_right_idle'], idle: 'front_right_idle' },
-  { angle: Math.PI / 2, walk: ['right_walk1', 'right_idle'], idle: 'right_idle' },
-  { angle: (3 * Math.PI) / 4, walk: ['back_right_walk1', 'back_right_idle'], idle: 'back_right_idle' },
-  { angle: Math.PI, walk: ['back_walk1', 'back_idle', 'back_walk2', 'back_idle'], idle: 'back_idle' },
-  { angle: (-3 * Math.PI) / 4, walk: ['back_left_walk1', 'back_left_idle'], idle: 'back_left_idle' },
-  { angle: -Math.PI / 2, walk: ['left_walk1', 'left_idle'], idle: 'left_idle' },
-  { angle: -Math.PI / 4, walk: ['front_left_walk1', 'front_left_idle'], idle: 'front_left_idle' },
+  { angle: 0, walk: ['front_walk1', 'front_idle', 'front_walk2', 'front_idle'], stairsWalk: ['front_walk1', 'front_idle', 'front_walk2', 'front_idle'], idle: 'front_idle' },
+  { angle: Math.PI / 4, walk: ['front_right_walk1', 'front_right_idle'], stairsWalk: ['stairs_front_right_1', 'front_right_idle', 'stairs_front_right_2', 'front_right_idle'], idle: 'front_right_idle' },
+  { angle: Math.PI / 2, walk: ['right_walk1', 'right_idle'], stairsWalk: ['stairs_back_right_1', 'stairs_back_right_2', 'right_idle'], idle: 'right_idle' },
+  { angle: (3 * Math.PI) / 4, walk: ['back_right_walk1', 'back_right_idle'], stairsWalk: ['stairs_back_right_1', 'stairs_back_right_2', 'back_right_idle'], idle: 'back_right_idle' },
+  { angle: Math.PI, walk: ['back_walk1', 'back_idle', 'back_walk2', 'back_idle'], stairsWalk: ['back_walk1', 'back_idle', 'back_walk2', 'back_idle'], idle: 'back_idle' },
+  { angle: (-3 * Math.PI) / 4, walk: ['back_left_walk1', 'back_left_idle'], stairsWalk: ['stairs_back_left_1', 'stairs_back_left_2', 'back_left_idle'], idle: 'back_left_idle' },
+  { angle: -Math.PI / 2, walk: ['left_walk1', 'left_idle'], stairsWalk: ['stairs_back_left_1', 'stairs_back_left_2', 'left_idle'], idle: 'left_idle' },
+  { angle: -Math.PI / 4, walk: ['front_left_walk1', 'front_left_idle'], stairsWalk: ['stairs_front_left_1', 'front_left_idle', 'stairs_front_left_2', 'front_left_idle'], idle: 'front_left_idle' },
 ];
 
 /**
@@ -212,13 +220,17 @@ export class Player3DCharacter {
 
     if (!reducedMotion) {
       if (isMoving) {
-        const pace = onStairs ? 9.6 : 7.5;
+        const pace = onStairs ? 6.2 : 7.5;
         this.walkTime += clampedDt * pace;
-        const idx = Math.floor(this.walkTime) % sector.walk.length;
-        frameKey = sector.walk[idx];
-        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * (onStairs ? 0.068 : 0.028);
-        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * (onStairs ? 0.038 : 0.022);
-        leanX = onStairs ? 0.08 : 0;
+        const cycle = onStairs && sector.stairsWalk ? sector.stairsWalk : sector.walk;
+        const idx = Math.floor(this.walkTime) % cycle.length;
+        frameKey = cycle[idx];
+        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * (onStairs ? 0.032 : 0.028);
+        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * (onStairs ? 0.024 : 0.022);
+        leanX = onStairs ? (dy <= 0 ? -0.045 : 0.045) : 0;
+        if (onStairs) {
+          scaleYMod = 1.0 - Math.abs(Math.sin(this.walkTime * Math.PI)) * 0.02;
+        }
       } else {
         this.walkTime = 0;
         this.idleTime += clampedDt * 2.4;
