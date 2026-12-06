@@ -1143,8 +1143,12 @@ const ReframeGame = ({ onExit }) => {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
         e.preventDefault();
       }
-      if (key === 'e' || key === 'f') {
-        queuedActionKeyRef.current = { key, ts: performance.now() };
+      if (key === 'e' || e.code === 'KeyE') {
+        queuedActionKeyRef.current = { key: 'e', ts: performance.now() };
+        keysPressed.current['e'] = true;
+      } else if (key === 'f' || e.code === 'KeyF') {
+        queuedActionKeyRef.current = { key: 'f', ts: performance.now() };
+        keysPressed.current['f'] = true;
       }
       keysPressed.current[key] = true;
     };
@@ -1154,6 +1158,8 @@ const ReframeGame = ({ onExit }) => {
         return;
       }
       const key = e.key.toLowerCase();
+      if (e.code === 'KeyE') keysPressed.current['e'] = false;
+      if (e.code === 'KeyF') keysPressed.current['f'] = false;
       keysPressed.current[key] = false;
     };
 
@@ -2000,6 +2006,7 @@ const ReframeGame = ({ onExit }) => {
 
         // Fallback direct walk-in for Hotel Lobby golden double doors (X: [345, 455], Y <= 385)
         if (!outsideAutoWalkRef.current && player.current.y <= 385 && player.current.x >= 345 && player.current.x <= 455) {
+          outsideAutoWalkRef.current = null;
           setCurrentRoom('lobby');
           player.current.x = 420;
           player.current.y = 480;
@@ -2009,7 +2016,8 @@ const ReframeGame = ({ onExit }) => {
         }
 
         // Enters Left Wing palace building at the top of Left Wing stairs (X: [60, 90], Y <= 325)
-        if (player.current.y <= 325 && player.current.x >= 60 && player.current.x <= 90) {
+        if (!outsideAutoWalkRef.current && player.current.y <= 325 && player.current.x >= 60 && player.current.x <= 90) {
+          outsideAutoWalkRef.current = null;
           setCurrentRoom('left_wing');
           player.current.x = 400;
           player.current.y = 480;
@@ -2020,7 +2028,8 @@ const ReframeGame = ({ onExit }) => {
         }
 
         // Enters Temple cleanly via the raised mandapa porch doorway (X >= 624, Y: [325, 380])
-        if (player.current.x >= 624 && player.current.y >= 325 && player.current.y <= 380) {
+        if (!outsideAutoWalkRef.current && player.current.x >= 624 && player.current.y >= 325 && player.current.y <= 380) {
+          outsideAutoWalkRef.current = null;
           setCurrentRoom('temple_floor_1');
           player.current.x = 400;
           player.current.y = 475;
@@ -2142,13 +2151,14 @@ const ReframeGame = ({ onExit }) => {
         const consumeFTemple =
           isPressed('f', 'f') ||
           (queuedActionKeyRef.current?.key === 'f' && performance.now() - queuedActionKeyRef.current.ts < 350);
-        const nearTempleExit = player.current.y >= 422 && player.current.x >= 280 && player.current.x <= 520;
+        const nearTempleExit = player.current.y >= 422 && player.current.x >= 260 && player.current.x <= 540;
         if ((nearTempleExit && consumeFTemple) || (player.current.y >= 522 && player.current.x >= 340 && player.current.x <= 460)) {
           keysPressed.current['f'] = false;
           queuedActionKeyRef.current = null;
           setMonkDialogueOpen(false);
           setMonkSpeaking(false);
           hasTriggeredMonkSpeech.current = false;
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
           setCurrentRoom('outside');
           player.current.x = 632;
           player.current.y = 350;
@@ -3647,7 +3657,7 @@ const ReframeGame = ({ onExit }) => {
       ctx.fillRect(0, 0, 800, 600);
 
       // Draw compact floating "E — enter ..." / "F — exit ..." prompt capsule above player
-      if (!outsideAutoWalkRef.current) {
+      if (currentRoom !== 'outside' || !outsideAutoWalkRef.current) {
         let promptLabel = null;
         if (currentRoom === 'outside') {
           promptLabel =
@@ -3658,7 +3668,7 @@ const ReframeGame = ({ onExit }) => {
                 : player.current.x >= 65 && player.current.x <= 205 && player.current.y >= 275 && player.current.y <= 465
                   ? 'E — enter Palace Wing'
                   : null;
-        } else if (currentRoom === 'temple_floor_1' && player.current.y >= 422 && player.current.x >= 280 && player.current.x <= 520) {
+        } else if (currentRoom === 'temple_floor_1' && player.current.y >= 422 && player.current.x >= 260 && player.current.x <= 540) {
           promptLabel = 'F — exit Temple';
         } else if (currentRoom === 'lobby' && player.current.y >= 440 && player.current.x >= 320 && player.current.x <= 490) {
           promptLabel = 'F — exit Palace Hotel';
@@ -3668,11 +3678,11 @@ const ReframeGame = ({ onExit }) => {
 
         if (promptLabel) {
           ctx.save();
-          ctx.font = '600 8px Inter, system-ui, -apple-system, sans-serif';
+          ctx.font = '600 9px Inter, system-ui, -apple-system, sans-serif';
           const textW = ctx.measureText(promptLabel).width;
-          const padX = 8;
+          const padX = 9;
           const pillW = Math.ceil(textW + padX * 2);
-          const pillH = 15;
+          const pillH = 17;
           const pillX = Math.max(10, Math.min(800 - pillW - 10, player.current.x - pillW / 2));
           const pillY = Math.max(12, player.current.y - drawH / 2 - pillH - 8);
           const rPill = pillH / 2;
