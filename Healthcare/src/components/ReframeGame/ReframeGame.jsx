@@ -243,6 +243,9 @@ const ReframeGame = ({ onExit }) => {
   const roomBgImagesRef = useRef({});
   const [roomBgsLoaded, setRoomBgsLoaded] = useState(false);
 
+  const blackArmoryBgRef = useRef(null);
+  const [blackArmoryBgLoaded, setBlackArmoryBgLoaded] = useState(false);
+
   // Dark Obsidian Throne Hall 3D Manager (4 corner guards, 2 bottom-patrolling guards & 4 standing talking guests)
   const bwPalace3DRef = useRef(null);
   const bwCourtiersRef = useRef([
@@ -1551,6 +1554,15 @@ const ReframeGame = ({ onExit }) => {
       setLeftWing3BgLoaded(true);
     };
 
+    // Load Dark Obsidian War Armory Hall background
+    const armoryImg = new Image();
+    armoryImg.crossOrigin = "anonymous";
+    armoryImg.src = "/models/bw_room/black_armory_bg.png?v=1";
+    armoryImg.onload = () => {
+      blackArmoryBgRef.current = armoryImg;
+      setBlackArmoryBgLoaded(true);
+    };
+
     // Load themed private rooms
     let loadedCount = 0;
     const total = Object.keys(ROOM_BACKGROUNDS).length;
@@ -2280,6 +2292,13 @@ const ReframeGame = ({ onExit }) => {
           }
         }
       }
+    } else if (currentRoom === 'black_armory') {
+      // Wide-open obsidian fighting hall boundaries keeping outer perimeter cannons & weapon racks clear
+      const inBottomExit = newX >= 340 && newX <= 460 && newY >= 520;
+      const maxY = inBottomExit ? 565 : 542;
+      if (newX - r < 126 || newX + r > 674 || newY - r < 190 || newY + r > maxY) {
+        return true;
+      }
         } else if (currentRoom === 'outside') {
       // Allow climbing Left Wing stone steps into the arched doorway (x down to 36)
       const onLeftWingStairBand = newX >= 36 && newX <= 116 && newY >= 370 && newY <= 436;
@@ -2681,6 +2700,28 @@ const ReframeGame = ({ onExit }) => {
           return;
         }
 
+        // In Black Obsidian Throne Hall, allow entering the War Armory via top-right arched doorway (X: [555, 665], Y <= 198) with E
+        if (selectedType === 'black_and_white') {
+          const nearArmoryDoor =
+            player.current.x >= 555 &&
+            player.current.x <= 665 &&
+            player.current.y <= 198;
+          const consumeEArmory =
+            isPressed('e', 'e') ||
+            (queuedActionKeyRef.current?.key === 'e' && performance.now() - queuedActionKeyRef.current.ts < 350);
+          if (nearArmoryDoor && consumeEArmory) {
+            keysPressed.current['e'] = false;
+            queuedActionKeyRef.current = null;
+            setDistortionDialogueOpen(false);
+            setCurrentRoom('black_armory');
+            player.current.x = 400;
+            player.current.y = 518;
+            cancelAnimationFrame(animationFrameId.current);
+            animationFrameId.current = requestAnimationFrame(gameLoop);
+            return;
+          }
+        }
+
         // Stepped onto the distortion NPC to trigger CBT reframe conversation
         const npcDist = Math.hypot(player.current.x - 400, player.current.y - 200);
         if (npcDist < 24) {
@@ -2692,6 +2733,22 @@ const ReframeGame = ({ onExit }) => {
           } else {
             handleStartGame(selectedType);
           }
+          return;
+        }
+      } else if (currentRoom === 'black_armory') {
+        const consumeFArmory =
+          isPressed('f', 'f') ||
+          (queuedActionKeyRef.current?.key === 'f' && performance.now() - queuedActionKeyRef.current.ts < 350);
+        const nearArmoryExit = player.current.y >= 480 && player.current.x >= 340 && player.current.x <= 460;
+        if ((nearArmoryExit && consumeFArmory) || (player.current.y >= 546 && player.current.x >= 345 && player.current.x <= 455)) {
+          keysPressed.current['f'] = false;
+          queuedActionKeyRef.current = null;
+          setSelectedType('black_and_white');
+          setCurrentRoom('distortion_room');
+          player.current.x = 610;
+          player.current.y = 192;
+          cancelAnimationFrame(animationFrameId.current);
+          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'outside') {
@@ -5249,6 +5306,10 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillText("LOBBY EXIT", 400, 584);
         } else {
           ctx.fillText("LOBBY EXIT", 190, 150);
+          if (selectedType === 'black_and_white') {
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText("WAR ARMORY", 610, 150);
+          }
         }
 
         if (selectedType === 'overgeneralization') {
@@ -5286,6 +5347,69 @@ const ReframeGame = ({ onExit }) => {
             }
           });
         }
+      } else if (currentRoom === 'black_armory') {
+        // Wide-open Black Obsidian War Armory & Combat Arena
+        if (blackArmoryBgRef.current && blackArmoryBgLoaded) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(blackArmoryBgRef.current, 0, 0, 800, 600);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#0b0c10';
+          ctx.fillRect(0, 0, 800, 600);
+        }
+
+        // Flickering obsidian wall torches + subtle metallic glint on perimeter weapon racks & cannons
+        const t = prefersReducedMotion ? 0 : timestamp * 0.001;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const armorySconces = [
+          { x: 143.0, y: 98.0, r: 24, p: 0.3 },
+          { x: 271.0, y: 98.5, r: 22, p: 1.6 },
+          { x: 334.0, y: 97.5, r: 22, p: 2.9 },
+          { x: 465.0, y: 101.0, r: 22, p: 1.1 },
+          { x: 529.0, y: 101.0, r: 22, p: 2.4 },
+          { x: 656.5, y: 101.0, r: 24, p: 3.8 },
+        ];
+        armorySconces.forEach((sc) => {
+          const fl = prefersReducedMotion ? 0 : Math.sin(t * 7.2 + sc.p) * 0.55 + Math.cos(t * 13.6 + sc.p * 1.4) * 0.35;
+          const g = ctx.createRadialGradient(sc.x, sc.y, 1.5, sc.x, sc.y, sc.r + fl * 3.0);
+          g.addColorStop(0, `rgba(254, 240, 138, ${(0.36 + fl * 0.08).toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(251, 146, 60, ${(0.15 + fl * 0.04).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sc.x, sc.y, sc.r + fl * 3.0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Subtle steel glint sparkles on perimeter weapon racks & artillery
+        if (!prefersReducedMotion) {
+          const glints = [
+            { x: 340, y: 162, p: 0.0 },
+            { x: 459, y: 162, p: 1.4 },
+            { x: 129, y: 230, p: 2.8 },
+            { x: 670, y: 230, p: 4.1 },
+            { x: 201, y: 215, p: 0.7 },
+            { x: 598, y: 215, p: 3.3 },
+          ];
+          glints.forEach((gl) => {
+            const wave = Math.max(0, Math.sin(t * 2.1 + gl.p));
+            const alpha = Math.pow(wave, 6) * 0.65;
+            if (alpha > 0.04) {
+              ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(3)})`;
+              ctx.fillRect(gl.x - 1, gl.y - 3, 2, 6);
+              ctx.fillRect(gl.x - 3, gl.y - 1, 6, 2);
+            }
+          });
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '8px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.fillText("THRONE HALL", 400, 582);
       }
 
       // Draw Grid Overlay lines (translucent for retro alignment)
@@ -5427,6 +5551,21 @@ const ReframeGame = ({ onExit }) => {
           promptLabel = 'F — exit Palace Hotel';
         } else if (currentRoom === 'left_wing' && player.current.y >= 440 && player.current.x >= 320 && player.current.x <= 480) {
           promptLabel = 'F — exit Palace Wing';
+        } else if (
+          currentRoom === 'distortion_room' &&
+          selectedType === 'black_and_white' &&
+          player.current.x >= 555 &&
+          player.current.x <= 665 &&
+          player.current.y <= 198
+        ) {
+          promptLabel = 'E — enter War Armory';
+        } else if (
+          currentRoom === 'black_armory' &&
+          player.current.y >= 480 &&
+          player.current.x >= 340 &&
+          player.current.x <= 460
+        ) {
+          promptLabel = 'F — return to Throne Hall';
         }
 
         if (promptLabel) {
@@ -5541,7 +5680,7 @@ const ReframeGame = ({ onExit }) => {
     return () => {
       cancelAnimationFrame(animationFrameId.current);
     };
-  }, [stage, bgLoaded, lobbyBgLoaded, outsideBgLoaded, temple1BgLoaded, temple2BgLoaded, leftWingBgLoaded, leftWing2BgLoaded, leftWing3BgLoaded, roomBgsLoaded, prefersReducedMotion, canvasDimensions, currentRoom, selectedType, lockAlertText]);
+  }, [stage, bgLoaded, lobbyBgLoaded, outsideBgLoaded, temple1BgLoaded, temple2BgLoaded, leftWingBgLoaded, leftWing2BgLoaded, leftWing3BgLoaded, roomBgsLoaded, blackArmoryBgLoaded, prefersReducedMotion, canvasDimensions, currentRoom, selectedType, lockAlertText]);
 
   const startSpeechRecognition = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -5763,7 +5902,13 @@ const ReframeGame = ({ onExit }) => {
           <div className="flex items-center gap-2 bg-slate-900/95 px-4 py-2 border-2 border-slate-700 backdrop-blur-sm shadow-md">
             <Brain className="text-purple-400 w-5 h-5" />
             <span className="font-pixel-title text-xs text-teal-400 tracking-wider">
-              {currentRoom === 'rooftop' ? "ROOFTOP DECK" : currentRoom === 'lobby' ? "BUILDING LOBBY" : "REFLECTION ROOM"}
+              {currentRoom === 'rooftop'
+                ? "ROOFTOP DECK"
+                : currentRoom === 'lobby'
+                  ? "BUILDING LOBBY"
+                  : currentRoom === 'black_armory'
+                    ? "WAR ARMORY ARENA"
+                    : "REFLECTION ROOM"}
             </span>
           </div>
         </div>
