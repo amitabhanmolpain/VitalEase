@@ -230,6 +230,7 @@ const ReframeGame = ({ onExit }) => {
   const [leftWingBgLoaded, setLeftWingBgLoaded] = useState(false);
 
   const leftWing2BgRef = useRef(null);
+  const leftWing2WindowMaskRef = useRef(null);
   const [leftWing2BgLoaded, setLeftWing2BgLoaded] = useState(false);
 
   const leftWing3BgRef = useRef(null);
@@ -1418,12 +1419,59 @@ const ReframeGame = ({ onExit }) => {
       setLeftWingBgLoaded(true);
     };
 
-    // Load Left Wing Floor 2 background
+    // Load Left Wing Floor 2 background and extract barred night-window mask
     const leftWing2Img = new Image();
     leftWing2Img.crossOrigin = "anonymous";
     leftWing2Img.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784980540/reframe_game/reframe_game/background_left_wing_floor_2.jpg";
     leftWing2Img.onload = () => {
       leftWing2BgRef.current = leftWing2Img;
+      try {
+        const W = 800;
+        const H = 600;
+        const tmpCanvas = document.createElement('canvas');
+        tmpCanvas.width = W;
+        tmpCanvas.height = H;
+        const tctx = tmpCanvas.getContext('2d');
+        tctx.drawImage(leftWing2Img, 0, 0, W, H);
+        const imgData = tctx.getImageData(0, 0, W, H).data;
+
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = W;
+        maskCanvas.height = H;
+        const mctx = maskCanvas.getContext('2d');
+        const mData = mctx.createImageData(W, H);
+
+        const winRects = [
+          [724, 258, 784, 374],
+          [37, 275, 67, 303],
+          [343, 282, 377, 346],
+        ];
+        winRects.forEach(([x0, y0, x1, y1]) => {
+          for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+              const i = (y * W + x) * 4;
+              const r = imgData[i];
+              const g = imgData[i + 1];
+              const b = imgData[i + 2];
+              if (b > r + 15 && b > 60) {
+                mData.data[i] = 255;
+                mData.data[i + 1] = 255;
+                mData.data[i + 2] = 255;
+                mData.data[i + 3] = 255;
+              }
+            }
+          }
+        });
+        mctx.putImageData(mData, 0, 0);
+
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = W;
+        workCanvas.height = H;
+        leftWing2WindowMaskRef.current = { maskCanvas, workCanvas };
+      } catch (err) {
+        console.warn('Could not build Palace Suite window mask:', err);
+        leftWing2WindowMaskRef.current = null;
+      }
       setLeftWing2BgLoaded(true);
     };
 
@@ -4048,6 +4096,166 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      const drawWarmLanternsAndMotes = (lanterns, timeSec, moteCfg) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        lanterns.forEach((l) => {
+          const fl = prefersReducedMotion
+            ? 0
+            : Math.sin(t * 6.4 + l.p) * 0.5 + Math.cos(t * 12.1 + l.p * 1.4) * 0.3;
+          const ox = l.sway && !prefersReducedMotion ? Math.sin(t * 1.35 + l.p) * 1.0 : 0;
+          const radius = l.r + fl * 2.2;
+          const alpha = (l.alpha ?? 0.24) + fl * 0.04;
+          const lg = ctx.createRadialGradient(l.x + ox, l.y, 1, l.x + ox, l.y, radius);
+          lg.addColorStop(0, `rgba(254, 240, 138, ${Math.max(0.05, alpha).toFixed(3)})`);
+          lg.addColorStop(0.45, `rgba(245, 158, 11, ${Math.max(0.02, alpha * 0.45).toFixed(3)})`);
+          lg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(l.x + ox, l.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `rgba(255, 251, 235, ${(0.52 + fl * 0.14).toFixed(3)})`;
+          ctx.fillRect(Math.round(l.x + ox) - 1, Math.round(l.y) - 1, 2, 2);
+        });
+
+        if (!prefersReducedMotion && moteCfg) {
+          for (let m = 0; m < moteCfg.count; m++) {
+            const seed = (m * 53.7) % 1;
+            const cycle = (t * (0.042 + seed * 0.025) + m * 0.17) % 1;
+            const mx = moteCfg.xMin + ((m * 91.3 + seed * 40) % (moteCfg.xMax - moteCfg.xMin)) + Math.sin(t * 0.75 + m) * 10;
+            const my = moteCfg.yMax - cycle * (moteCfg.yMax - moteCfg.yMin);
+            const ma = Math.sin(cycle * Math.PI) * (0.20 + seed * 0.18);
+            ctx.fillStyle = `rgba(253, 230, 138, ${ma.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(mx, my, 0.9 + (m % 2) * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      };
+
+      const drawLeftWingLobbyAmbient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        const lanterns = [
+          { x: 149.6, y: 120.7, r: 34, p: 0.3, sway: true, alpha: 0.25 },
+          { x: 657.5, y: 120.7, r: 34, p: 1.8, sway: true, alpha: 0.25 },
+          { x: 237.7, y: 253.5, r: 24, p: 2.7, sway: false, alpha: 0.22 },
+          { x: 562.1, y: 253.6, r: 24, p: 4.1, sway: false, alpha: 0.22 },
+          { x: 289.5, y: 291.0, r: 18, p: 0.9, sway: false, alpha: 0.20 },
+          { x: 510.8, y: 291.1, r: 18, p: 3.4, sway: false, alpha: 0.20 },
+          { x: 399.5, y: 274.1, r: 18, p: 5.0, sway: true, alpha: 0.22 },
+          { x: 400.0, y: 188.0, r: 16, p: 1.2, sway: true, alpha: 0.18 },
+          { x: 400.0, y: 128.0, r: 16, p: 2.4, sway: true, alpha: 0.16 },
+        ];
+        drawWarmLanternsAndMotes(lanterns, timeSec, { count: 16, xMin: 120, xMax: 680, yMin: 110, yMax: 520 });
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const shimmer = prefersReducedMotion ? 0 : Math.sin(t * 2.8) * 0.025;
+        [
+          { x: 245, y: 538, rx: 24, ry: 8 },
+          { x: 555, y: 538, rx: 24, ry: 8 },
+          { x: 400, y: 520, rx: 48, ry: 12 },
+        ].forEach((rf) => {
+          const rg = ctx.createRadialGradient(rf.x, rf.y, 1, rf.x, rf.y, rf.rx);
+          rg.addColorStop(0, `rgba(253, 224, 71, ${(0.09 + shimmer).toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.ellipse(rf.x, rf.y, rf.rx, rf.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      };
+
+      const drawLeftWingSuiteAmbient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        const winMask = leftWing2WindowMaskRef.current;
+
+        // 1. Night storm rain & moonlight shimmer strictly behind barred bedroom windows
+        if (!prefersReducedMotion && winMask?.workCanvas && winMask?.maskCanvas) {
+          const wctx = winMask.workCanvas.getContext('2d');
+          wctx.clearRect(0, 0, 800, 600);
+          wctx.globalCompositeOperation = 'source-over';
+
+          const moonGlow = wctx.createRadialGradient(755, 290, 2, 755, 290, 38);
+          moonGlow.addColorStop(0, `rgba(224, 242, 254, ${(0.18 + Math.sin(t * 1.4) * 0.04).toFixed(3)})`);
+          moonGlow.addColorStop(1, 'rgba(148, 163, 184, 0)');
+          wctx.fillStyle = moonGlow;
+          wctx.fillRect(715, 250, 80, 120);
+
+          wctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+          wctx.lineWidth = 0.85;
+          [
+            { x0: 724, y0: 258, w: 60, h: 116, n: 12 },
+            { x0: 37, y0: 275, w: 30, h: 28, n: 4 },
+            { x0: 343, y0: 282, w: 34, h: 64, n: 6 },
+          ].forEach((pane, pIdx) => {
+            for (let r = 0; r < pane.n; r++) {
+              const cyc = (t * 240 + r * 31 + pIdx * 17) % (pane.h + 18);
+              const rx = pane.x0 + ((r * 19 + pIdx * 7) % pane.w) - cyc * 0.14;
+              const ry = pane.y0 + cyc - 10;
+              wctx.beginPath();
+              wctx.moveTo(rx, ry);
+              wctx.lineTo(rx - 2, ry + 8);
+              wctx.stroke();
+            }
+          });
+
+          wctx.globalCompositeOperation = 'destination-in';
+          wctx.drawImage(winMask.maskCanvas, 0, 0);
+          wctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(winMask.workCanvas, 0, 0);
+        }
+
+        // 2. Hanging ceiling lanterns, bedside table lamp & dream-dust motes
+        const lanterns = [
+          { x: 176.3, y: 112.3, r: 34, p: 0.4, sway: true, alpha: 0.26 },
+          { x: 288.5, y: 159.7, r: 28, p: 1.6, sway: true, alpha: 0.24 },
+          { x: 468.2, y: 119.2, r: 36, p: 2.9, sway: true, alpha: 0.27 },
+          { x: 650.9, y: 99.0, r: 34, p: 4.2, sway: true, alpha: 0.25 },
+          { x: 690.0, y: 143.8, r: 28, p: 5.1, sway: true, alpha: 0.22 },
+          { x: 92.0, y: 198.0, r: 22, p: 3.3, sway: true, alpha: 0.16 },
+          { x: 278.6, y: 351.7, r: 44, p: 0.9, sway: false, alpha: 0.28 },
+        ];
+        drawWarmLanternsAndMotes(lanterns, timeSec, { count: 16, xMin: 80, xMax: 740, yMin: 110, yMax: 500 });
+
+        // 3. Gentle warm steam rising from the small brass pot on the right side table
+        if (!prefersReducedMotion) {
+          ctx.save();
+          for (let s = 0; s < 3; s++) {
+            const life = (t * 0.42 + s * 0.33) % 1;
+            const sx = 744 + Math.sin(t * 2.3 + s * 1.9) * 2.5;
+            const sy = 372 - life * 16;
+            const sa = Math.sin(life * Math.PI) * 0.5;
+            ctx.fillStyle = `rgba(255, 248, 235, ${sa.toFixed(3)})`;
+            ctx.fillRect(Math.round(sx), Math.round(sy), 1.6, 1.6);
+          }
+          ctx.restore();
+        }
+      };
+
+      const drawLeftWingLibraryAmbient = (timeSec) => {
+        const lanterns = [
+          { x: 399.5, y: 111.3, r: 28, p: 0.2, sway: true, alpha: 0.25 },
+          { x: 399.1, y: 215.4, r: 20, p: 1.5, sway: true, alpha: 0.22 },
+          { x: 399.5, y: 274.0, r: 16, p: 2.8, sway: true, alpha: 0.20 },
+          { x: 399.5, y: 316.0, r: 14, p: 4.1, sway: true, alpha: 0.18 },
+          { x: 67.5, y: 354.8, r: 34, p: 0.8, sway: true, alpha: 0.26 },
+          { x: 731.4, y: 354.8, r: 34, p: 2.1, sway: true, alpha: 0.26 },
+          { x: 206.9, y: 377.9, r: 26, p: 3.4, sway: true, alpha: 0.24 },
+          { x: 599.8, y: 379.0, r: 26, p: 4.7, sway: true, alpha: 0.24 },
+          { x: 292.0, y: 360.0, r: 18, p: 1.9, sway: false, alpha: 0.20 },
+          { x: 508.0, y: 360.0, r: 18, p: 5.3, sway: false, alpha: 0.20 },
+          { x: 550.7, y: 425.1, r: 40, p: 2.5, sway: false, alpha: 0.30 },
+        ];
+        drawWarmLanternsAndMotes(lanterns, timeSec, { count: 20, xMin: 90, xMax: 710, yMin: 120, yMax: 510 });
+      };
+
       if (currentRoom === 'rooftop') {
         // Indian-style Rooftop rendering (with sky-masked clouds, glowing city lights & swaying plants)
         if (rooftopSceneLayersRef.current?.cleanBgCanvas && bgLoaded) {
@@ -4127,6 +4335,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillRect(0, 0, 800, 600);
         }
 
+        drawLeftWingLobbyAmbient(timestamp * 0.001);
+
         ctx.fillStyle = '#ffffff';
         ctx.font = '8px "Press Start 2P"';
         ctx.textAlign = 'center';
@@ -4141,6 +4351,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillStyle = '#2e1022';
           ctx.fillRect(0, 0, 800, 600);
         }
+
+        drawLeftWingSuiteAmbient(timestamp * 0.001);
 
         ctx.fillStyle = '#ffffff';
         ctx.font = '8px "Press Start 2P"';
@@ -4185,6 +4397,8 @@ const ReframeGame = ({ onExit }) => {
           ctx.fillStyle = '#112211';
           ctx.fillRect(0, 0, 800, 600);
         }
+
+        drawLeftWingLibraryAmbient(timestamp * 0.001);
 
         ctx.fillStyle = '#ffffff';
         ctx.font = '8px "Press Start 2P"';
