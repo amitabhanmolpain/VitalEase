@@ -205,6 +205,7 @@ const ReframeGame = ({ onExit }) => {
 
   // Background Image States
   const bgImageRef = useRef(null);
+  const rooftopSceneLayersRef = useRef(null);
   const [bgLoaded, setBgLoaded] = useState(false);
 
   const lobbyBgRef = useRef(null);
@@ -876,6 +877,207 @@ const ReframeGame = ({ onExit }) => {
     img.src = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784977371/reframe_game/reframe_game/background_indian_rooftop.jpg";
     img.onload = () => {
       bgImageRef.current = img;
+      try {
+        const W = 800;
+        const H = 600;
+        const cleanBgCanvas = document.createElement('canvas');
+        cleanBgCanvas.width = W;
+        cleanBgCanvas.height = H;
+        const bctx = cleanBgCanvas.getContext('2d');
+        bctx.drawImage(img, 0, 0, W, H);
+        const bgData = bctx.getImageData(0, 0, W, H);
+        const data = bgData.data;
+
+        // 1. Sky flood-fill mask behind rooftop pavilion & background city towers
+        const isRooftopSky = (r, g, b) => b >= r + 4 && b >= g + 4 && b > 42;
+        const skyMask = new Uint8Array(W * H);
+        const queue = [];
+        for (let x = 0; x < W; x++) {
+          const i = x * 4;
+          if (isRooftopSky(data[i], data[i + 1], data[i + 2])) {
+            skyMask[x] = 1;
+            queue.push(x);
+          }
+        }
+        [400, 560, 680].forEach((sx) => {
+          const idx = 40 * W + sx;
+          const i = idx * 4;
+          if (!skyMask[idx] && isRooftopSky(data[i], data[i + 1], data[i + 2])) {
+            skyMask[idx] = 1;
+            queue.push(idx);
+          }
+        });
+        let head = 0;
+        while (head < queue.length) {
+          const cur = queue[head++];
+          const cx = cur % W;
+          const cy = (cur / W) | 0;
+          const neighbors = [
+            cx > 0 ? cur - 1 : -1,
+            cx < W - 1 ? cur + 1 : -1,
+            cy > 0 ? cur - W : -1,
+            cy < 244 ? cur + W : -1,
+          ];
+          for (let k = 0; k < 4; k++) {
+            const n = neighbors[k];
+            if (n >= 0 && !skyMask[n]) {
+              const ni = n * 4;
+              if (isRooftopSky(data[ni], data[ni + 1], data[ni + 2])) {
+                skyMask[n] = 1;
+                queue.push(n);
+              }
+            }
+          }
+        }
+
+        // 2. Auto-detect only true bright glowing windows & arch lights in background buildings
+        const lightVisited = new Uint8Array(W * H);
+        const cityLights = [];
+        const isWarmCityLight = (r, g, b) => r >= 220 && g >= 165 && r - b >= 42;
+        for (let y = 110; y < 405; y++) {
+          for (let x = 70; x < 798; x++) {
+            const idx = y * W + x;
+            if (lightVisited[idx]) continue;
+            const i = idx * 4;
+            if (!isWarmCityLight(data[i], data[i + 1], data[i + 2])) continue;
+            const lq = [idx];
+            lightVisited[idx] = 1;
+            let lHead = 0;
+            let sumX = 0;
+            let sumY = 0;
+            let count = 0;
+            while (lHead < lq.length) {
+              const cIdx = lq[lHead++];
+              const lx = cIdx % W;
+              const ly = (cIdx / W) | 0;
+              sumX += lx;
+              sumY += ly;
+              count += 1;
+              const lN = [
+                lx > 70 ? cIdx - 1 : -1,
+                lx < 797 ? cIdx + 1 : -1,
+                ly > 110 ? cIdx - W : -1,
+                ly < 404 ? cIdx + W : -1,
+              ];
+              for (let k = 0; k < 4; k++) {
+                const ni = lN[k];
+                if (ni >= 0 && !lightVisited[ni]) {
+                  const p = ni * 4;
+                  if (isWarmCityLight(data[p], data[p + 1], data[p + 2])) {
+                    lightVisited[ni] = 1;
+                    lq.push(ni);
+                  }
+                }
+              }
+            }
+            if (count >= 2) {
+              const cx = sumX / count;
+              const cy = sumY / count;
+              if (!(cy > 335 && cx < 310)) {
+                cityLights.push({
+                  x: cx,
+                  y: cy,
+                  r: Math.min(14, Math.max(4, Math.sqrt(count) * 0.95)),
+                  phase: (cx * 0.17 + cy * 0.11) % (Math.PI * 2),
+                  major: count >= 35,
+                });
+              }
+            }
+          }
+        }
+
+        // 3. Extract rooftop potted plant crowns for gentle rain-wind sway
+        const plantSpecs = [
+          { x0: 295, y0: 323, x1: 350, y1: 375, phase: 0.4, maxRad: 0.036, dripX: 322, dripY: 366 },
+          { x0: 498, y0: 327, x1: 576, y1: 382, phase: 1.8, maxRad: 0.038, dripX: 534, dripY: 372 },
+          { x0: 638, y0: 468, x1: 794, y1: 535, phase: 3.1, maxRad: 0.034, dripX: 716, dripY: 518 },
+        ];
+        const plants = plantSpecs.map((spec) => {
+          const pw = spec.x1 - spec.x0;
+          const ph = spec.y1 - spec.y0;
+          const pCanvas = document.createElement('canvas');
+          pCanvas.width = pw;
+          pCanvas.height = ph;
+          const pctx = pCanvas.getContext('2d');
+          const pData = pctx.createImageData(pw, ph);
+          const pd = pData.data;
+          const leafMask = new Uint8Array(pw * ph);
+
+          for (let y = spec.y0; y < spec.y1; y++) {
+            for (let x = spec.x0; x < spec.x1; x++) {
+              const i = (y * W + x) * 4;
+              const r = data[i];
+              const g = data[i + 1];
+              const b = data[i + 2];
+              if (g > r - 2 && g > b + 4 && r < 95) {
+                const li = (y - spec.y0) * pw + (x - spec.x0);
+                leafMask[li] = 1;
+                const pi = li * 4;
+                pd[pi] = r;
+                pd[pi + 1] = g;
+                pd[pi + 2] = b;
+                pd[pi + 3] = 255;
+              }
+            }
+          }
+          for (let y = spec.y0; y < spec.y1; y++) {
+            for (let x = spec.x0; x < spec.x1; x++) {
+              const li = (y - spec.y0) * pw + (x - spec.x0);
+              if (!leafMask[li]) continue;
+              const i = (y * W + x) * 4;
+              for (let d = 1; d < 28; d++) {
+                const lx = x - d;
+                const rx = x + d;
+                if (lx >= spec.x0 && !leafMask[(y - spec.y0) * pw + (lx - spec.x0)]) {
+                  const si = (y * W + lx) * 4;
+                  data[i] = data[si]; data[i + 1] = data[si + 1]; data[i + 2] = data[si + 2];
+                  break;
+                }
+                if (rx < spec.x1 && !leafMask[(y - spec.y0) * pw + (rx - spec.x0)]) {
+                  const si = (y * W + rx) * 4;
+                  data[i] = data[si]; data[i + 1] = data[si + 1]; data[i + 2] = data[si + 2];
+                  break;
+                }
+              }
+            }
+          }
+          pctx.putImageData(pData, 0, 0);
+          return { ...spec, canvas: pCanvas, w: pw, h: ph };
+        });
+
+        bctx.putImageData(bgData, 0, 0);
+
+        const skyMaskCanvas = document.createElement('canvas');
+        skyMaskCanvas.width = W;
+        skyMaskCanvas.height = H;
+        const smctx = skyMaskCanvas.getContext('2d');
+        const smData = smctx.createImageData(W, H);
+        for (let idx = 0; idx < W * H; idx++) {
+          if (skyMask[idx]) {
+            const i = idx * 4;
+            smData.data[i] = 255;
+            smData.data[i + 1] = 255;
+            smData.data[i + 2] = 255;
+            smData.data[i + 3] = 255;
+          }
+        }
+        smctx.putImageData(smData, 0, 0);
+
+        const cloudCanvas = document.createElement('canvas');
+        cloudCanvas.width = W;
+        cloudCanvas.height = H;
+
+        rooftopSceneLayersRef.current = {
+          cleanBgCanvas,
+          skyMaskCanvas,
+          cloudCanvas,
+          cityLights,
+          plants,
+        };
+      } catch (err) {
+        console.warn('Could not build rooftop sky/city layers:', err);
+        rooftopSceneLayersRef.current = null;
+      }
       setBgLoaded(true);
     };
 
@@ -1800,8 +2002,8 @@ const ReframeGame = ({ onExit }) => {
           return true;
         }
       } else {
-        // Allow diagonal climbing down to X = 60
-        if (newX - r < 60 || newY + r > 540) {
+        // Allow climbing all the way up the stairs & across covered terrace to X = 64
+        if (newX - r < 52 || newY + r > 540) {
           return true;
         }
       }
@@ -1967,7 +2169,7 @@ const ReframeGame = ({ onExit }) => {
       const prevY = player.current.y;
       let autoWalkingStairs = false;
 
-      if (currentRoom === 'outside' && outsideAutoWalkRef.current) {
+      if (outsideAutoWalkRef.current && (outsideAutoWalkRef.current.sourceRoom ? outsideAutoWalkRef.current.sourceRoom === currentRoom : currentRoom === 'outside')) {
         const aw = outsideAutoWalkRef.current;
         const wp = aw.waypoints[aw.wpIndex];
         if (wp) {
@@ -2080,15 +2282,39 @@ const ReframeGame = ({ onExit }) => {
 
       // 2. Door Transition checks (using robust coordinate-based sensor zones)
       if (currentRoom === 'rooftop') {
-        // Climbing stairs to the covered terrace (X <= 210) redirects to the Lobby
-        if (player.current.x <= 210) {
-          setCurrentRoom('lobby');
-          // Spawn safely inside the top door of the Lobby
-          player.current.x = 420;
-          player.current.y = 150;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
-          return;
+        if (!outsideAutoWalkRef.current) {
+          // Press E near the rooftop stairs to walk cleanly up the stairs and enter Lobby after finishing climb
+          const px = player.current.x;
+          const py = player.current.y;
+          const nearRooftopStairs = px >= 200 && px <= 290 && py >= 405 && py <= 520;
+          const consumeERooftop =
+            isPressed('e', 'e') ||
+            (queuedActionKeyRef.current?.key === 'e' && performance.now() - queuedActionKeyRef.current.ts < 350);
+          if (nearRooftopStairs && consumeERooftop) {
+            keysPressed.current['e'] = false;
+            queuedActionKeyRef.current = null;
+            const wps = [];
+            if (px > 242 || Math.abs(py - 460) > 12) wps.push({ x: 240, y: 460 });
+            wps.push({ x: 175, y: 421, stairs: true });
+            wps.push({ x: 76, y: 362 });
+            outsideAutoWalkRef.current = {
+              sourceRoom: 'rooftop',
+              room: 'lobby',
+              spawnX: 420,
+              spawnY: 150,
+              wpIndex: 0,
+              waypoints: wps,
+            };
+          } else if (player.current.x <= 78) {
+            // Only enter inside AFTER completing the full stair & veranda walk to X <= 78
+            outsideAutoWalkRef.current = null;
+            setCurrentRoom('lobby');
+            player.current.x = 420;
+            player.current.y = 150;
+            cancelAnimationFrame(animationFrameId.current);
+            animationFrameId.current = requestAnimationFrame(gameLoop);
+            return;
+          }
         }
       } else if (currentRoom === 'lobby') {
         // Trigger receptionist dialogue automatically when player is near the desk
@@ -2153,9 +2379,17 @@ const ReframeGame = ({ onExit }) => {
         // Trigger transition if Y is inside the doorway (< 135) and X is within the door [380, 460]
         if (player.current.y <= 135 && player.current.x >= 380 && player.current.x <= 460) {
           setCurrentRoom('rooftop');
-          // Spawn safely past the trigger line on the rooftop stairs
-          player.current.x = 230;
-          player.current.y = 454;
+          player.current.x = 86;
+          player.current.y = 368;
+          outsideAutoWalkRef.current = {
+            sourceRoom: 'rooftop',
+            room: null,
+            wpIndex: 0,
+            waypoints: [
+              { x: 175, y: 421 },
+              { x: 245, y: 462, stairs: true },
+            ],
+          };
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
@@ -3513,70 +3747,156 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      // Shared sky-masked rolling monsoon cloud layer for both Rooftop Deck and Outside Courtyard
+      const drawSkyMaskedClouds = (layers, timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        if (prefersReducedMotion || !layers?.cloudCanvas || !layers?.skyMaskCanvas) return;
+
+        const cctx = layers.cloudCanvas.getContext('2d');
+        cctx.clearRect(0, 0, 800, 600);
+        cctx.globalCompositeOperation = 'source-over';
+
+        const drawCloudCluster = (cx, cy, scale, alphaBase, speedLayer) => {
+          const puffs = [
+            { dx: -44, dy: 6, rx: 46, ry: 16 },
+            { dx: -16, dy: -6, rx: 52, ry: 21 },
+            { dx: 18, dy: -3, rx: 50, ry: 19 },
+            { dx: 48, dy: 7, rx: 42, ry: 15 },
+            { dx: 0, dy: 9, rx: 72, ry: 14 },
+          ];
+          puffs.forEach((pf) => {
+            const px = cx + pf.dx * scale;
+            const py = cy + pf.dy * scale;
+            const rx = pf.rx * scale;
+            const ry = pf.ry * scale;
+            const grad = cctx.createRadialGradient(px, py - ry * 0.25, rx * 0.12, px, py, rx);
+            const flashBoost = flashAlpha.current * 0.22;
+            if (speedLayer === 0) {
+              grad.addColorStop(0, `rgba(118, 134, 166, ${(alphaBase + flashBoost).toFixed(3)})`);
+              grad.addColorStop(0.55, `rgba(74, 88, 118, ${(alphaBase * 0.72).toFixed(3)})`);
+              grad.addColorStop(1, 'rgba(42, 52, 76, 0)');
+            } else {
+              grad.addColorStop(0, `rgba(48, 59, 86, ${(alphaBase + flashBoost * 0.6).toFixed(3)})`);
+              grad.addColorStop(0.62, `rgba(98, 92, 118, ${(alphaBase * 0.7).toFixed(3)})`);
+              grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
+            }
+            cctx.fillStyle = grad;
+            cctx.beginPath();
+            cctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+            cctx.fill();
+          });
+        };
+
+        for (let c = 0; c < 4; c++) {
+          const cx = 920 - ((t * 6.2 + c * 265) % 1080);
+          const cy = 28 + (c % 2) * 26;
+          drawCloudCluster(cx, cy, 1.15 + (c % 2) * 0.2, 0.34, 0);
+        }
+        for (let c = 0; c < 5; c++) {
+          const cx = 900 - ((t * 11.5 + c * 220) % 1060);
+          const cy = 54 + (c % 3) * 28;
+          drawCloudCluster(cx, cy, 0.95 + (c % 2) * 0.18, 0.38, 1);
+        }
+
+        cctx.globalCompositeOperation = 'destination-in';
+        cctx.drawImage(layers.skyMaskCanvas, 0, 0);
+        cctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(layers.cloudCanvas, 0, 0);
+      };
+
+      const drawRooftopCityAndAmbient = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        const layers = rooftopSceneLayersRef.current;
+        ctx.save();
+
+        // 1. Rolling storm clouds strictly behind rooftop pavilion & skyline towers
+        drawSkyMaskedClouds(layers, timeSec);
+
+        // 2. Subtle natural candle/lantern shimmer strictly on genuine lit windows & palace arches
+        if (layers?.cityLights?.length) {
+          ctx.globalCompositeOperation = 'lighter';
+          layers.cityLights.forEach((lt) => {
+            const wave = prefersReducedMotion
+              ? 0.5
+              : 0.5 + 0.35 * Math.sin(t * 2.2 + lt.phase) + 0.15 * Math.cos(t * 4.9 + lt.phase * 1.3);
+            const radius = lt.r * (0.9 + wave * 0.25);
+            const alphaCenter = (lt.major ? 0.09 : 0.12) + wave * (lt.major ? 0.10 : 0.14);
+            const grad = ctx.createRadialGradient(lt.x, lt.y, 0.5, lt.x, lt.y, radius);
+            grad.addColorStop(0, `rgba(255, 244, 180, ${alphaCenter.toFixed(3)})`);
+            grad.addColorStop(0.5, `rgba(245, 158, 11, ${(alphaCenter * 0.42).toFixed(3)})`);
+            grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(lt.x, lt.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // 3. Swaying rooftop potted plants & rainwater droplets dripping off leaves
+        if (layers?.plants?.length) {
+          ctx.globalCompositeOperation = 'source-over';
+          const windWave = prefersReducedMotion ? 0 : 0.6 + 0.4 * Math.sin(t * 0.9);
+          layers.plants.forEach((pl) => {
+            const angle = prefersReducedMotion
+              ? 0
+              : (Math.sin(t * 2.2 + pl.phase) * pl.maxRad +
+                Math.sin(t * 4.3 + pl.phase * 1.5) * (pl.maxRad * 0.35)) * windWave;
+            const pivotX = pl.x0 + pl.w * 0.5;
+            const pivotY = pl.y1 - 2;
+
+            ctx.save();
+            ctx.translate(pivotX, pivotY);
+            ctx.rotate(angle);
+            ctx.scale(1 + Math.abs(angle) * 0.16, 1 - Math.abs(angle) * 0.22);
+            ctx.drawImage(pl.canvas, -pl.w * 0.5, -(pl.h - 2), pl.w, pl.h);
+            ctx.restore();
+
+            if (!prefersReducedMotion) {
+              for (let d = 0; d < 2; d++) {
+                const life = (t * 0.85 + pl.phase * 0.29 + d * 0.5) % 1;
+                const dx = pl.dripX + (d === 0 ? -4 : 5) + angle * 20;
+                const dy = pl.dripY + life * life * 14;
+                const da = Math.sin(life * Math.PI) * 0.55;
+                ctx.fillStyle = `rgba(186, 230, 253, ${da.toFixed(3)})`;
+                ctx.fillRect(Math.round(dx), Math.round(dy), 1.3, 2.3);
+              }
+            }
+          });
+        }
+
+        // 4. Wet rooftop deck puddle raindrop ripples
+        if (!prefersReducedMotion) {
+          ctx.globalCompositeOperation = 'lighter';
+          const deckPuddles = [
+            { x: 486, y: 444, rx: 40, ry: 12, p: 0.4 },
+            { x: 562, y: 468, rx: 46, ry: 13, p: 2.3 },
+          ];
+          deckPuddles.forEach((pd) => {
+            for (let r = 0; r < 2; r++) {
+              const life = (t * 0.74 + pd.p * 0.25 + r * 0.5) % 1;
+              const ox = Math.sin(pd.p * 2.8 + r * 2.2) * (pd.rx * 0.4);
+              const oy = Math.cos(pd.p * 2.1 + r * 1.7) * (pd.ry * 0.36);
+              const rr = 2 + life * 11;
+              const ra = Math.sin(life * Math.PI) * (0.28 + flashAlpha.current * 0.25);
+              ctx.strokeStyle = `rgba(224, 242, 254, ${ra.toFixed(3)})`;
+              ctx.lineWidth = 0.85;
+              ctx.beginPath();
+              ctx.ellipse(pd.x + ox, pd.y + oy, rr, rr * 0.36, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          });
+        }
+
+        ctx.restore();
+      };
+
       const drawOutsideCourtyardAmbient = (timeSec) => {
         const t = prefersReducedMotion ? 0 : timeSec;
         const layers = outsideSceneLayersRef.current;
         ctx.save();
 
         // 1. Realistic multi-layered rolling monsoon storm clouds masked strictly behind roofs, palms & temple spires
-        if (!prefersReducedMotion && layers?.cloudCanvas && layers?.skyMaskCanvas) {
-          const cctx = layers.cloudCanvas.getContext('2d');
-          cctx.clearRect(0, 0, 800, 600);
-          cctx.globalCompositeOperation = 'source-over';
-
-          const drawCloudCluster = (cx, cy, scale, alphaBase, speedLayer) => {
-            const puffs = [
-              { dx: -44, dy: 6, rx: 46, ry: 16 },
-              { dx: -16, dy: -6, rx: 52, ry: 21 },
-              { dx: 18, dy: -3, rx: 50, ry: 19 },
-              { dx: 48, dy: 7, rx: 42, ry: 15 },
-              { dx: 0, dy: 9, rx: 72, ry: 14 },
-            ];
-            puffs.forEach((pf) => {
-              const px = cx + pf.dx * scale;
-              const py = cy + pf.dy * scale;
-              const rx = pf.rx * scale;
-              const ry = pf.ry * scale;
-              const grad = cctx.createRadialGradient(px, py - ry * 0.25, rx * 0.12, px, py, rx);
-              const flashBoost = flashAlpha.current * 0.22;
-              if (speedLayer === 0) {
-                // Distant cool-slate monsoon cloud deck
-                grad.addColorStop(0, `rgba(118, 134, 166, ${(alphaBase + flashBoost).toFixed(3)})`);
-                grad.addColorStop(0.55, `rgba(74, 88, 118, ${(alphaBase * 0.72).toFixed(3)})`);
-                grad.addColorStop(1, 'rgba(42, 52, 76, 0)');
-              } else {
-                // Lower rolling storm cloud bank with subtle dusk-mauve underside
-                grad.addColorStop(0, `rgba(48, 59, 86, ${(alphaBase + flashBoost * 0.6).toFixed(3)})`);
-                grad.addColorStop(0.62, `rgba(98, 92, 118, ${(alphaBase * 0.7).toFixed(3)})`);
-                grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
-              }
-              cctx.fillStyle = grad;
-              cctx.beginPath();
-              cctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
-              cctx.fill();
-            });
-          };
-
-          // Far upper dusk cloud drift (slow, soft)
-          for (let c = 0; c < 4; c++) {
-            const cx = 920 - ((t * 6.2 + c * 265) % 1080);
-            const cy = 28 + (c % 2) * 26;
-            drawCloudCluster(cx, cy, 1.15 + (c % 2) * 0.2, 0.34, 0);
-          }
-          // Mid-altitude storm clouds moving across sky gaps behind temple spires & hotel domes
-          for (let c = 0; c < 5; c++) {
-            const cx = 900 - ((t * 11.5 + c * 220) % 1060);
-            const cy = 54 + (c % 3) * 28;
-            drawCloudCluster(cx, cy, 0.95 + (c % 2) * 0.18, 0.38, 1);
-          }
-
-          // Clip clouds strictly to real sky pixels behind buildings & spires
-          cctx.globalCompositeOperation = 'destination-in';
-          cctx.drawImage(layers.skyMaskCanvas, 0, 0);
-          cctx.globalCompositeOperation = 'source-over';
-
-          ctx.drawImage(layers.cloudCanvas, 0, 0);
-        }
+        drawSkyMaskedClouds(layers, timeSec);
 
         // 2. Swaying background palm trees & top-right tree branch in the monsoon storm wind
         if (layers?.trees?.length) {
@@ -3729,14 +4049,17 @@ const ReframeGame = ({ onExit }) => {
       };
 
       if (currentRoom === 'rooftop') {
-        // Indian-style Rooftop rendering
-        if (bgImageRef.current && bgLoaded) {
+        // Indian-style Rooftop rendering (with sky-masked clouds, glowing city lights & swaying plants)
+        if (rooftopSceneLayersRef.current?.cleanBgCanvas && bgLoaded) {
+          ctx.drawImage(rooftopSceneLayersRef.current.cleanBgCanvas, 0, 0, 800, 600);
+        } else if (bgImageRef.current && bgLoaded) {
           ctx.drawImage(bgImageRef.current, 0, 0, 800, 600);
         } else {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(0, 0, 800, 600);
         }
 
+        drawRooftopCityAndAmbient(timestamp * 0.001);
         drawRooftopDiyas(timestamp * 0.001);
         drawAnimatedLightningBolt();
         drawStormRain(true);
@@ -4079,7 +4402,7 @@ const ReframeGame = ({ onExit }) => {
         currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2';
       const isOnStairs =
         autoWalkingStairs ||
-        (currentRoom === 'rooftop' && player.current.x < 240) ||
+        (currentRoom === 'rooftop' && player.current.x >= 165 && player.current.x < 240) ||
         (currentRoom === 'outside' &&
           ((player.current.x >= 36 && player.current.x <= 110 && player.current.y <= 432) ||
             (player.current.y <= 406 && player.current.x >= 526 && player.current.x <= 596)));
@@ -4136,9 +4459,13 @@ const ReframeGame = ({ onExit }) => {
       ctx.fillRect(0, 0, 800, 600);
 
       // Draw compact floating "E — enter ..." / "F — exit ..." prompt capsule above player
-      if (currentRoom !== 'outside' || !outsideAutoWalkRef.current) {
+      if (!outsideAutoWalkRef.current) {
         let promptLabel = null;
-        if (currentRoom === 'outside') {
+        if (currentRoom === 'rooftop') {
+          if (player.current.x >= 200 && player.current.x <= 290 && player.current.y >= 405 && player.current.y <= 520) {
+            promptLabel = 'E — enter Building Lobby';
+          }
+        } else if (currentRoom === 'outside') {
           promptLabel =
             player.current.x >= 335 && player.current.x <= 465 && player.current.y >= 355 && player.current.y <= 475
               ? 'E — enter Palace Hotel'

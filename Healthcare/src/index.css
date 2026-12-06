@@ -179,4 +179,21 @@
   margin: 0 16px; /* Matches mx-4 */
 }
 
+/* Disable browser image/canvas selection, drag & touch callout inside games */
+.game-shell,
+.game-shell canvas,
+.game-shell img {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+.game-shell input,
+.game-shell textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+
 

@@ -42,16 +42,16 @@ const App = () => {
         />
 
         {/* Game Routes — all survive page reload */}
-        <Route path="/games/thought-battle" element={<ProtectedRoute><ThoughtBattleGamePage /></ProtectedRoute>} />
-        <Route path="/games/life-quest" element={<ProtectedRoute><LifeQuestGamePage /></ProtectedRoute>} />
-        <Route path="/games/emotion-quest" element={<ProtectedRoute><EmotionQuestGamePage /></ProtectedRoute>} />
-        <Route path="/games/reframe" element={<ProtectedRoute><ReframeGamePage /></ProtectedRoute>} />
+        <Route path="/games/thought-battle" element={<ProtectedRoute><GameShell><ThoughtBattleGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/games/life-quest" element={<ProtectedRoute><GameShell><LifeQuestGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/games/emotion-quest" element={<ProtectedRoute><GameShell><EmotionQuestGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/games/reframe" element={<ProtectedRoute><GameShell><ReframeGamePage /></GameShell></ProtectedRoute>} />
 
-        <Route path="/games/growing-tree" element={<ProtectedRoute><GrowingTreeGamePage /></ProtectedRoute>} />
+        <Route path="/games/growing-tree" element={<ProtectedRoute><GameShell><GrowingTreeGamePage /></GameShell></ProtectedRoute>} />
 
         {/* Legacy reframe-game routes (kept for backwards compat) */}
-        <Route path="/reframe-game" element={<ProtectedRoute><ReframeGamePage /></ProtectedRoute>} />
-        <Route path="/reframe-game/world-test" element={<ReframeWorldTest />} />
+        <Route path="/reframe-game" element={<ProtectedRoute><GameShell><ReframeGamePage /></GameShell></ProtectedRoute>} />
+        <Route path="/reframe-game/world-test" element={<GameShell><ReframeWorldTest /></GameShell>} />
 
         {/* Home / Landing */}
         <Route path="/" element={<MainLandingPage />} />
@@ -60,6 +60,43 @@ const App = () => {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
+  );
+};
+
+// ── Game Shell (blocks browser right-click menu & image/canvas drag across all games) ──
+const GameShell = ({ children }) => {
+  useEffect(() => {
+    const blockContext = (e) => {
+      const tag = e.target?.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+      }
+    };
+    const blockDrag = (e) => {
+      if (e.target?.tagName === 'IMG' || e.target?.tagName === 'CANVAS') {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('contextmenu', blockContext, true);
+    window.addEventListener('dragstart', blockDrag, true);
+    return () => {
+      window.removeEventListener('contextmenu', blockContext, true);
+      window.removeEventListener('dragstart', blockDrag, true);
+    };
+  }, []);
+
+  return (
+    <div
+      className="game-shell"
+      onContextMenu={(e) => {
+        const tag = e.target?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+        }
+      }}
+    >
+      {children}
+    </div>
   );
 };
 
