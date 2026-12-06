@@ -10,14 +10,23 @@ const GUARD_IMAGE_URLS = {
 };
 
 const GUEST_IMAGE_URLS = {
-  guest_1_t1: '/models/bw_room/guest_1_t1.png?v=1',
-  guest_1_t2: '/models/bw_room/guest_1_t2.png?v=1',
-  guest_2_t1: '/models/bw_room/guest_2_t1.png?v=1',
-  guest_2_t2: '/models/bw_room/guest_2_t2.png?v=1',
-  guest_3_t1: '/models/bw_room/guest_3_t1.png?v=1',
-  guest_3_t2: '/models/bw_room/guest_3_t2.png?v=1',
-  guest_4_t1: '/models/bw_room/guest_4_t1.png?v=1',
-  guest_4_t2: '/models/bw_room/guest_4_t2.png?v=1',
+  citizen_1_t1: '/models/bw_room/citizen_1_t1.png?v=1',
+  citizen_1_t2: '/models/bw_room/citizen_1_t2.png?v=1',
+  citizen_1_blink: '/models/bw_room/citizen_1_blink.png?v=1',
+  citizen_2_t1: '/models/bw_room/citizen_2_t1.png?v=1',
+  citizen_2_t2: '/models/bw_room/citizen_2_t2.png?v=1',
+  citizen_2_blink: '/models/bw_room/citizen_2_blink.png?v=1',
+  citizen_3_t1: '/models/bw_room/citizen_3_t1.png?v=1',
+  citizen_3_t2: '/models/bw_room/citizen_3_t2.png?v=1',
+  citizen_3_blink: '/models/bw_room/citizen_3_blink.png?v=1',
+  citizen_4_t1: '/models/bw_room/citizen_4_t1.png?v=1',
+  citizen_4_t2: '/models/bw_room/citizen_4_t2.png?v=1',
+  citizen_4_blink: '/models/bw_room/citizen_4_blink.png?v=1',
+};
+
+const KING_IMAGE_URLS = {
+  king_throne: '/models/bw_room/king_throne.png?v=1',
+  king_throne_blink: '/models/bw_room/king_throne_blink.png?v=1',
 };
 
 function createOffscreenCanvas(size) {
@@ -44,6 +53,7 @@ export class BWPalace3DManager {
     this.images = {};
     this.guardTargets = {};
     this.guestTargets = {};
+    this.kingTarget = null;
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -126,7 +136,7 @@ export class BWPalace3DManager {
   }
 
   _preloadAssets() {
-    const allEntries = { ...GUARD_IMAGE_URLS, ...GUEST_IMAGE_URLS };
+    const allEntries = { ...GUARD_IMAGE_URLS, ...GUEST_IMAGE_URLS, ...KING_IMAGE_URLS };
     Object.entries(allEntries).forEach(([key, url]) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -291,6 +301,7 @@ export class BWPalace3DManager {
       this.charMesh.position.y = 0.03 + stepLift + breathBob;
       this.charMesh.rotation.z = stepTilt;
       this.spearGlintMesh.visible = true;
+      this.shadowMesh.visible = true;
       this.spearGlintMesh.position.y = 0.72 + stepLift + breathBob;
       this.spearGlintMesh.material.opacity = isMoving ? 0.25 + 0.25 * Math.abs(Math.sin(st.walkTime)) : 0.2;
       this.shadowMesh.scale.set(1 - stepLift * 1.2, 1, (1 - stepLift * 1.2) * 0.45);
@@ -321,13 +332,14 @@ export class BWPalace3DManager {
   }
 
   /**
-   * Renders an animated 3D talking guest matched to the exact size & style of the palace guards.
-   * Returns { canvas, isSpeaking } so callers can render expressive dialogue indicators cleanly.
+   * Renders an animated 3D standing common citizen matched to the exact size & style of the guards,
+   * with middle-class cotton attire, respectful carpet posture, gentle speech & periodic eye blinking.
    */
-  renderTalkingGuest(index, { key = 'guest_1', flipX = 1, speakPhase = 0, dt = 0.016, reducedMotion = false }) {
+  renderTalkingGuest(index, { key = 'citizen_1', flipX = 1, speakPhase = 0, dt = 0.016, reducedMotion = false }) {
     const st = this._getGuestTarget(index, speakPhase);
     const k1 = `${key}_t1`;
     const k2 = `${key}_t2`;
+    const kBlink = `${key}_blink`;
     if (this.disposed || !this.images[k1]) return null;
 
     const clampedDt = Math.min(dt, 0.05);
@@ -336,12 +348,23 @@ export class BWPalace3DManager {
     }
     const t = st.idleTime;
 
-    // Alternating conversation turns: active speaker animates mouth + hand gesture every syllable
-    const turnWave = reducedMotion ? 0 : Math.sin(t * 1.45);
-    const isSpeaking = !reducedMotion && turnWave > 0.05;
-    const speakAmt = isSpeaking ? Math.min(1, turnWave * 1.4) : 0;
-    const syllableToggle = isSpeaking && Math.sin(t * 12.5) > -0.15;
-    const spriteKey = syllableToggle && this.images[k2] ? k2 : k1;
+    // Periodic natural eye blinking (0.19s blink every ~3.1-3.9s, staggered per citizen)
+    const blinkPeriod = 3.1 + (index % 4) * 0.27;
+    const blinkPhase = (t + index * 1.13) % blinkPeriod;
+    const isBlinking = !reducedMotion && blinkPhase < 0.19;
+
+    // Respectful calm conversation & gentle listening
+    const turnWave = reducedMotion ? 0 : Math.sin(t * 1.15);
+    const isSpeaking = !reducedMotion && turnWave > 0.18;
+    const speakAmt = isSpeaking ? Math.min(1, (turnWave - 0.18) * 1.5) : 0;
+    const syllableToggle = isSpeaking && Math.sin(t * 10.5) > -0.1;
+
+    let spriteKey = k1;
+    if (isBlinking && this.images[kBlink]) {
+      spriteKey = kBlink;
+    } else if (syllableToggle && this.images[k2]) {
+      spriteKey = k2;
+    }
 
     const outCtx = st.canvas.getContext('2d');
     outCtx.clearRect(0, 0, this.charSize, this.charSize);
@@ -353,14 +376,15 @@ export class BWPalace3DManager {
         this.charMat.needsUpdate = true;
       }
 
-      // Face slightly toward conversation partner in 3D + lean forward subtly while speaking
+      // Face slightly toward carpet companion / throne respectfully
       this.spearGlintMesh.visible = false;
+      this.shadowMesh.visible = true;
       this.rootGroup.scale.set(flipX, 1, 1);
-      this.rootGroup.rotation.y = reducedMotion ? flipX * 0.2 : (0.24 + Math.sin(t * 1.2) * 0.10) * flipX;
-      this.charMesh.position.y = 0.03 + (reducedMotion ? 0 : Math.sin(t * 2.2) * 0.014 + speakAmt * 0.014);
-      this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 3.1) * 0.032 * speakAmt;
+      this.rootGroup.rotation.y = reducedMotion ? flipX * 0.16 : (0.18 + Math.sin(t * 0.9) * 0.07) * flipX;
+      this.charMesh.position.y = 0.03 + (reducedMotion ? 0 : Math.sin(t * 1.9) * 0.011 + speakAmt * 0.008);
+      this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 2.4) * 0.018 * speakAmt;
       this.shadowMesh.scale.set(1.0, 1, 0.45);
-      this.shadowMat.opacity = 0.36;
+      this.shadowMat.opacity = 0.34;
 
       this._deformMesh({
         idleTime: t,
@@ -371,7 +395,7 @@ export class BWPalace3DManager {
       this.renderer.setViewport(0, 0, this.charSize, this.charSize);
       this.renderer.render(this.scene, this.camera);
       outCtx.drawImage(this.renderer.domElement, 0, 0, this.charSize, this.charSize);
-      return { canvas: st.canvas, isSpeaking, t };
+      return { canvas: st.canvas, isSpeaking, isBlinking, t };
     }
 
     const img = this.images[spriteKey] || this.images[k1];
@@ -380,7 +404,63 @@ export class BWPalace3DManager {
     outCtx.scale(flipX, 1);
     outCtx.drawImage(img, -this.charSize * 0.44, -this.charSize * 0.82, this.charSize * 0.88, this.charSize * 0.88);
     outCtx.restore();
-    return { canvas: st.canvas, isSpeaking, t };
+    return { canvas: st.canvas, isSpeaking, isBlinking, t };
+  }
+
+  /**
+   * Renders the animated 3D Indian King seated upright on the central throne with breathing & eye blinks.
+   */
+  renderSeatedKing(dt = 0.016, reducedMotion = false) {
+    if (this.disposed || !this.images.king_throne) return null;
+    if (!this.kingTarget) {
+      this.kingTarget = {
+        canvas: createOffscreenCanvas(this.charSize),
+        idleTime: 0.4,
+      };
+    }
+    const st = this.kingTarget;
+    const clampedDt = Math.min(dt, 0.05);
+    if (!reducedMotion) {
+      st.idleTime += clampedDt;
+    }
+    const t = st.idleTime;
+
+    const blinkPhase = t % 3.6;
+    const isBlinking = !reducedMotion && blinkPhase < 0.18;
+    const spriteKey = isBlinking && this.images.king_throne_blink ? 'king_throne_blink' : 'king_throne';
+
+    const outCtx = st.canvas.getContext('2d');
+    outCtx.clearRect(0, 0, this.charSize, this.charSize);
+
+    if (this._isWebGLUsable() && (this.textures[spriteKey] || this.textures.king_throne)) {
+      const tex = this.textures[spriteKey] || this.textures.king_throne;
+      if (this.charMat.map !== tex) {
+        this.charMat.map = tex;
+        this.charMat.needsUpdate = true;
+      }
+
+      this.spearGlintMesh.visible = false;
+      this.shadowMesh.visible = false; // Seated directly on existing throne velvet seat
+      this.rootGroup.scale.set(1, 1, 1);
+      this.rootGroup.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.65) * 0.045;
+      this.charMesh.position.y = 0.01 + (reducedMotion ? 0 : Math.sin(t * 1.55) * 0.008);
+      this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 0.85) * 0.01;
+
+      this._deformMesh({
+        idleTime: t * 0.75,
+        isMoving: false,
+        speakAmt: 0,
+      });
+
+      this.renderer.setViewport(0, 0, this.charSize, this.charSize);
+      this.renderer.render(this.scene, this.camera);
+      outCtx.drawImage(this.renderer.domElement, 0, 0, this.charSize, this.charSize);
+      return st.canvas;
+    }
+
+    const img = this.images[spriteKey] || this.images.king_throne;
+    outCtx.drawImage(img, this.charSize * 0.06, this.charSize * 0.06, this.charSize * 0.88, this.charSize * 0.88);
+    return st.canvas;
   }
 
   dispose() {

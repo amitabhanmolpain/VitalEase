@@ -249,11 +249,11 @@ const ReframeGame = ({ onExit }) => {
   // Dark Obsidian Throne Hall 3D Manager (4 corner guards, 2 bottom-patrolling guards & 4 standing talking guests)
   const bwPalace3DRef = useRef(null);
   const bwCourtiersRef = useRef([
-    // 4 Standing Guests (exact same chunky size as the guard), conversing in pairs OFF both side mats
-    { x: 292, y: 312, key: 'guest_1', flipX: 1, speakPhase: 0.0, size: 100 },
-    { x: 338, y: 318, key: 'guest_2', flipX: -1, speakPhase: Math.PI, size: 100 },
-    { x: 462, y: 318, key: 'guest_3', flipX: 1, speakPhase: 1.2, size: 100 },
-    { x: 508, y: 312, key: 'guest_4', flipX: -1, speakPhase: 1.2 + Math.PI, size: 100 },
+    // 4 Respectable Middle-Class Common People (exact guard size: 100), standing on Left & Right Carpets with eye blinking
+    { x: 194, y: 354, key: 'citizen_1', flipX: 1, speakPhase: 0.0, size: 100 },
+    { x: 238, y: 362, key: 'citizen_2', flipX: -1, speakPhase: Math.PI, size: 100 },
+    { x: 562, y: 362, key: 'citizen_3', flipX: 1, speakPhase: 1.4, size: 100 },
+    { x: 606, y: 354, key: 'citizen_4', flipX: -1, speakPhase: 1.4 + Math.PI, size: 100 },
   ]);
   const bwGuardsPatrolRef = useRef([
     // 2 Bottom Patrol Guards walking strictly in the left & right front corridors (red-marked zones)
@@ -4309,6 +4309,17 @@ const ReframeGame = ({ onExit }) => {
             ctx.ellipse(400, 446, rx, ry, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
+        }
+
+        // 3b. Seated 3D King resting squarely on the existing obsidian-gold throne
+        const kingCanvas = bwPalace3DRef.current?.renderSeatedKing(dt, prefersReducedMotion);
+        if (kingCanvas) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.imageSmoothingEnabled = false;
+          const kingSize = 80;
+          ctx.drawImage(kingCanvas, 400 - kingSize / 2, 224 - kingSize * 0.9, kingSize, kingSize);
+          ctx.restore();
         }
 
         // 4. Warm ambient motes drifting across the dark obsidian hall
