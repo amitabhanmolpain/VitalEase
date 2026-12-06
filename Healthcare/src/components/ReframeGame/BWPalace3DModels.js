@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
 const GUARD_IMAGE_URLS = {
-  front: '/models/bw_room/guard_front.png?v=1',
-  back: '/models/bw_room/guard_back.png?v=1',
-  right_1: '/models/bw_room/guard_right_1.png?v=1',
-  right_2: '/models/bw_room/guard_right_2.png?v=1',
+  front: '/models/bw_room/guard_front.png?v=2',
+  front_w2: '/models/bw_room/guard_front_w2.png?v=2',
+  back: '/models/bw_room/guard_back.png?v=2',
+  back_w2: '/models/bw_room/guard_back_w2.png?v=2',
+  right_1: '/models/bw_room/guard_right_1.png?v=2',
+  right_2: '/models/bw_room/guard_right_2.png?v=2',
 };
 
 const SOFA_IMAGE_URLS = {
@@ -28,11 +30,12 @@ function createOffscreenCanvas(size) {
 
 /**
  * Shared single-WebGLRenderer Three.js controller for the Split Throne Hall (black_and_white):
- * - Standing & corner-to-corner patrolling 3D Royal Palace Guards
- * - Standing 3D Royal Courtiers (Nano Banana pixel art with 3D volumetric breathing & nods)
- * - Seated 3D Royal Couples conversing comfortably on the left obsidian & right marble sofas
- *
- * Uses 1 shared WebGL context (preventing StrictMode WebGL exhaustion) with a seamless 2D Canvas fallback.
+ * - True 3D articulated Royal Palace Guard models (front/back/sideways walk cycles, 3D leg swing,
+ *   3D volumetric shading & cylindrical depth, 3D grounded shadows, corner alert scanning)
+ * - Standing 3D Royal Courtiers sized proportionally to the main player, stationed inside designated
+ *   carpet lounge zones performing animated 3D activities (reading a golden royal decree scroll
+ *   & serving masala chai from a 3D golden tray with rising steam)
+ * - Seated 3D Royal Couples conversing comfortably on both sofas
  */
 export class BWPalace3DManager {
   constructor(charSize = 224) {
@@ -46,7 +49,7 @@ export class BWPalace3DManager {
     try {
       this.renderer = new THREE.WebGLRenderer({
         alpha: true,
-        antialias: false,
+        antialias: true,
         powerPreference: 'high-performance',
         preserveDrawingBuffer: true,
       });
@@ -65,41 +68,154 @@ export class BWPalace3DManager {
   }
 
   _initScenes() {
-    // 1. Shared single-character 3D Scene (reused for guards and standing courtiers)
-    const halfChar = 1.02;
-    this.charCamera = new THREE.OrthographicCamera(-halfChar, halfChar, halfChar, -halfChar, 0.1, 20);
-    this.charCamera.position.set(0, 0.1, 4.5);
-    this.charCamera.lookAt(0, 0, 0);
+    // 1. 3D Palace Guard Rig (3D Perspective Camera + Directional Lighting + 3D Animated Volumetric Mesh)
+    this.guardCamera = new THREE.PerspectiveCamera(25, 1, 0.1, 20);
+    this.guardCamera.position.set(0, 0.18, 4.4);
+    this.guardCamera.lookAt(0, 0.0, 0);
 
-    this.charScene = new THREE.Scene();
-    this.charRoot = new THREE.Group();
-    this.charScene.add(this.charRoot);
+    this.guardScene = new THREE.Scene();
+    this.guardScene.add(new THREE.AmbientLight(0xffffff, 1.85));
+    const gKeyLight = new THREE.DirectionalLight(0xffe7b3, 0.55);
+    gKeyLight.position.set(1.5, 2.5, 3.0);
+    this.guardScene.add(gKeyLight);
 
-    const shadowGeo = new THREE.CircleGeometry(0.38, 24);
-    shadowGeo.rotateX(-Math.PI / 2);
-    this.charShadowMat = new THREE.MeshBasicMaterial({
+    this.guardRoot = new THREE.Group();
+    this.guardScene.add(this.guardRoot);
+
+    const gShadowGeo = new THREE.CircleGeometry(0.4, 24);
+    gShadowGeo.rotateX(-Math.PI / 2);
+    this.guardShadowMat = new THREE.MeshBasicMaterial({
       color: 0x050812,
       transparent: true,
       opacity: 0.36,
       depthWrite: false,
     });
-    this.charShadow = new THREE.Mesh(shadowGeo, this.charShadowMat);
-    this.charShadow.position.set(0, -0.82, -0.05);
-    this.charShadow.scale.set(1.0, 1.0, 0.45);
-    this.charScene.add(this.charShadow);
+    this.guardShadow = new THREE.Mesh(gShadowGeo, this.guardShadowMat);
+    this.guardShadow.position.set(0, -0.82, -0.04);
+    this.guardShadow.scale.set(1.0, 1.0, 0.45);
+    this.guardScene.add(this.guardShadow);
 
-    this.charGeo = new THREE.PlaneGeometry(1.74, 1.74, 18, 22);
-    this.charBasePos = new Float32Array(this.charGeo.attributes.position.array);
-    this.charMat = new THREE.MeshBasicMaterial({
+    this.guardGeo = new THREE.PlaneGeometry(1.78, 1.78, 20, 24);
+    this.guardBasePos = new Float32Array(this.guardGeo.attributes.position.array);
+    this.guardMat = new THREE.MeshStandardMaterial({
       transparent: true,
-      alphaTest: 0.18,
+      alphaTest: 0.2,
+      roughness: 0.85,
+      metalness: 0.06,
       side: THREE.DoubleSide,
     });
-    this.charMesh = new THREE.Mesh(this.charGeo, this.charMat);
-    this.charMesh.position.set(0, 0.04, 0);
-    this.charRoot.add(this.charMesh);
+    this.guardMesh = new THREE.Mesh(this.guardGeo, this.guardMat);
+    this.guardMesh.position.set(0, 0.03, 0);
+    this.guardRoot.add(this.guardMesh);
 
-    // 2. Seated 3D Sofa Sitters Scene (larger closeup camera so seated guests match adult player scale)
+    // Subtle 3D metallic spear shaft highlight accent that tracks guard spear position in 3D space
+    const spearTipGeo = new THREE.ConeGeometry(0.045, 0.16, 4);
+    const spearTipMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      emissive: 0x334155,
+      metalness: 0.75,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.38,
+    });
+    this.spearGlintMesh = new THREE.Mesh(spearTipGeo, spearTipMat);
+    this.spearGlintMesh.position.set(0.32, 0.72, 0.14);
+    this.guardRoot.add(this.spearGlintMesh);
+
+    // 2. 3D Standing Courtier Scene (with attached 3D Activity Props: Scroll & Masala Chai Tray)
+    this.courtierCamera = new THREE.PerspectiveCamera(25, 1, 0.1, 20);
+    this.courtierCamera.position.set(0, 0.18, 4.4);
+    this.courtierCamera.lookAt(0, 0.0, 0);
+
+    this.courtierScene = new THREE.Scene();
+    this.courtierScene.add(new THREE.AmbientLight(0xffffff, 1.8));
+    const cLight = new THREE.DirectionalLight(0xfff1cc, 0.65);
+    cLight.position.set(1.5, 2.4, 3.0);
+    this.courtierScene.add(cLight);
+
+    this.courtierRoot = new THREE.Group();
+    this.courtierScene.add(this.courtierRoot);
+
+    const cShadowGeo = new THREE.CircleGeometry(0.36, 24);
+    cShadowGeo.rotateX(-Math.PI / 2);
+    this.courtierShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x050812,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    this.courtierShadow = new THREE.Mesh(cShadowGeo, this.courtierShadowMat);
+    this.courtierShadow.position.set(0, -0.82, -0.04);
+    this.courtierShadow.scale.set(1.0, 1.0, 0.45);
+    this.courtierScene.add(this.courtierShadow);
+
+    this.courtierGeo = new THREE.PlaneGeometry(1.78, 1.78, 18, 22);
+    this.courtierBasePos = new Float32Array(this.courtierGeo.attributes.position.array);
+    this.courtierMat = new THREE.MeshStandardMaterial({
+      transparent: true,
+      alphaTest: 0.2,
+      roughness: 0.85,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+    this.courtierMesh = new THREE.Mesh(this.courtierGeo, this.courtierMat);
+    this.courtierMesh.position.set(0, 0.03, 0);
+    this.courtierRoot.add(this.courtierMesh);
+
+    // 3D Prop A: Unrolled Illuminated Golden Royal Decree Scroll
+    this.scrollGroup = new THREE.Group();
+    const parchment = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7, side: THREE.DoubleSide })
+    );
+    const rodMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.55, roughness: 0.35 });
+    const leftRod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 10), rodMat);
+    leftRod.position.set(-0.23, 0, 0);
+    const rightRod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 10), rodMat);
+    rightRod.position.set(0.23, 0, 0);
+    // Faint gold seal & script bars
+    const scriptBar1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.32, 0.025),
+      new THREE.MeshBasicMaterial({ color: 0x92400e })
+    );
+    scriptBar1.position.set(0, 0.06, 0.01);
+    const scriptBar2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, 0.025),
+      new THREE.MeshBasicMaterial({ color: 0x92400e })
+    );
+    scriptBar2.position.set(-0.02, -0.01, 0.01);
+    const waxSeal = new THREE.Mesh(
+      new THREE.CircleGeometry(0.035, 12),
+      new THREE.MeshBasicMaterial({ color: 0xb91c1c })
+    );
+    waxSeal.position.set(0.11, -0.07, 0.012);
+    this.scrollGroup.add(parchment, leftRod, rightRod, scriptBar1, scriptBar2, waxSeal);
+    this.scrollGroup.position.set(0.02, -0.04, 0.24);
+    this.scrollGroup.rotation.x = -0.35;
+    this.scrollGroup.visible = false;
+    this.courtierRoot.add(this.scrollGroup);
+
+    // 3D Prop B: Golden Masala Chai Tray & Steaming Porcelain Cups
+    this.teaGroup = new THREE.Group();
+    const tray = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.20, 0.035, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.72, roughness: 0.25 })
+    );
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.35 });
+    const cup1 = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.038, 0.08, 12), cupMat);
+    cup1.position.set(-0.08, 0.055, 0.02);
+    const cup2 = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.038, 0.08, 12), cupMat);
+    cup2.position.set(0.08, 0.055, -0.02);
+    this.steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 });
+    this.steamOrb1 = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), this.steamMat);
+    this.steamOrb2 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), this.steamMat);
+    this.teaGroup.add(tray, cup1, cup2, this.steamOrb1, this.steamOrb2);
+    this.teaGroup.position.set(0.0, -0.08, 0.28);
+    this.teaGroup.rotation.x = 0.26;
+    this.teaGroup.visible = false;
+    this.courtierRoot.add(this.teaGroup);
+
+    // 3. Seated 3D Sofa Sitters Scene (adult scale)
     const halfSofa = 0.90;
     this.sofaCamera = new THREE.OrthographicCamera(-halfSofa, halfSofa, halfSofa, -halfSofa, 0.1, 20);
     this.sofaCamera.position.set(0, 0.06, 4.5);
@@ -177,46 +293,44 @@ export class BWPalace3DManager {
     }
   }
 
-  _deformCharacter3D({ walkTime, idleTime, isMoving, facingHorizontal, isCourtier = false }) {
-    const pos = this.charGeo.attributes.position;
-    const base = this.charBasePos;
+  _deformMesh(geo, base, { walkTime, idleTime, isMoving, facingHorizontal, isCourtier = false }) {
+    const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const i3 = i * 3;
       const bx = base[i3];
       const by = base[i3 + 1];
-      const nx = bx / 0.87;
-      const ny = by / 0.87;
+      const nx = bx / 0.89;
+      const ny = by / 0.89;
 
-      let z = Math.cos(Math.min(1.35, Math.abs(nx)) * 1.1) * 0.14;
+      // Cylindrical 3D depth across torso & head
+      let z = Math.cos(Math.min(1.35, Math.abs(nx)) * 1.1) * 0.16;
       let x = bx;
       let y = by;
 
-      // Natural chest breathing expansion
       if (ny > -0.22 && ny < 0.35 && Math.abs(nx) < 0.6) {
-        const breath = Math.sin(idleTime * 2.1) * 0.022;
+        const breath = Math.sin(idleTime * 2.2) * 0.024;
         z += breath;
         x *= 1 + breath * 0.4;
       }
 
-      // Subtle courtier head nod / poised sway
       if (isCourtier && ny > 0.38) {
-        const nod = Math.sin(idleTime * 2.6) * 0.018;
+        const nod = Math.sin(idleTime * 2.8) * 0.022;
         y += nod;
-        z += Math.abs(nod) * 0.6;
+        z += Math.abs(nod) * 0.7;
       }
 
-      // 3D articulated leg swing while marching
-      if (isMoving && ny < -0.45) {
-        const legWeight = Math.min(1, (-0.45 - ny) / 0.45);
+      // Pronounced 3D leg swing when marching (front, back, or sideways)
+      if (isMoving && ny < -0.42) {
+        const legWeight = Math.min(1, (-0.42 - ny) / 0.48);
         const sideSign = bx >= 0 ? 1 : -1;
         const swing = Math.sin(walkTime) * sideSign * legWeight;
         if (facingHorizontal) {
-          x += swing * 0.055;
-          y += Math.max(0, swing) * 0.035;
-          z += swing * 0.08;
+          x += swing * 0.065;
+          y += Math.max(0, swing) * 0.04;
+          z += swing * 0.10;
         } else {
-          y += Math.max(0, swing) * 0.055;
-          z += swing * 0.14;
+          y += Math.max(0, swing) * 0.065;
+          z += swing * 0.16;
         }
       }
 
@@ -225,6 +339,7 @@ export class BWPalace3DManager {
       pos.array[i3 + 2] = z;
     }
     pos.needsUpdate = true;
+    geo.computeVertexNormals();
   }
 
   _getGuardTarget(index) {
@@ -256,33 +371,33 @@ export class BWPalace3DManager {
     const clampedDt = Math.min(dt, 0.05);
     if (!reducedMotion) {
       st.idleTime += clampedDt;
-      if (isMoving) st.walkTime += clampedDt * 8.2;
+      if (isMoving) st.walkTime += clampedDt * 8.4;
     }
 
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
     const facingHorizontal = isMoving && absX >= absY * 0.55;
+    const stepIdx = Math.floor((st.walkTime / Math.PI) * 2) % 2;
+
     let spriteKey = 'front';
     let flipX = facing >= 0 ? 1 : -1;
     let targetYaw = 0;
 
     if (!isMoving) {
       spriteKey = 'front';
-      // Alert corner-guard patrol glance & poised spear grip
-      targetYaw = reducedMotion ? 0 : Math.sin(st.idleTime * 1.15) * 0.20;
+      targetYaw = reducedMotion ? 0 : Math.sin(st.idleTime * 1.15) * 0.22;
     } else if (facingHorizontal) {
       flipX = dx >= 0 ? 1 : -1;
-      const stepPhase = Math.floor((st.walkTime / Math.PI) * 2) % 2;
-      spriteKey = stepPhase === 0 ? 'right_1' : 'right_2';
-      targetYaw = dx >= 0 ? 0.16 : -0.16;
+      spriteKey = stepIdx === 0 ? 'right_1' : 'right_2';
+      targetYaw = dx >= 0 ? 0.22 : -0.22;
     } else if (dy < 0) {
-      spriteKey = 'back';
+      spriteKey = stepIdx === 0 ? 'back' : 'back_w2';
       flipX = 1;
-      targetYaw = reducedMotion ? 0 : Math.sin(st.walkTime) * 0.06;
+      targetYaw = reducedMotion ? 0 : Math.sin(st.walkTime) * 0.08;
     } else {
-      spriteKey = 'front';
+      spriteKey = stepIdx === 0 ? 'front' : 'front_w2';
       flipX = 1;
-      targetYaw = reducedMotion ? 0 : Math.sin(st.walkTime) * 0.06;
+      targetYaw = reducedMotion ? 0 : Math.sin(st.walkTime) * 0.08;
     }
 
     const outCtx = st.canvas.getContext('2d');
@@ -290,24 +405,26 @@ export class BWPalace3DManager {
 
     if (this._isWebGLUsable() && (this.textures[spriteKey] || this.textures.front)) {
       const tex = this.textures[spriteKey] || this.textures.front;
-      if (this.charMat.map !== tex) {
-        this.charMat.map = tex;
-        this.charMat.needsUpdate = true;
+      if (this.guardMat.map !== tex) {
+        this.guardMat.map = tex;
+        this.guardMat.needsUpdate = true;
       }
 
       st.yaw += (targetYaw - st.yaw) * Math.min(1, clampedDt * 10);
-      this.charRoot.rotation.y = st.yaw;
-      this.charRoot.scale.x = flipX;
+      this.guardRoot.rotation.y = st.yaw;
+      this.guardRoot.scale.x = flipX;
 
-      const stepLift = isMoving && !reducedMotion ? Math.abs(Math.sin(st.walkTime)) * 0.055 : 0;
-      const breathBob = !isMoving && !reducedMotion ? Math.sin(st.idleTime * 2.1) * 0.012 : 0;
-      const stepTilt = isMoving && !reducedMotion ? Math.sin(st.walkTime) * 0.045 : 0;
-      this.charMesh.position.y = 0.04 + stepLift + breathBob;
-      this.charMesh.rotation.z = stepTilt;
-      this.charShadow.scale.set(1 - stepLift * 1.2, 1, (1 - stepLift * 1.2) * 0.45);
-      this.charShadowMat.opacity = 0.36 - stepLift * 1.0;
+      const stepLift = isMoving && !reducedMotion ? Math.abs(Math.sin(st.walkTime)) * 0.065 : 0;
+      const breathBob = !isMoving && !reducedMotion ? Math.sin(st.idleTime * 2.1) * 0.014 : 0;
+      const stepTilt = isMoving && !reducedMotion ? Math.sin(st.walkTime) * 0.05 : 0;
+      this.guardMesh.position.y = 0.03 + stepLift + breathBob;
+      this.guardMesh.rotation.z = stepTilt;
+      this.spearGlintMesh.position.y = 0.72 + stepLift + breathBob;
+      this.spearGlintMesh.material.opacity = isMoving ? 0.25 + 0.25 * Math.abs(Math.sin(st.walkTime)) : 0.2;
+      this.guardShadow.scale.set(1 - stepLift * 1.2, 1, (1 - stepLift * 1.2) * 0.45);
+      this.guardShadowMat.opacity = 0.36 - stepLift * 1.0;
 
-      this._deformCharacter3D({
+      this._deformMesh(this.guardGeo, this.guardBasePos, {
         walkTime: st.walkTime,
         idleTime: st.idleTime,
         isMoving: isMoving && !reducedMotion,
@@ -315,7 +432,7 @@ export class BWPalace3DManager {
       });
 
       this.renderer.setViewport(0, 0, this.charSize, this.charSize);
-      this.renderer.render(this.charScene, this.charCamera);
+      this.renderer.render(this.guardScene, this.guardCamera);
       outCtx.drawImage(this.renderer.domElement, 0, 0, this.charSize, this.charSize);
       return st.canvas;
     }
@@ -338,7 +455,7 @@ export class BWPalace3DManager {
     return st.canvas;
   }
 
-  renderCourtier(index, { key = 'courtier_man', flipX = 1, dt = 0.016, reducedMotion = false }) {
+  renderCourtier(index, { key = 'courtier_man', flipX = 1, activity = 'converse', dt = 0.016, reducedMotion = false }) {
     const st = this._getCourtierTarget(index);
     if (this.disposed || !this.images[key]) return null;
 
@@ -346,34 +463,53 @@ export class BWPalace3DManager {
     if (!reducedMotion) {
       st.idleTime += clampedDt;
     }
+    const t = st.idleTime;
 
     const outCtx = st.canvas.getContext('2d');
     outCtx.clearRect(0, 0, this.charSize, this.charSize);
 
     if (this._isWebGLUsable() && this.textures[key]) {
       const tex = this.textures[key];
-      if (this.charMat.map !== tex) {
-        this.charMat.map = tex;
-        this.charMat.needsUpdate = true;
+      if (this.courtierMat.map !== tex) {
+        this.courtierMat.map = tex;
+        this.courtierMat.needsUpdate = true;
       }
 
-      this.charRoot.rotation.y = reducedMotion ? 0 : Math.sin(st.idleTime * 0.95) * 0.22;
-      this.charRoot.scale.x = flipX;
-      this.charMesh.position.y = 0.04 + (reducedMotion ? 0 : Math.sin(st.idleTime * 2.1) * 0.014);
-      this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(st.idleTime * 1.1) * 0.018;
-      this.charShadow.scale.set(0.95, 1, 0.44);
-      this.charShadowMat.opacity = 0.34;
+      // Match main player's chunky silhouette & height cleanly
+      this.courtierRoot.scale.set(flipX * 1.08, 1.0, 1.0);
+      this.courtierRoot.rotation.y = reducedMotion ? 0 : Math.sin(t * 1.15) * 0.22;
+      this.courtierMesh.position.y = 0.03 + (reducedMotion ? 0 : Math.sin(t * 2.2) * 0.016);
+      this.courtierMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 1.4) * 0.025;
+      this.courtierShadow.scale.set(1.02, 1, 0.45);
+      this.courtierShadowMat.opacity = 0.34;
 
-      this._deformCharacter3D({
+      // Toggle & animate 3D designated activity props
+      this.scrollGroup.visible = activity === 'scroll';
+      this.teaGroup.visible = activity === 'tea';
+      if (this.scrollGroup.visible) {
+        this.scrollGroup.position.y = -0.04 + (reducedMotion ? 0 : Math.sin(t * 2.5) * 0.025);
+        this.scrollGroup.rotation.x = -0.35 + (reducedMotion ? 0 : Math.sin(t * 1.8) * 0.08);
+      }
+      if (this.teaGroup.visible) {
+        this.teaGroup.position.y = -0.08 + (reducedMotion ? 0 : Math.sin(t * 2.2) * 0.02);
+        this.teaGroup.rotation.z = reducedMotion ? 0 : Math.sin(t * 1.7) * 0.04;
+        const s1 = (t * 0.9) % 1;
+        const s2 = (t * 0.9 + 0.5) % 1;
+        this.steamOrb1.position.set(-0.08 + Math.sin(t * 3) * 0.015, 0.10 + s1 * 0.16, 0.02);
+        this.steamOrb2.position.set(0.08 + Math.cos(t * 2.8) * 0.015, 0.10 + s2 * 0.16, -0.02);
+        this.steamMat.opacity = Math.sin(s1 * Math.PI) * 0.55;
+      }
+
+      this._deformMesh(this.courtierGeo, this.courtierBasePos, {
         walkTime: 0,
-        idleTime: st.idleTime,
+        idleTime: t,
         isMoving: false,
         facingHorizontal: false,
         isCourtier: true,
       });
 
       this.renderer.setViewport(0, 0, this.charSize, this.charSize);
-      this.renderer.render(this.charScene, this.charCamera);
+      this.renderer.render(this.courtierScene, this.courtierCamera);
       outCtx.drawImage(this.renderer.domElement, 0, 0, this.charSize, this.charSize);
       return st.canvas;
     }
@@ -383,10 +519,10 @@ export class BWPalace3DManager {
     outCtx.translate(this.charSize / 2, this.charSize * 0.88);
     outCtx.fillStyle = 'rgba(5, 8, 18, 0.32)';
     outCtx.beginPath();
-    outCtx.ellipse(0, 0, this.charSize * 0.16, this.charSize * 0.05, 0, 0, Math.PI * 2);
+    outCtx.ellipse(0, 0, this.charSize * 0.18, this.charSize * 0.055, 0, 0, Math.PI * 2);
     outCtx.fill();
     outCtx.scale(flipX, 1);
-    outCtx.drawImage(img, -this.charSize * 0.43, -this.charSize * 0.82, this.charSize * 0.86, this.charSize * 0.86);
+    outCtx.drawImage(img, -this.charSize * 0.45, -this.charSize * 0.82, this.charSize * 0.90, this.charSize * 0.86);
     outCtx.restore();
     return st.canvas;
   }
@@ -407,7 +543,6 @@ export class BWPalace3DManager {
     const outCtx = st.canvas.getContext('2d');
     outCtx.clearRect(0, 0, this.charSize, this.charSize);
 
-    // Seat sitters neatly along the cushion diagonal with natural adult scale
     const slotsCfg = [
       {
         key: manKey,
@@ -516,10 +651,16 @@ export class BWPalace3DManager {
     this.disposed = true;
     Object.values(this.textures).forEach((tex) => tex?.dispose());
     this.textures = {};
-    this.charGeo?.dispose();
-    this.charMat?.dispose();
-    this.charShadow?.geometry?.dispose();
-    this.charShadowMat?.dispose();
+    this.guardGeo?.dispose();
+    this.guardMat?.dispose();
+    this.guardShadow?.geometry?.dispose();
+    this.guardShadowMat?.dispose();
+    this.spearGlintMesh?.geometry?.dispose();
+    this.spearGlintMesh?.material?.dispose();
+    this.courtierGeo?.dispose();
+    this.courtierMat?.dispose();
+    this.courtierShadow?.geometry?.dispose();
+    this.courtierShadowMat?.dispose();
     this.sitterRigs?.forEach((rig) => {
       rig.geo?.dispose();
       rig.mat?.dispose();

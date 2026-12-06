@@ -243,12 +243,15 @@ const ReframeGame = ({ onExit }) => {
   const roomBgImagesRef = useRef({});
   const [roomBgsLoaded, setRoomBgsLoaded] = useState(false);
 
-  // Split Black & White Throne Hall 3D Manager (corner guards, patrolling guards, courtiers & seated sofa guests)
+  // Split Black & White Throne Hall 3D Manager (corner guards, patrolling guards, designated-area courtiers & seated sofa guests)
   const bwPalace3DRef = useRef(null);
   const bwCourtiersRef = useRef([
-    { x: 248, y: 312, key: 'courtier_man', flipX: 1, size: 90 },
-    { x: 552, y: 312, key: 'courtier_woman', flipX: -1, size: 88 },
-    { x: 558, y: 408, key: 'courtier_man', flipX: -1, size: 90 },
+    // Left Obsidian Carpet Lounge — Royal Scroll Reading & Discussion (matched to main player scale)
+    { x: 194, y: 336, key: 'courtier_man', flipX: 1, activity: 'scroll', size: 88 },
+    { x: 234, y: 344, key: 'courtier_woman', flipX: -1, activity: 'converse', size: 88 },
+    // Right Marble Carpet Lounge — Masala Chai Hospitality & Conversation
+    { x: 564, y: 344, key: 'courtier_woman', flipX: 1, activity: 'tea', size: 88 },
+    { x: 606, y: 336, key: 'courtier_man', flipX: -1, activity: 'converse', size: 88 },
   ]);
   const bwGuardsPatrolRef = useRef([
     // 2 Collision-free patrolling guards walking corner-to-corner on open marble floor lanes
@@ -4052,7 +4055,7 @@ const ReframeGame = ({ onExit }) => {
         });
         entities.sort((a, b) => a.y - b.y);
 
-        const GUARD_SIZE = 86;
+        const GUARD_SIZE = 100;
         entities.forEach((ent) => {
           if (ent.kind === 'guard') {
             const g = ent.item;
@@ -4075,6 +4078,7 @@ const ReframeGame = ({ onExit }) => {
             const cCanvas = manager.renderCourtier(ent.idx, {
               key: c.key,
               flipX: c.flipX,
+              activity: c.activity || 'converse',
               dt,
               reducedMotion: prefersReducedMotion,
             });
