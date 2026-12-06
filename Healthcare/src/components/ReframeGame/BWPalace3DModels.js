@@ -574,7 +574,7 @@ export class BWPalace3DManager {
           rig.mat.map = tex;
           rig.mat.needsUpdate = true;
         }
-        rig.shadowMesh.material.opacity = isLeft ? 0.44 : 0.26;
+        rig.shadowMesh.material.opacity = 0.44;
         rig.group.position.set(cfg.baseX, cfg.baseY, cfg.baseZ);
 
         const speakTurn = reducedMotion ? 0 : Math.max(0, Math.sin(t * 1.35 + cfg.phase));
