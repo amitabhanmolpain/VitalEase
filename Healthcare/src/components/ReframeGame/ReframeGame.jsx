@@ -20,6 +20,7 @@ import { Player3DCharacter } from './Player3DCharacter';
 import { Reception3DModel } from './Reception3DModel';
 import { Saint3DModel } from './Saint3DModel';
 import { BWPalace3DManager } from './BWPalace3DModels';
+import MagicalRadioModal from './MagicalRadioModal';
 
 // Pre-generated pixel-art sprites hosted on Cloudinary
 const CHARACTER_SPRITES = {
@@ -203,6 +204,7 @@ const ReframeGame = ({ onExit }) => {
   const player3DRef = useRef(null);
   const reception3DRef = useRef(null);
   const saint3DRef = useRef(null);
+  const sofaGuru3DRef = useRef(null);
 
   // Background Image States
   const bgImageRef = useRef(null);
@@ -216,6 +218,9 @@ const ReframeGame = ({ onExit }) => {
   const templeBellsRef = useRef([]);
   const temple2LanternRef = useRef(null);
   const temple2ForegroundRef = useRef(null);
+  const overgenFlamesRef = useRef([]);
+  const overgenSmokeRef = useRef([]);
+  const overgenScholarsRef = useRef({ left: [], right: [] });
 
   const outsideBgRef = useRef(null);
   const outsideSceneLayersRef = useRef(null);
@@ -377,6 +382,9 @@ const ReframeGame = ({ onExit }) => {
   const [distortionIsListening, setDistortionIsListening] = useState(false);
   const saintRequestIdRef = useRef(0);
   const monkTimeoutRef = useRef(null);
+  const parlerAudioRef = useRef(null);
+  const parlerTokenRef = useRef(0);
+  const hasTriggeredKingDialogueRef = useRef(false);
 
   // Breathing Exercise states
   const [breathingExerciseActive, setBreathingExerciseActive] = useState(false);
@@ -396,14 +404,17 @@ const ReframeGame = ({ onExit }) => {
   useEffect(() => {
     radioSpeakingRef.current = radioSpeaking;
   }, [radioSpeaking]);
-  // Which of the 4 channels is active (null = none, 0-3 = channel index)
+  // Which of the 4 channels or curated library tracks is active (never autoplays)
   const [activeChannel, setActiveChannel] = useState(null);
   const activeChannelRef = useRef(null);
   useEffect(() => {
     activeChannelRef.current = activeChannel;
   }, [activeChannel]);
-  const palaceRadioPlayerRef = useRef(null);
-  const palaceRadioContainerRef = useRef(null);
+  const [activeLibraryTrackId, setActiveLibraryTrackId] = useState(null);
+  const activeLibraryTrackIdRef = useRef(null);
+  useEffect(() => {
+    activeLibraryTrackIdRef.current = activeLibraryTrackId;
+  }, [activeLibraryTrackId]);
 
   // Draggable & Resizable state for Magical Radio popup
   const [radioPos, setRadioPos] = useState({ x: 0, y: 0 });
@@ -433,14 +444,6 @@ const ReframeGame = ({ onExit }) => {
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
   };
-
-  // 4 Radio Channels with YouTube video IDs and their actual track titles
-  const RADIO_CHANNELS = [
-    { label: "🎻 Desert Caravan", videoId: "lxG7-7SK7og", desc: "Soothing Arabic ambient melody", color: "#d97706" },
-    { label: "🎹 Gladiator Theme", videoId: "V2UonJbJmD0", desc: "Relaxing ambient film score", color: "#b45309" },
-    { label: "🌸 Etihad Boarding Music", videoId: "1uC6t_wT_D0", desc: "Calm meditative ambience (Bram Van Oost)", color: "#92400e" },
-    { label: "🌙 Inception — Time", videoId: "QGe0wLjJDqA", desc: "Hans Zimmer emotional ambient journey", color: "#78350f" },
-  ];
 
   useEffect(() => {
     if (!window.YT) {
@@ -501,63 +504,6 @@ const ReframeGame = ({ onExit }) => {
       }
     }
   }, [currentRoom, stage]);
-
-  // Palace Radio — play/stop YouTube channel based on activeChannel
-  useEffect(() => {
-    if (currentRoom !== 'left_wing_floor_2' || activeChannel === null) {
-      // Stop any playing radio
-      if (palaceRadioPlayerRef.current) {
-        try { palaceRadioPlayerRef.current.destroy(); } catch (e) { }
-        palaceRadioPlayerRef.current = null;
-      }
-      if (palaceRadioContainerRef.current) {
-        palaceRadioContainerRef.current.innerHTML = '';
-      }
-      return;
-    }
-
-    if (!palaceRadioContainerRef.current) return;
-    palaceRadioContainerRef.current.innerHTML = '';
-
-    const playerDiv = document.createElement('div');
-    playerDiv.id = 'palace-radio-player';
-    palaceRadioContainerRef.current.appendChild(playerDiv);
-
-    const channel = RADIO_CHANNELS[activeChannel];
-    const videoId = channel.videoId;
-
-    const initPalacePlayer = () => {
-      if (palaceRadioPlayerRef.current) {
-        try { palaceRadioPlayerRef.current.destroy(); } catch (e) { }
-      }
-      palaceRadioPlayerRef.current = new window.YT.Player('palace-radio-player', {
-        height: '1',
-        width: '1',
-        videoId,
-        playerVars: { autoplay: 1, loop: 1, playlist: videoId, controls: 0, mute: 0 },
-        events: {
-          onReady: (event) => event.target.setVolume(40)
-        }
-      });
-    };
-
-    if (window.YT && window.YT.Player) {
-      initPalacePlayer();
-    } else {
-      const prevReady = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (prevReady) prevReady();
-        initPalacePlayer();
-      };
-    }
-
-    return () => {
-      if (palaceRadioPlayerRef.current) {
-        try { palaceRadioPlayerRef.current.destroy(); } catch (e) { }
-        palaceRadioPlayerRef.current = null;
-      }
-    };
-  }, [activeChannel, currentRoom]);
 
   // Canvas movement references
   const canvasRef = useRef(null);
@@ -823,7 +769,7 @@ const ReframeGame = ({ onExit }) => {
       }
     };
 
-    if (currentRoom !== 'distortion_room' || stage !== 'select') {
+    if (currentRoom !== 'distortion_room' || stage !== 'select' || selectedType === 'black_and_white') {
       cleanupReflectionPlayer();
       return;
     }
@@ -837,14 +783,19 @@ const ReframeGame = ({ onExit }) => {
 
     const initReflectionPlayer = () => {
       if (reflectionMusicPlayerRef.current) return;
+      const reflectionVideoId =
+        selectedType === 'overgeneralization'
+          ? 'YRJ6xoiRcpQ'
+          : 'OknVq-qj1JE';
+
       reflectionMusicPlayerRef.current = new window.YT.Player('reflection-music-player', {
         height: '1',
         width: '1',
-        videoId: 'OknVq-qj1JE',
+        videoId: reflectionVideoId,
         playerVars: {
           autoplay: 1,
           loop: 1,
-          playlist: 'OknVq-qj1JE',
+          playlist: reflectionVideoId,
           controls: 0,
           mute: 0
         },
@@ -873,7 +824,7 @@ const ReframeGame = ({ onExit }) => {
     }
 
     return cleanupReflectionPlayer;
-  }, [currentRoom, stage]);
+  }, [currentRoom, stage, selectedType]);
 
   // Auto-scroll chat to bottom
   useEffect(() => {
@@ -1457,6 +1408,30 @@ const ReframeGame = ({ onExit }) => {
       return bellImg;
     });
 
+    // Load Nano Banana Overgeneralization room animations (flames, incense smoke & book-writing scholars)
+    overgenFlamesRef.current = [0, 1, 2, 3].map((idx) => {
+      const img = new Image();
+      img.src = `/models/overgen_room/flame_${idx}.png?v=1`;
+      return img;
+    });
+    overgenSmokeRef.current = [0, 1, 2, 3].map((idx) => {
+      const img = new Image();
+      img.src = `/models/overgen_room/smoke_${idx}.png?v=1`;
+      return img;
+    });
+    overgenScholarsRef.current = {
+      left: [1, 2, 3, 4].map((idx) => {
+        const img = new Image();
+        img.src = `/models/overgen_room/left_scholar_${idx}.png?v=2`;
+        return img;
+      }),
+      right: [1, 2, 3, 4].map((idx) => {
+        const img = new Image();
+        img.src = `/models/overgen_room/right_scholar_${idx}.png?v=2`;
+        return img;
+      }),
+    };
+
     // Load Temple Floor 2 native clean background + swinging hanging brass lantern
     const temple2Img = new Image();
     temple2Img.crossOrigin = "anonymous";
@@ -1707,6 +1682,9 @@ const ReframeGame = ({ onExit }) => {
     const saint3D = new Saint3DModel(320, 320);
     saint3DRef.current = saint3D;
 
+    const sofaGuru3D = new Saint3DModel(320, 320, { showMat: false });
+    sofaGuru3DRef.current = sofaGuru3D;
+
     const bwPalace3D = new BWPalace3DManager(224);
     bwPalace3DRef.current = bwPalace3D;
 
@@ -1737,6 +1715,10 @@ const ReframeGame = ({ onExit }) => {
       saint3D.dispose();
       if (saint3DRef.current === saint3D) {
         saint3DRef.current = null;
+      }
+      sofaGuru3D.dispose();
+      if (sofaGuru3DRef.current === sofaGuru3D) {
+        sofaGuru3DRef.current = null;
       }
       bwPalace3D.dispose();
       if (bwPalace3DRef.current === bwPalace3D) {
@@ -1773,6 +1755,11 @@ const ReframeGame = ({ onExit }) => {
         if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+        parlerTokenRef.current += 1;
+        if (parlerAudioRef.current) {
+          try { parlerAudioRef.current.pause(); } catch {}
+          parlerAudioRef.current = null;
+        }
         setReceptionistThinking(false);
         setReceptionistSpeaking(false);
         setPlayerSpeaking(false);
@@ -1785,6 +1772,7 @@ const ReframeGame = ({ onExit }) => {
         setPlayerDialogueOpen(false);
         setRadioDialogueOpen(false);
         setActiveChannel(null);  // stop palace radio music
+        setActiveLibraryTrackId(null);
 
         // Reset states for overgeneralization room
         setDistortionSessionActive(false);
@@ -2004,8 +1992,10 @@ const ReframeGame = ({ onExit }) => {
         const lower = trimmedText.toLowerCase();
         if (lower.includes("emotional")) {
           reply = "Go to the room 103";
-        } else if (lower.includes("ptsd")) {
-          reply = "Please meet the monk in the temple he has the solution of your problem";
+        } else if (lower.includes("angry") || lower.includes("anger")) {
+          reply = "The room to cure anger is currently in BETA. You can explore it in the lounge room.";
+        } else if (lower.includes("anxious") || lower.includes("anxiety")) {
+          reply = "Please meet the monk in the temple; he has the solution for your anxiety.";
         } else if (lower.includes("really")) {
           reply = "I am Mira. I welcome seekers to the Reframe Castle.";
         } else if (lower.includes("burnout") || lower.includes("tired")) {
@@ -2056,7 +2046,7 @@ const ReframeGame = ({ onExit }) => {
     handleReceptionistChoice(trimmed, false);
   };
 
-  const fallbackMonkWebSpeech = (textToSpeak = "What do you want?") => {
+  const fallbackMonkWebSpeech = (textToSpeak = "What do you want?", isKingOfAnger = false) => {
     if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -2077,16 +2067,23 @@ const ReframeGame = ({ onExit }) => {
       };
 
       utterance.voice = getIndianMaleVoice();
-      utterance.rate = 0.78; // Calm, clear therapist pacing
-      utterance.pitch = 0.85;
+      utterance.rate = isKingOfAnger ? 0.88 : 0.78;
+      utterance.pitch = isKingOfAnger ? 0.62 : 0.85;
 
       utterance.onend = () => {
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setMonkSpeaking(false);
       };
-      utterance.onerror = () => {
+      utterance.onerror = (e) => {
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
-        setMonkSpeaking(false);
+        if (e?.error === 'interrupted' || e?.error === 'canceled') {
+          setMonkSpeaking(false);
+          return;
+        }
+        // Keep open-mouth speaking lip-sync active even if browser TTS audio is blocked/muted
+        monkTimeoutRef.current = setTimeout(() => {
+          setMonkSpeaking(false);
+        }, Math.min(6500, Math.max(2400, textToSpeak.length * 60)));
       };
       setMonkSpeaking(true);
       monkTimeoutRef.current = setTimeout(() => {
@@ -2100,6 +2097,64 @@ const ReframeGame = ({ onExit }) => {
       monkTimeoutRef.current = setTimeout(() => {
         setMonkSpeaking(false);
       }, 3000);
+    }
+  };
+
+  const stopParlerAudio = () => {
+    parlerTokenRef.current += 1;
+    if (parlerAudioRef.current) {
+      try {
+        parlerAudioRef.current.pause();
+        parlerAudioRef.current.src = '';
+      } catch {}
+      parlerAudioRef.current = null;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+    setMonkSpeaking(false);
+  };
+
+  const speakWithParlerTTS = async (textToSpeak = "I am the King of Anger. What is bothering you?", isKingOfAnger = false) => {
+    stopParlerAudio();
+    const token = ++parlerTokenRef.current;
+    const description = isKingOfAnger
+      ? "A proud, arrogant, commanding Indian male king speaks loudly and imperiously with a deep resonant voice, sharp confident cadence, very clear audio, and zero background noise."
+      : "A calm, gentle Indian male sage speaks warmly and softly with high studio audio quality and no background noise.";
+
+    setMonkSpeaking(true);
+    try {
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Parler-TTS CPU wait exceeded')), 6500)
+      );
+      const audioBlob = await Promise.race([
+        reframeAPI.speak(textToSpeak, description),
+        timeoutPromise,
+      ]);
+      if (parlerTokenRef.current !== token) return;
+
+      const audioUrl = URL.createObjectURL(audioBlob);
+      const audio = new Audio(audioUrl);
+      audio.volume = 0.95;
+      parlerAudioRef.current = audio;
+
+      const cleanup = () => {
+        URL.revokeObjectURL(audioUrl);
+        if (parlerAudioRef.current === audio) {
+          parlerAudioRef.current = null;
+        }
+        if (parlerTokenRef.current === token) {
+          setMonkSpeaking(false);
+        }
+      };
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
+      await audio.play();
+    } catch {
+      if (parlerTokenRef.current !== token) return;
+      // Fallback immediately if Parler-TTS is warming up or taking >6.5s on cold CPU
+      fallbackMonkWebSpeech(textToSpeak, isKingOfAnger);
     }
   };
 
@@ -2169,9 +2224,7 @@ const ReframeGame = ({ onExit }) => {
   const handleMonkChoice = (choiceText) => {
     console.log("Selected monk choice:", choiceText);
     let reply = "I understand. How else can I help?";
-    if (choiceText.toLowerCase().includes("ptsd")) {
-      reply = "Do meditation for 30 secs with me.";
-    } else if (choiceText.toLowerCase().includes("anxious") || choiceText.toLowerCase().includes("anxiety")) {
+    if (choiceText.toLowerCase().includes("anxious") || choiceText.toLowerCase().includes("anxiety")) {
       reply = "Go to the 2nd floor and do breathing exercise.";
     } else if (choiceText.toLowerCase().includes("im fine") || choiceText.toLowerCase().includes("i'm fine") || choiceText.toLowerCase().includes("fine")) {
       reply = "That is wonderful to hear. Keep taking care of yourself.";
@@ -2275,19 +2328,30 @@ const ReframeGame = ({ onExit }) => {
         if (selectedType === 'black_and_white') {
           const curX = player.current.x;
           const curY = player.current.y;
-          // Prevent player from walking directly through patrolling/standing guards & people
+          const hitsEllipse = (cx, cy, rx, ry) => {
+            const nextNorm = ((newX - cx) * (newX - cx)) / (rx * rx) + ((newY - cy) * (newY - cy)) / (ry * ry);
+            const curNorm = ((curX - cx) * (curX - cx)) / (rx * rx) + ((curY - cy) * (curY - cy)) / (ry * ry);
+            return nextNorm < 1 && nextNorm < curNorm;
+          };
+
+          // Prevent player from colliding with any standing or patrolling guards
           for (const g of bwGuardsPatrolRef.current) {
-            const nextD = Math.hypot(newX - g.x, newY - g.y);
-            const curD = Math.hypot(curX - g.x, curY - g.y);
-            if (nextD < 32 && nextD < curD) return true;
+            if (hitsEllipse(g.x, g.y - 12, 38, 34)) return true;
           }
+          // Prevent player from colliding with any talking palace people / courtiers
           for (const c of bwCourtiersRef.current) {
-            const nextD = Math.hypot(newX - c.x, newY - c.y);
-            const curD = Math.hypot(curX - c.x, curY - c.y);
-            if (nextD < 30 && nextD < curD) return true;
+            if (hitsEllipse(c.x, c.y - 12, 36, 32)) return true;
           }
+          // Block walking onto seated King & obsidian throne dais
+          const nextOnThrone = newX >= 324 && newX <= 476 && newY >= 164 && newY <= 246;
+          const curOnThrone = curX >= 324 && curX <= 476 && curY >= 164 && curY <= 246;
+          if (nextOnThrone && !curOnThrone) return true;
+
+          // Block walking into the central water fountain
+          if (hitsEllipse(400, 446, 46, 30)) return true;
+
           // Block walking onto seated couples on left & right sofas
-          if (newY >= 274 && newY <= 386 && (newX < 172 || newX > 628)) {
+          if (newY >= 268 && newY <= 396 && (newX < 180 || newX > 620)) {
             return true;
           }
         }
@@ -2620,6 +2684,7 @@ const ReframeGame = ({ onExit }) => {
             player.current.y = 175;
           }
           if (enteredRoomType === 'overgeneralization') {
+            hasTriggeredKingDialogueRef.current = false;
             setDistortionDialogueOpen(true);
             setDistortionSubtitle("What is bothering you my child?");
             setDistortionSessionActive(false);
@@ -2634,6 +2699,20 @@ const ReframeGame = ({ onExit }) => {
             setTimeout(() => {
               fallbackMonkWebSpeech("What is bothering you my child?");
             }, 300);
+          } else if (enteredRoomType === 'black_and_white') {
+            // Keep King dialogue closed & silent until player stands directly in front of the throne
+            hasTriggeredKingDialogueRef.current = false;
+            setDistortionDialogueOpen(false);
+            setDistortionSessionActive(false);
+            setDistortionSpeaker("King of Anger");
+            setDistortionSubtitle("I am the King of Anger. What is bothering you?");
+            setDistortionInputPlaceholder("Tell the King what is bothering you...");
+            setDistortionIsLoading(false);
+            setDistortionAcknowledgment("");
+            setDistortionValidation("");
+            setDistortionGroundedHope("");
+            setDistortionIsCrisis(false);
+            setDistortionIsListening(false);
           }
           cancelAnimationFrame(animationFrameId.current);
           animationFrameId.current = requestAnimationFrame(gameLoop);
@@ -2688,6 +2767,8 @@ const ReframeGame = ({ onExit }) => {
           : (player.current.y <= 160 && player.current.x >= 140 && player.current.x <= 240);
 
         if (isExiting) {
+          stopParlerAudio();
+          hasTriggeredKingDialogueRef.current = false;
           setDistortionDialogueOpen(false);
           setCurrentRoom('lobby');
           // Spawn player right in front of the door they just came out of (safely inside walkable bounds)
@@ -2722,18 +2803,49 @@ const ReframeGame = ({ onExit }) => {
           }
         }
 
-        // Stepped onto the distortion NPC to trigger CBT reframe conversation
-        const npcDist = Math.hypot(player.current.x - 400, player.current.y - 200);
-        if (npcDist < 24) {
-          cancelAnimationFrame(animationFrameId.current);
-          keysPressed.current = {};
-          if (selectedType === 'overgeneralization') {
-            setDistortionDialogueOpen(true);
-            animationFrameId.current = requestAnimationFrame(gameLoop);
-          } else {
-            handleStartGame(selectedType);
+        // Only show King card & speak while player stands directly in the throne audience spot
+        if (selectedType === 'black_and_white') {
+          const px = player.current.x;
+          const py = player.current.y;
+          const inThroneAudienceSpot = px >= 295 && px <= 505 && py >= 242 && py <= 338;
+          const outsideAudienceHysteresis = px < 282 || px > 518 || py < 232 || py > 352;
+
+          if (inThroneAudienceSpot) {
+            if (!hasTriggeredKingDialogueRef.current) {
+              hasTriggeredKingDialogueRef.current = true;
+              const kingGreeting = "I am the King of Anger. What is bothering you?";
+              setDistortionSpeaker("King of Anger");
+              setDistortionSubtitle(kingGreeting);
+              setDistortionSessionActive(false);
+              setDistortionAcknowledgment("");
+              setDistortionValidation("");
+              setDistortionGroundedHope("");
+              setDistortionIsCrisis(false);
+              setDistortionInputPlaceholder("Tell the King what is bothering you...");
+              setDistortionDialogueOpen(true);
+              speakWithParlerTTS(kingGreeting, true);
+            }
+          } else if (outsideAudienceHysteresis && hasTriggeredKingDialogueRef.current) {
+            hasTriggeredKingDialogueRef.current = false;
+            setDistortionDialogueOpen(false);
+            stopParlerAudio();
           }
-          return;
+        } else {
+          const npcDist = Math.hypot(player.current.x - 400, player.current.y - 200);
+          if (npcDist < 24) {
+            cancelAnimationFrame(animationFrameId.current);
+            keysPressed.current = {};
+            if (selectedType === 'overgeneralization') {
+              setDistortionDialogueOpen(true);
+              if (!monkSpeakingRef.current) {
+                fallbackMonkWebSpeech("What is bothering you my child?");
+              }
+              animationFrameId.current = requestAnimationFrame(gameLoop);
+            } else {
+              handleStartGame(selectedType);
+            }
+            return;
+          }
         }
       } else if (currentRoom === 'black_armory') {
         const consumeFArmory =
@@ -2852,7 +2964,8 @@ const ReframeGame = ({ onExit }) => {
           animationFrameId.current = requestAnimationFrame(gameLoop);
           // Radio greets the player immediately on entering the Palace Suite
           hasTriggeredRadioSpeech.current = false;
-          setActiveChannel(null);  // reset any prior channel
+          setActiveChannel(null);  // reset any prior channel (never autoplay)
+          setActiveLibraryTrackId(null);
           setTimeout(() => {
             triggerRadioSpeech("I'm here to make you feel relaxed! Click on the radio you want to listen to.");
           }, 600); // small delay so room fade-in finishes first
@@ -2911,6 +3024,7 @@ const ReframeGame = ({ onExit }) => {
           setCurrentRoom('left_wing');
           setRadioDialogueOpen(false);
           setActiveChannel(null);  // stop music when leaving
+          setActiveLibraryTrackId(null);
           hasTriggeredRadioSpeech.current = false;
           // Spawn in front of the Palace Suite door in Left Wing Lobby
           player.current.x = 200;
@@ -4067,9 +4181,9 @@ const ReframeGame = ({ onExit }) => {
 
         const isBlocked = (selfIdx, nx, ny, cx, cy) => {
           // Never collide with or walk through the player
-          const pNext = Math.hypot(nx - pPos.x, ny - pPos.y);
-          const pCur = Math.hypot(cx - pPos.x, cy - pPos.y);
-          if (pNext < 44 && pNext < pCur) return true;
+          const pNextNorm = ((nx - pPos.x) ** 2) / (44 * 44) + ((ny - (pPos.y - 8)) ** 2) / (36 * 36);
+          const pCurNorm = ((cx - pPos.x) ** 2) / (44 * 44) + ((cy - (pPos.y - 8)) ** 2) / (36 * 36);
+          if (pNextNorm < 1 && pNextNorm < pCurNorm) return true;
 
           // Never collide with standing lounge courtiers
           for (const c of courtiers) {
@@ -4331,6 +4445,119 @@ const ReframeGame = ({ onExit }) => {
             const my = 460 - p * 270;
             const alpha = Math.sin(p * Math.PI) * 0.48;
             ctx.fillStyle = `rgba(253, 224, 130, ${alpha.toFixed(3)})`;
+            ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
+          }
+        }
+
+        ctx.restore();
+      };
+
+      // Native Nano Banana animations for Overgeneralization Study Palace (writing scholars, pixel flames, incense smoke & sunlit window)
+      const drawOvergeneralizationRoomAnimations = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+
+        // 1. Seated Nano Banana scholars writing across open parchment pages (4-frame ping-pong cycle)
+        const writeSeq = [0, 1, 2, 3, 2, 1];
+        const leftFrames = overgenScholarsRef.current?.left;
+        const rightFrames = overgenScholarsRef.current?.right;
+        const leftIdx = prefersReducedMotion ? 0 : writeSeq[Math.floor(t * 3.2) % writeSeq.length];
+        const rightIdx = prefersReducedMotion ? 0 : writeSeq[Math.floor(t * 2.9 + 2) % writeSeq.length];
+
+        const leftScholarImg = leftFrames?.[leftIdx] || leftFrames?.[0];
+        if (leftScholarImg?.complete && leftScholarImg.naturalWidth > 0) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(leftScholarImg, 212.5, 298.8, 131.25, 98.44);
+        }
+
+        const rightScholarImg = rightFrames?.[rightIdx] || rightFrames?.[0];
+        if (rightScholarImg?.complete && rightScholarImg.naturalWidth > 0) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(rightScholarImg, 456.25, 298.8, 131.25, 98.44);
+        }
+
+        // 2. Crisp Nano Banana 16-bit pixel candle & oil-lamp flames perched accurately on candle tips
+        ctx.imageSmoothingEnabled = false;
+        const flameFrames = overgenFlamesRef.current;
+        const flameSpots = [
+          // Side table oil lamp beside sofa
+          { x: 281, y: 186, w: 7, h: 9, p: 0.0, r: 12 },
+          // Two candlesticks flanking mantel clock (exact white wax tips)
+          { x: 355, y: 295, w: 6, h: 8, p: 1.3, r: 10 },
+          { x: 444, y: 295, w: 6, h: 8, p: 2.7, r: 10 },
+          // Four foreground shrine altar candles
+          { x: 368, y: 494, w: 6, h: 8, p: 0.7, r: 9 },
+          { x: 431, y: 494, w: 6, h: 8, p: 2.1, r: 9 },
+          { x: 364, y: 523, w: 6, h: 8, p: 3.4, r: 9 },
+          { x: 436, y: 523, w: 6, h: 8, p: 4.2, r: 9 },
+        ];
+
+        flameSpots.forEach((f, idx) => {
+          const frameIdx = prefersReducedMotion ? 1 : (Math.floor(t * 7.5 + idx * 1.7) % 4);
+          const fImg = flameFrames?.[frameIdx];
+          const pulse = prefersReducedMotion ? 1 : 0.88 + Math.sin(t * 6.4 + f.p) * 0.12;
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const halo = ctx.createRadialGradient(f.x, f.y - f.h * 0.45, 0.5, f.x, f.y - f.h * 0.45, f.r);
+          halo.addColorStop(0, `rgba(255, 224, 140, ${(0.22 * pulse).toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y - f.h * 0.45, f.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (fImg?.complete && fImg.naturalWidth > 0) {
+            ctx.drawImage(fImg, Math.round(f.x - f.w / 2), Math.round(f.y - f.h + 1), f.w, f.h);
+          }
+        });
+
+        // 3. Crisp Nano Banana pixel-art curling incense smoke wisps rising from brass burner (400, 344)
+        const smokeFrames = overgenSmokeRef.current;
+        if (smokeFrames?.length) {
+          for (let layer = 0; layer < 2; layer++) {
+            const p = prefersReducedMotion ? 0.35 : (t * 0.42 + layer * 0.5) % 1;
+            const sIdx = prefersReducedMotion ? layer : Math.floor((t * 3.8 + layer * 2)) % 4;
+            const sImg = smokeFrames[sIdx];
+            if (sImg?.complete && sImg.naturalWidth > 0) {
+              const driftX = prefersReducedMotion ? 0 : Math.sin(t * 1.6 + layer * 2.1) * 1.8;
+              const riseY = p * 7;
+              const alpha = prefersReducedMotion ? 0.55 : Math.sin(p * Math.PI) * 0.72;
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(sImg, Math.round(400 - 8 + driftX), Math.round(344 - 24 - riseY), 16, 25);
+              ctx.restore();
+            }
+          }
+        }
+
+        // 4. Right arched courtyard window warm sunlight shaft & drifting golden dust motes
+        ctx.globalCompositeOperation = 'lighter';
+        const breezePulse = prefersReducedMotion ? 1 : 0.86 + Math.sin(t * 1.1) * 0.14;
+        const beamGrad = ctx.createLinearGradient(738, 298, 575, 356);
+        beamGrad.addColorStop(0, `rgba(254, 243, 199, ${(0.22 * breezePulse).toFixed(3)})`);
+        beamGrad.addColorStop(0.55, `rgba(253, 230, 138, ${(0.09 * breezePulse).toFixed(3)})`);
+        beamGrad.addColorStop(1, 'rgba(253, 230, 138, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(734, 268);
+        ctx.lineTo(734, 332);
+        ctx.lineTo(568, 396);
+        ctx.lineTo(568, 316);
+        ctx.closePath();
+        ctx.fill();
+
+        if (!prefersReducedMotion) {
+          for (let m = 0; m < 14; m++) {
+            const mp = (t * 0.12 + m * 0.17) % 1;
+            const mx = 726 - mp * 155 + Math.sin(t * 1.3 + m) * 5;
+            const my = 278 + ((m * 19) % 52) + mp * 44 + Math.cos(t * 1.1 + m) * 3;
+            const alpha = Math.sin(mp * Math.PI) * 0.56;
+            ctx.fillStyle = `rgba(254, 249, 195, ${alpha.toFixed(3)})`;
             ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
           }
         }
@@ -4809,7 +5036,7 @@ const ReframeGame = ({ onExit }) => {
         const layers = radioLayersRef.current;
         const t = prefersReducedMotion ? 0 : timeSec;
         const isSpeaking = radioSpeakingRef.current;
-        const isSinging = activeChannelRef.current !== null;
+        const isSinging = activeChannelRef.current !== null || activeLibraryTrackIdRef.current !== null;
 
         const W = 104;
         const H = 104;
@@ -5324,14 +5551,22 @@ const ReframeGame = ({ onExit }) => {
         }
 
         if (selectedType === 'overgeneralization') {
-          // Draw only the saint sprite (no red circle or red aura)
-          const overgenImg = spriteImagesRef.current['overgeneralization'];
-          if (overgenImg && overgenImg.complete) {
-            ctx.drawImage(overgenImg, 400 - 25, 200 - 25, 50, 50);
-          }
-        }
+          drawOvergeneralizationRoomAnimations(timestamp * 0.001);
 
-        if (selectedType === 'catastrophizing') {
+          // Seated 3D Nano Banana Spiritual Guru resting cross-legged cleanly on the royal center sofa cushion
+          const guruCanvas = sofaGuru3DRef.current?.updateAndRender({
+            dt,
+            isSpeaking: monkSpeakingRef.current,
+            reducedMotion: prefersReducedMotion,
+          });
+          if (guruCanvas) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            const guruSize = 136;
+            ctx.drawImage(guruCanvas, 400 - guruSize / 2, 248 - guruSize, guruSize, guruSize);
+            ctx.restore();
+          }
+        } else if (selectedType === 'catastrophizing') {
           drawCatastrophizingRoomAnimations(timestamp * 0.001);
         } else if (selectedType === 'black_and_white') {
           advanceBWGuards(dt);
@@ -5764,10 +5999,12 @@ const ReframeGame = ({ onExit }) => {
         };
       });
 
-    // 3. Play Seeker's voice first, then switch to Saint Thinking -> Saint speaks positive affirmation
+    // 3. Play Seeker's voice first, then switch to King/Saint Thinking -> speak positive affirmation via Parler-TTS
+    const isKingRoom = selectedType === 'black_and_white';
+    const guideName = isKingRoom ? "King of Anger" : "Saint";
     fallbackPlayerWebSpeech(typedText, async () => {
       if (saintRequestIdRef.current !== reqId) return;
-      setDistortionSpeaker("Saint");
+      setDistortionSpeaker(guideName);
       setDistortionIsLoading(true);
 
       const minThinkDelay = new Promise((resolve) => setTimeout(resolve, 400));
@@ -5779,7 +6016,11 @@ const ReframeGame = ({ onExit }) => {
       if (response.needs_human_support) {
         setDistortionSubtitle(response.message);
         setDistortionIsCrisis(true);
-        fallbackMonkWebSpeech(response.message);
+        if (isKingRoom) {
+          speakWithParlerTTS(response.message, true);
+        } else {
+          fallbackMonkWebSpeech(response.message);
+        }
       } else {
         const spokenText = response.full_response || response.grounded_hope;
         setDistortionSubtitle(spokenText);
@@ -5788,7 +6029,11 @@ const ReframeGame = ({ onExit }) => {
         setDistortionGroundedHope(response.grounded_hope || response.positive_affirmation);
         setDistortionSessionActive(true);
         setDistortionInputPlaceholder("Share another thought if you'd like...");
-        fallbackMonkWebSpeech(spokenText);
+        if (isKingRoom) {
+          speakWithParlerTTS(spokenText, true);
+        } else {
+          fallbackMonkWebSpeech(spokenText);
+        }
       }
     });
   };
@@ -6047,12 +6292,12 @@ const ReframeGame = ({ onExit }) => {
               <button
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I'm suffering from PTSD", true);
+                  handleReceptionistChoice("I'm feeling anxious", true);
                 }}
                 disabled={receptionistThinking || playerSpeaking}
                 className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
-                4. I'm suffering from PTSD
+                4. I'm feeling anxious
               </button>
               <button
                 onClick={() => {
@@ -6063,6 +6308,16 @@ const ReframeGame = ({ onExit }) => {
                 className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
                 5. I'm suffering from emotional disorder
+              </button>
+              <button
+                onClick={() => {
+                  playRetroClickSound();
+                  handleReceptionistChoice("I'm feeling angry", true);
+                }}
+                disabled={receptionistThinking || playerSpeaking}
+                className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
+              >
+                6. I'm feeling angry
               </button>
             </div>
 
@@ -6151,20 +6406,11 @@ const ReframeGame = ({ onExit }) => {
               <button
                 onClick={() => {
                   playRetroClickSound();
-                  handleMonkChoice("I'm suffering from PTSD");
-                }}
-                className="px-3 py-1.5 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
-              >
-                1. I'm suffering from PTSD
-              </button>
-              <button
-                onClick={() => {
-                  playRetroClickSound();
                   handleMonkChoice("I'm feeling anxious");
                 }}
                 className="px-3 py-1.5 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
               >
-                2. I'm feeling anxious
+                1. I'm feeling anxious
               </button>
               <button
                 onClick={() => {
@@ -6173,7 +6419,7 @@ const ReframeGame = ({ onExit }) => {
                 }}
                 className="px-3 py-1.5 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
               >
-                3. I'm fine, thank you
+                2. I'm fine, thank you
               </button>
             </div>
 
@@ -6237,163 +6483,32 @@ const ReframeGame = ({ onExit }) => {
           </div>
         )}
 
-        {/* Magical Radio Dialogue Box (Palace Suite) — 4 real channels */}
-        {currentRoom === 'left_wing_floor_2' && radioDialogueOpen && (
-          <div
-            style={{
-              transform: `translate(calc(-50% + ${radioPos.x}px), ${radioPos.y}px) scale(${radioScale})`,
-              transformOrigin: 'center center'
-            }}
-            className="absolute bottom-6 left-1/2 w-[90%] max-w-md bg-[#161208]/95 border-4 border-yellow-400 text-yellow-100 p-3.5 font-mono shadow-[0_0_35px_rgba(251,191,36,0.35)] z-30 flex flex-col gap-2.5 rounded-none backdrop-blur-md transition-transform duration-75 select-none"
-          >
+        {/* Magical Radio Dialogue Box (Palace Suite) */}
+        <MagicalRadioModal
+          isOpen={radioDialogueOpen}
+          isCurrentRoom={currentRoom === 'left_wing_floor_2'}
+          radioPos={radioPos}
+          radioScale={radioScale}
+          onMouseDownHeader={handleRadioMouseDown}
+          onCycleScale={() => setRadioScale(prev => prev === 1.0 ? 0.8 : prev === 0.8 ? 0.65 : 1.0)}
+          onClose={() => {
+            setRadioDialogueOpen(false);
+            setActiveChannel(null);
+            setActiveLibraryTrackId(null);
+          }}
+          radioSubtitle={radioSubtitle}
+          radioSpeaking={radioSpeaking}
+          onSpeakStatus={(msg) => triggerRadioSpeech(msg)}
+          activeChannel={activeChannel}
+          setActiveChannel={setActiveChannel}
+          activeLibraryTrackId={activeLibraryTrackId}
+          setActiveLibraryTrackId={setActiveLibraryTrackId}
+          playRetroClickSound={playRetroClickSound}
+        />
 
-            {/* Hidden YouTube player container */}
-            <div ref={palaceRadioContainerRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
-
-            {/* Draggable Header */}
-            <div
-              onMouseDown={handleRadioMouseDown}
-              className="flex justify-between items-center border-b-2 border-yellow-500/40 pb-2 cursor-grab active:cursor-grabbing bg-amber-950/30 -mx-3.5 -mt-3.5 p-3 rounded-t-none"
-              title="Click and drag to move this popup"
-            >
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-md bg-yellow-500/20 border border-yellow-400/60 flex items-center justify-center text-lg shadow-inner">
-                  <span style={{ animation: activeChannel !== null ? 'spin 3s linear infinite' : 'bounce 1.5s infinite' }}>📻</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-sm font-pixel-body text-yellow-300 tracking-wide drop-shadow">Magical Radio</h4>
-                    <span className="text-[9px] bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 px-1 py-0.2 rounded font-mono">⠿ Drag me</span>
-                  </div>
-                  <span className="text-[9px] text-amber-400/80 font-pixel-body block">your palace companion ✦</span>
-                </div>
-              </div>
-
-              {/* Controls: Size reduction, Mute/Replay, Close */}
-              <div className="flex items-center gap-1.5">
-                {/* Size toggle button */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    playRetroClickSound();
-                    setRadioScale(prev => prev === 1.0 ? 0.8 : prev === 0.8 ? 0.65 : 1.0);
-                  }}
-                  className="px-2 py-0.5 bg-amber-900/80 border border-yellow-400 hover:bg-yellow-500 hover:text-black text-yellow-200 font-pixel-body text-[10px] transition shadow-sm font-bold"
-                  title="Reduce / toggle size (100% -> 80% -> 65%)"
-                >
-                  {radioScale === 1.0 ? '🔍 100%' : radioScale === 0.8 ? '🔎 80%' : '🔍 65%'}
-                </button>
-
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    playRetroClickSound();
-                    triggerRadioSpeech(radioSubtitle || "I'm here to make you feel relaxed! Click on the radio you want to listen to.");
-                  }}
-                  className="px-2 py-0.5 bg-amber-950/80 border border-yellow-400 hover:bg-yellow-500 hover:text-black text-yellow-200 transition font-bold text-xs shadow-sm"
-                  title="Replay greeting"
-                >
-                  🔊
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    playRetroClickSound();
-                    setRadioDialogueOpen(false);
-                  }}
-                  className="px-2.5 py-0.5 bg-yellow-500 text-black border border-yellow-300 font-pixel-body text-[10px] font-bold hover:bg-yellow-400 transition shadow-sm"
-                >
-                  Esc - leave
-                </button>
-              </div>
-            </div>
-
-            {/* Radio speech / subtitle */}
-            <div className="bg-amber-950/40 border border-yellow-500/30 p-2 rounded-none text-center">
-              <p className="text-xs font-semibold leading-relaxed font-pixel-body text-yellow-100 italic">
-                ♪ "{radioSubtitle || "I'm here to make you feel relaxed! Click on the radio you want to listen to."}" ♪
-              </p>
-              {radioSpeaking && (
-                <span className="text-[9px] text-yellow-300 font-bold uppercase tracking-wider animate-pulse mt-0.5 block font-pixel-body">
-                  ▶ speaking...
-                </span>
-              )}
-            </div>
-
-            {/* 4 Channel Cards */}
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t-2 border-yellow-500/20">
-              {RADIO_CHANNELS.map((ch, i) => {
-                const isActive = activeChannel === i;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => {
-                      playRetroClickSound();
-                      if (isActive) {
-                        // Toggle off
-                        setActiveChannel(null);
-                        triggerRadioSpeech("Okay, I'll stop the music. Let me know when you want to listen again!");
-                      } else {
-                        setActiveChannel(i);
-                        const replies = [
-                          "Playing Desert Caravan now... Let the soothing Arabic melody calm your mind. 🎻",
-                          "Playing Gladiator Theme now... Close your eyes and let the peaceful score ease your heart. 🎹",
-                          "Playing Etihad Boarding Music now... Feel the gentle waves of calm and focus. 🌸",
-                          "Playing Inception — Time now... Let Hans Zimmer's timeless melody soothe your soul. 🌙"
-                        ];
-                        triggerRadioSpeech(replies[i]);
-                      }
-                    }}
-                    style={{
-                      borderColor: isActive ? '#facc15' : 'rgba(234, 179, 8, 0.4)',
-                      backgroundColor: isActive ? 'rgba(250, 204, 21, 0.18)' : 'rgba(30, 24, 13, 0.85)'
-                    }}
-                    className={`relative flex flex-col items-start gap-1 px-2.5 py-1.5 border-2 text-left transition-all duration-200 rounded-none hover:border-yellow-400 hover:bg-amber-900/40 ${isActive ? 'ring-2 ring-yellow-400/80 shadow-[0_0_12px_rgba(250,204,21,0.25)]' : ''
-                      }`}
-                  >
-                    <span className="text-[11px] font-bold font-pixel-body" style={{ color: isActive ? '#fef08a' : '#fde047' }}>
-                      {ch.label}
-                    </span>
-                    <span className="text-[8.5px] font-pixel-body leading-tight" style={{ color: isActive ? '#fef3c7' : '#d97706' }}>
-                      {ch.desc}
-                    </span>
-                    {isActive && (
-                      <span className="absolute top-1 right-1.5 text-[8px] text-yellow-300 font-bold font-pixel-body animate-pulse">
-                        ♫ PLAYING
-                      </span>
-                    )}
-                    {isActive && (
-                      <div className="flex gap-0.5 mt-0.5">
-                        {[1, 2, 3, 4, 5].map(b => (
-                          <div key={b} className="w-0.5 rounded-sm animate-pulse"
-                            style={{ height: `${5 + Math.random() * 7}px`, backgroundColor: '#facc15', animationDelay: `${b * 0.1}s` }} />
-                        ))}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Stop button shown when a channel is active */}
-            {activeChannel !== null && (
-              <button
-                onClick={() => {
-                  playRetroClickSound();
-                  setActiveChannel(null);
-                  triggerRadioSpeech("Music stopped. Take your time to rest. I'm always here when you need me! 🌙");
-                }}
-                className="w-full py-1 bg-rose-950/80 border-2 border-yellow-500/80 text-yellow-200 font-pixel-body text-xs hover:bg-rose-900 transition rounded-none font-bold shadow-md"
-              >
-                ⏹ STOP MUSIC
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Overgeneralization NPC Dialogue Box */}
-        {currentRoom === 'distortion_room' && selectedType === 'overgeneralization' && distortionDialogueOpen && (
-          <div className="absolute bottom-16 left-1/2 transform -translate-x-1/2 w-full max-w-2xl bg-[#2d0f0f] border-4 border-amber-500 text-amber-100 p-4 font-mono shadow-2xl z-30 flex flex-col gap-3">
+        {/* Saint & King of Anger Dialogue Card */}
+        {currentRoom === 'distortion_room' && (selectedType === 'overgeneralization' || selectedType === 'black_and_white') && distortionDialogueOpen && (
+          <div className={`absolute bottom-16 left-1/2 transform -translate-x-1/2 w-full max-w-2xl border-4 border-amber-500 text-amber-100 p-4 font-mono shadow-2xl z-30 flex flex-col gap-3 ${selectedType === 'black_and_white' ? 'bg-[#0d0c14]/95' : 'bg-[#2d0f0f]'}`}>
 
             {/* Header with Name, Role, Speaker and Leave button */}
             <div className="flex justify-between items-start border-b-2 border-amber-500/20 pb-2">
@@ -6402,17 +6517,28 @@ const ReframeGame = ({ onExit }) => {
                   {distortionSpeaker}
                 </h4>
                 <span className="text-[10px] text-amber-300/80 font-pixel-body">
-                  {distortionSpeaker === 'Saint' ? 'holy saint' : 'seeker'}
+                  {distortionSpeaker === 'King of Anger'
+                    ? 'royal sovereign of the obsidian court'
+                    : distortionSpeaker === 'Saint'
+                      ? 'holy saint'
+                      : 'seeker'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
                     playRetroClickSound();
-                    fallbackMonkWebSpeech(distortionSubtitle || "What is bothering you my child?");
+                    const line = distortionSubtitle || (selectedType === 'black_and_white'
+                      ? "I am the King of Anger. What is bothering you?"
+                      : "What is bothering you my child?");
+                    if (selectedType === 'black_and_white') {
+                      speakWithParlerTTS(line, true);
+                    } else {
+                      fallbackMonkWebSpeech(line);
+                    }
                   }}
                   className="px-2 py-1 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-amber-200 transition rounded-none font-bold text-sm"
-                  title="Play/Replay audio"
+                  title="Play/Replay Parler-TTS audio"
                 >
                   🔊
                 </button>
@@ -6421,15 +6547,13 @@ const ReframeGame = ({ onExit }) => {
                     playRetroClickSound();
                     saintRequestIdRef.current += 1;
                     if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
-                    if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+                    stopParlerAudio();
                     setPlayerSpeaking(false);
-                    setMonkSpeaking(false);
                     setDistortionIsLoading(false);
-                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                     setDistortionDialogueOpen(false);
                     // Reset session on exit
                     setDistortionSessionActive(false);
-                    setDistortionSpeaker("Saint");
+                    setDistortionSpeaker(selectedType === 'black_and_white' ? "King of Anger" : "Saint");
                     setDistortionInput("");
                     setDistortionInputPlaceholder("Type what is bothering you...");
                     setDistortionAcknowledgment("");
@@ -6465,7 +6589,9 @@ const ReframeGame = ({ onExit }) => {
               ) : (
                 <>
                   <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                    "{distortionSubtitle || "What is bothering you my child?"}"
+                    "{distortionSubtitle || (selectedType === 'black_and_white'
+                      ? "I am the King of Anger. What is bothering you?"
+                      : "What is bothering you my child?")}"
                   </p>
                   {(monkSpeaking || playerSpeaking) && (
                     <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
@@ -6476,7 +6602,7 @@ const ReframeGame = ({ onExit }) => {
               )}
 
               {/* Styled Grounded Affirmation Details Panel */}
-              {!distortionIsLoading && !distortionIsCrisis && distortionAcknowledgment && distortionSpeaker === 'Saint' && (
+              {!distortionIsLoading && !distortionIsCrisis && distortionAcknowledgment && (distortionSpeaker === 'Saint' || distortionSpeaker === 'King of Anger') && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3 pt-3 border-t border-amber-500/20 text-[10px] font-pixel-body">
                   <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
                     <span className="text-amber-400 font-bold uppercase tracking-wider">1. Heard &amp; Understood</span>
@@ -6509,7 +6635,11 @@ const ReframeGame = ({ onExit }) => {
                   onClick={() => {
                     playRetroClickSound();
                     setDistortionSessionActive(true);
-                    setDistortionInputPlaceholder("What is bothering you my child?");
+                    setDistortionInputPlaceholder(
+                      selectedType === 'black_and_white'
+                        ? "Tell the King what is bothering you..."
+                        : "What is bothering you my child?"
+                    );
                   }}
                   className="px-3 py-1.5 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
                 >
@@ -6558,7 +6688,11 @@ const ReframeGame = ({ onExit }) => {
                   type="text"
                   value={distortionInput}
                   onChange={(e) => setDistortionInput(e.target.value)}
-                  placeholder={distortionIsLoading ? "Saint is thinking..." : distortionInputPlaceholder}
+                  placeholder={
+                    distortionIsLoading
+                      ? `${selectedType === 'black_and_white' ? 'King of Anger' : 'Saint'} is thinking...`
+                      : distortionInputPlaceholder
+                  }
                   disabled={distortionIsLoading || distortionIsListening || playerSpeaking}
                   className="flex-1 bg-slate-950 border-2 border-amber-500 text-amber-100 px-3 py-1.5 text-xs font-mono rounded-none focus:outline-none focus:border-amber-400 disabled:opacity-50"
                   onKeyDown={(e) => {
@@ -6600,15 +6734,13 @@ const ReframeGame = ({ onExit }) => {
                       playRetroClickSound();
                       saintRequestIdRef.current += 1;
                       if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
-                      if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
+                      stopParlerAudio();
                       setPlayerSpeaking(false);
-                      setMonkSpeaking(false);
                       setDistortionIsLoading(false);
-                      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                       setDistortionDialogueOpen(false);
                       // Reset states
                       setDistortionSessionActive(false);
-                      setDistortionSpeaker("Saint");
+                      setDistortionSpeaker(selectedType === 'black_and_white' ? "King of Anger" : "Saint");
                       setDistortionInput("");
                       setDistortionInputPlaceholder("Type what is bothering you...");
                       setDistortionAcknowledgment("");

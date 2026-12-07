@@ -16,9 +16,10 @@ const SPEAK_SEQUENCE = ['exhale', 'speak_mid', 'speak_open', 'speak_mid', 'speak
  * and closed-eye lip-sync runs smoothly using cache-busted Nano Banana sprites.
  */
 export class Saint3DModel {
-  constructor(width = 320, height = 320) {
+  constructor(width = 320, height = 320, { showMat = true } = {}) {
     this.width = width;
     this.height = height;
+    this.showMat = showMat;
     this.clockTime = 0;
     this.speakTimer = 0;
     this.speakIndex = 0;
@@ -51,24 +52,28 @@ export class Saint3DModel {
 
     const planeSize = 2.46;
 
-    // Order 1: Grounded prayer mat & floor props (never culled by depth buffer)
-    const matGeo = new THREE.PlaneGeometry(planeSize, planeSize);
-    this.matMaterial = new THREE.MeshBasicMaterial({
-      transparent: true,
-      alphaTest: 0.5,
-      depthTest: false,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    this.matMesh = new THREE.Mesh(matGeo, this.matMaterial);
-    this.matMesh.renderOrder = 1;
-    this.rootGroup.add(this.matMesh);
+    if (this.showMat) {
+      // Order 1: Grounded prayer mat & floor props (never culled by depth buffer)
+      const matGeo = new THREE.PlaneGeometry(planeSize, planeSize);
+      this.matMaterial = new THREE.MeshBasicMaterial({
+        transparent: true,
+        alphaTest: 0.5,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      this.matMesh = new THREE.Mesh(matGeo, this.matMaterial);
+      this.matMesh.renderOrder = 1;
+      this.rootGroup.add(this.matMesh);
+    }
 
-    // Order 2: Subtle seat shadow right on the woven rug underneath crossed knees
+    // Order 2: Subtle seat shadow right on the woven rug / sofa cushion underneath crossed knees
     this._createSeatRugShadow();
 
-    // Order 3: Warm animated flame glow over the left wooden diya oil lamp
-    this._createMatDiyaGlow(planeSize);
+    if (this.showMat) {
+      // Order 3: Warm animated flame glow over the left wooden diya oil lamp
+      this._createMatDiyaGlow(planeSize);
+    }
 
     // Order 4 & 5: Subtle chest prana aura & continuous 3D saint mesh (no magnification zoom)
     this._createBreathAura();

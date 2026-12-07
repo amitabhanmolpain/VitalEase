@@ -196,11 +196,43 @@ def generate_art():
             "message": str(e)
         }), 502
 
-# Global variables for caching Parler-TTS model
+# Global variables for caching Parler-TTS model & synthesized WAV buffers
 parler_model = None
 parler_tokenizer = None
 parler_desc_tokenizer = None
 model_loading = False
+_TTS_CACHE = {}
+_TTS_GEN_LOCK = threading.Lock()
+
+KING_GREETING_TEXT = "I am the King of Anger. What is bothering you?"
+KING_GREETING_DESC = "A proud, arrogant, commanding Indian male king speaks loudly and imperiously with a deep resonant voice, sharp confident cadence, very clear audio, and zero background noise."
+
+def _synthesize_parler_wav_bytes(text: str, description: str) -> bytes:
+    cache_key = (text, description)
+    if cache_key in _TTS_CACHE:
+        return _TTS_CACHE[cache_key]
+
+    import io
+    import soundfile as sf
+
+    with _TTS_GEN_LOCK:
+        if cache_key in _TTS_CACHE:
+            return _TTS_CACHE[cache_key]
+        input_ids = parler_desc_tokenizer(description, return_tensors="pt").input_ids
+        prompt_ids = parler_tokenizer(text, return_tensors="pt").input_ids
+        device = next(parler_model.parameters()).device
+        generation = parler_model.generate(
+            input_ids=input_ids.to(device),
+            prompt_input_ids=prompt_ids.to(device),
+        )
+        audio = generation.cpu().numpy().squeeze()
+        wav_buffer = io.BytesIO()
+        sf.write(wav_buffer, audio, parler_model.config.sampling_rate, format="WAV")
+        wav_bytes = wav_buffer.getvalue()
+        if len(_TTS_CACHE) >= 32:
+            _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
+        _TTS_CACHE[cache_key] = wav_bytes
+        return wav_bytes
 
 def load_model_background():
     global parler_model, parler_tokenizer, parler_desc_tokenizer, model_loading
@@ -226,6 +258,12 @@ def load_model_background():
         parler_tokenizer = tokenizer
         parler_desc_tokenizer = desc_tokenizer
         print("[TTS] Parler-TTS model loaded successfully in background!")
+        # Pre-warm the King of Anger greeting so throne approach plays instantaneously
+        try:
+            _synthesize_parler_wav_bytes(KING_GREETING_TEXT, KING_GREETING_DESC)
+            print("[TTS] Pre-warmed arrogant King greeting in cache!")
+        except Exception as warm_err:
+            print(f"[TTS Warm Warning] {warm_err}")
     except Exception as e:
         print(f"[TTS Error] Failed to load Parler-TTS: {e}")
     finally:
@@ -237,15 +275,14 @@ threading.Thread(target=load_model_background, daemon=True).start()
 @reframe_game_bp.route("/speak", methods=["POST"])
 def speak():
     """
-    Generates speech using ParlerTTS (Indian-accented female voice) and returns WAV file.
+    Generates speech using ParlerTTS and returns WAV audio.
     """
-    global parler_model, parler_tokenizer, parler_desc_tokenizer
+    global parler_model
     data = request.get_json() or {}
     text = data.get("text", "How can I help you today?")
     description = data.get("description", "Divya speaks in a warm, friendly Indian-accented English tone. The recording is of very high quality with no background noise.")
     
     if parler_model is None:
-        # Re-trigger background thread if it failed or died
         threading.Thread(target=load_model_background, daemon=True).start()
         return jsonify({
             "error": "Model loading",
@@ -253,24 +290,9 @@ def speak():
         }), 503
 
     try:
-        import soundfile as sf
-        import os
-        import torch
-
-        input_ids = parler_desc_tokenizer(description, return_tensors="pt").input_ids
-        prompt_ids = parler_tokenizer(text, return_tensors="pt").input_ids
-
-        device = next(parler_model.parameters()).device
-        input_ids = input_ids.to(device)
-        prompt_ids = prompt_ids.to(device)
-
-        generation = parler_model.generate(input_ids=input_ids, prompt_input_ids=prompt_ids)
-        audio = generation.cpu().numpy().squeeze()
-        
-        output_path = os.path.join(os.path.dirname(__file__), "output.wav")
-        sf.write(output_path, audio, parler_model.config.sampling_rate)
-        
-        return send_file(output_path, mimetype="audio/wav")
+        import io
+        wav_bytes = _synthesize_parler_wav_bytes(text, description)
+        return send_file(io.BytesIO(wav_bytes), mimetype="audio/wav")
     except Exception as e:
         print(f"[TTS Error] Failed generating ParlerTTS speech: {e}")
         return jsonify({
