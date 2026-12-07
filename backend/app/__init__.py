@@ -134,6 +134,9 @@ def create_app():
 
     from app.routes.growing_tree_routes import growing_tree_bp
     app.register_blueprint(growing_tree_bp)
+
+    from app.routes.radio_routes import radio_bp
+    app.register_blueprint(radio_bp)
     
     # Debug: Print all registered routes
     print('REGISTERED ROUTES:')
