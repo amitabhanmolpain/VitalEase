@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import styles from './style';
-import { About, Doctors, Services, Clients, CTA, Footer, Navbar, Hero, Chatbot, MentalHealthGames } from "./components";
+import { About, Services, CTA, Footer, Navbar, Hero, Chatbot } from "./components";
 import { Login } from "./components/Auth";
+import CheckInForm from "./components/Auth/CheckInForm";
 import { Dashboard } from "./components/Dashboard";
 import AdminLogin from "./components/Admin/AdminLogin";
 import AdminDashboard from "./components/Admin/AdminDashboard";
@@ -30,6 +31,14 @@ const App = () => {
 
         {/* Auth Routes */}
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/check-in"
+          element={
+            <ProtectedRoute>
+              <CheckInPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Protected Dashboard */}
         <Route
@@ -118,11 +127,25 @@ const LoginPage = () => {
 
   if (isAuth) return <Navigate to="/dashboard" replace />;
 
-  const handleLogin = (userData) => {
-    navigate('/dashboard', { replace: true });
+  const handleLogin = () => {
+    navigate('/check-in', { replace: true });
   };
 
   return <Login onLogin={handleLogin} />;
+};
+
+// Post-login Check-In Page wrapper
+const CheckInPage = () => {
+  const navigate = useNavigate();
+  const currentUser = authAPI.getCurrentUser();
+
+  return (
+    <CheckInForm
+      user={currentUser}
+      onComplete={() => navigate('/dashboard#mental-health', { replace: true })}
+      onSkip={() => navigate('/dashboard', { replace: true })}
+    />
+  );
 };
 
 // Dashboard Page wrapper
@@ -144,11 +167,22 @@ const DashboardPage = () => {
     navigate('/');
   };
 
+  const handleUserUpdate = (updatedUser) => {
+    if (!updatedUser) return;
+    setUser(updatedUser);
+    try {
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
   return (
     <Dashboard
       user={user}
       onLogout={handleLogout}
       onBackToHome={handleBackToHome}
+      onUserUpdate={handleUserUpdate}
     />
   );
 };
@@ -171,49 +205,39 @@ const MainLandingPage = () => {
   };
 
   return (
-    <div className="bg-purple-700 w-full overflow-hidden">
-      <div className={`${styles.paddingX} ${styles.flexCenter}`}>
-        <div className={`${styles.boxWidth}`}>
-          <nav className="w-full flex py-6 justify-between items-center navbar">
-            <Navbar />
-            {/* Dashboard/Login Button */}
-            <button
-              onClick={handleGoToDashboard}
-              className="ml-4 px-6 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-green-500 text-white font-medium hover:opacity-90 transition"
-            >
-              {isAuthenticated ? 'Dashboard' : 'Sign In'}
-            </button>
-          </nav>
+    <div className="bg-[#FBF0D1] w-full overflow-hidden">
+      <div className="bg-[#FBF0D1] border-b-[3px] border-[#14120F] w-full min-h-[92vh] flex flex-col">
+        <div className={`${styles.paddingX} ${styles.flexCenter} flex-1 w-full`}>
+          <div className={`${styles.boxWidth} flex flex-col min-h-[92vh]`}>
+            <nav className="w-full">
+              <Navbar
+                isAuthenticated={isAuthenticated}
+                onGetStarted={handleGoToDashboard}
+              />
+            </nav>
+            <div className="flex-1 flex items-center">
+              <Hero onGetStarted={handleGoToDashboard} />
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className={`bg-purple-700 ${styles.flexStart}`}>
+      {/* Find your calm */}
+      <div className={`bg-white border-b-[3px] border-[#14120F] ${styles.paddingX} ${styles.flexCenter}`}>
         <div className={`${styles.boxWidth}`}>
-          <Hero onGetStarted={handleGoToDashboard} />
+          <About onSelectRoom={handleGoToDashboard} />
         </div>
       </div>
 
-      <div className={`bg-purple-600 ${styles.paddingX} ${styles.flexCenter}`}>
+      {/* Meet your guides */}
+      <div className={`bg-[#FBF0D1] ${styles.paddingX} ${styles.flexCenter}`}>
         <div className={`${styles.boxWidth}`}>
-          <div id="About">
-            <About />
-          </div>
-          <div id="MentalHealth">
-            <MentalHealthGames />
-          </div>
-          <div id="Doctors">
-            <Doctors />
-          </div>
-          <div id="Services">
-            <Services />
-          </div>
-          <div id="Clients">
-            <Clients />
-          </div>
-          <CTA onGetStarted={handleGoToDashboard} />
-          <Footer />
+          <Services />
         </div>
       </div>
+
+      <CTA onGetStarted={handleGoToDashboard} />
+      <Footer />
 
       {/* floating Chatbot */}
       <Chatbot />

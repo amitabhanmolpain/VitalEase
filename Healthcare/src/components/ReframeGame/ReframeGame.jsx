@@ -372,7 +372,7 @@ const ReframeGame = ({ onExit }) => {
   // Inline game loop states for Overgeneralization Saint dialogue
   const [distortionSessionActive, setDistortionSessionActive] = useState(false);
   const [distortionSpeaker, setDistortionSpeaker] = useState("Saint"); // "Saint" or "You"
-  const [distortionInputPlaceholder, setDistortionInputPlaceholder] = useState("Type what is bothering you...");
+  const [distortionInputPlaceholder, setDistortionInputPlaceholder] = useState("Share whatever you are carrying...");
   const [distortionInput, setDistortionInput] = useState("");
   const [distortionIsLoading, setDistortionIsLoading] = useState(false);
   const [distortionAcknowledgment, setDistortionAcknowledgment] = useState("");
@@ -1777,7 +1777,7 @@ const ReframeGame = ({ onExit }) => {
         // Reset states for overgeneralization room
         setDistortionSessionActive(false);
         setDistortionSpeaker("Saint");
-        setDistortionInputPlaceholder("Type what is bothering you...");
+        setDistortionInputPlaceholder("Share whatever you are carrying...");
         setDistortionAcknowledgment("");
         setDistortionValidation("");
         setDistortionGroundedHope("");
@@ -1838,7 +1838,7 @@ const ReframeGame = ({ onExit }) => {
     };
   }, []);
 
-  const fallbackWebSpeech = (textToSpeak = "How can I help you today?") => {
+  const fallbackWebSpeech = (textToSpeak = "Welcome. Take your time. How are you arriving today?") => {
     if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -1885,7 +1885,7 @@ const ReframeGame = ({ onExit }) => {
     }
   };
 
-  const triggerReceptionistSpeech = async (textToSpeak = "How can I help you today?") => {
+  const triggerReceptionistSpeech = async (textToSpeak = "Welcome. Take your time. How are you arriving today?") => {
     setReceptionistSubtitle(textToSpeak);
     fallbackWebSpeech(textToSpeak);
   };
@@ -1990,7 +1990,7 @@ const ReframeGame = ({ onExit }) => {
         if (receptionistRequestIdRef.current !== reqId) return;
         let reply = "";
         const lower = trimmedText.toLowerCase();
-        if (lower.includes("emotional")) {
+        if (lower.includes("heavy") || lower.includes("not sure why") || lower.includes("emotional")) {
           reply = "Go to the room 103";
         } else if (lower.includes("angry") || lower.includes("anger")) {
           reply = "The room to cure anger is currently in BETA. You can explore it in the lounge room.";
@@ -2005,7 +2005,7 @@ const ReframeGame = ({ onExit }) => {
         }
 
         setReceptionistSpeaking(false);
-        triggerReceptionistSpeech(reply || "How can I help you today?");
+        triggerReceptionistSpeech(reply || "Welcome. Take your time. How are you arriving today?");
       });
       return;
     }
@@ -2046,7 +2046,7 @@ const ReframeGame = ({ onExit }) => {
     handleReceptionistChoice(trimmed, false);
   };
 
-  const fallbackMonkWebSpeech = (textToSpeak = "What do you want?", isKingOfAnger = false) => {
+  const fallbackMonkWebSpeech = (textToSpeak = "Sit with me a while. There is no hurry.", isKingOfAnger = false) => {
     if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -2158,7 +2158,7 @@ const ReframeGame = ({ onExit }) => {
     }
   };
 
-  const triggerMonkSpeech = async (textToSpeak = "What do you want?") => {
+  const triggerMonkSpeech = async (textToSpeak = "Sit with me a while. There is no hurry.") => {
     setMonkSubtitle(textToSpeak);
     fallbackMonkWebSpeech(textToSpeak);
   };
@@ -2223,11 +2223,20 @@ const ReframeGame = ({ onExit }) => {
 
   const handleMonkChoice = (choiceText) => {
     console.log("Selected monk choice:", choiceText);
-    let reply = "I understand. How else can I help?";
-    if (choiceText.toLowerCase().includes("anxious") || choiceText.toLowerCase().includes("anxiety")) {
+    const lower = choiceText.toLowerCase();
+    let reply = "I understand. Take your time—how else can I support you?";
+    if (lower.includes("anxious") || lower.includes("anxiety")) {
       reply = "Go to the 2nd floor and do breathing exercise.";
-    } else if (choiceText.toLowerCase().includes("im fine") || choiceText.toLowerCase().includes("i'm fine") || choiceText.toLowerCase().includes("fine")) {
-      reply = "That is wonderful to hear. Keep taking care of yourself.";
+    } else if (
+      lower.includes("here to rest") ||
+      lower.includes("just rest") ||
+      lower.includes("i'm okay") ||
+      lower.includes("im okay") ||
+      lower.includes("im fine") ||
+      lower.includes("i'm fine") ||
+      lower.includes("fine")
+    ) {
+      reply = "Then rest easy here. Take a quiet breath, and whenever you feel ready, you can also head upstairs to the 2nd floor for calm breathing.";
     }
 
     setMonkSpeaking(false);
@@ -2651,7 +2660,7 @@ const ReframeGame = ({ onExit }) => {
         if (isNearDesk) {
           if (!hasTriggeredSpeech.current) {
             setReceptionistDialogueOpen(true);
-            triggerReceptionistSpeech("How can I help you today?");
+            triggerReceptionistSpeech("Welcome. Take your time. How are you arriving today?");
             hasTriggeredSpeech.current = true;
           }
         } else {
@@ -2686,10 +2695,10 @@ const ReframeGame = ({ onExit }) => {
           if (enteredRoomType === 'overgeneralization') {
             hasTriggeredKingDialogueRef.current = false;
             setDistortionDialogueOpen(true);
-            setDistortionSubtitle("What is bothering you my child?");
+            setDistortionSubtitle("Whatever you carry, you can set it down here. Shall we look at it together?");
             setDistortionSessionActive(false);
             setDistortionSpeaker("Saint");
-            setDistortionInputPlaceholder("Type what is bothering you...");
+            setDistortionInputPlaceholder("Share whatever you are carrying...");
             setDistortionIsLoading(false);
             setDistortionAcknowledgment("");
             setDistortionValidation("");
@@ -2697,7 +2706,7 @@ const ReframeGame = ({ onExit }) => {
             setDistortionIsCrisis(false);
             setDistortionIsListening(false);
             setTimeout(() => {
-              fallbackMonkWebSpeech("What is bothering you my child?");
+              fallbackMonkWebSpeech("Whatever you carry, you can set it down here. Shall we look at it together?");
             }, 300);
           } else if (enteredRoomType === 'black_and_white') {
             // Keep King dialogue closed & silent until player stands directly in front of the throne
@@ -2838,7 +2847,7 @@ const ReframeGame = ({ onExit }) => {
             if (selectedType === 'overgeneralization') {
               setDistortionDialogueOpen(true);
               if (!monkSpeakingRef.current) {
-                fallbackMonkWebSpeech("What is bothering you my child?");
+                fallbackMonkWebSpeech("Whatever you carry, you can set it down here. Shall we look at it together?");
               }
               animationFrameId.current = requestAnimationFrame(gameLoop);
             } else {
@@ -3050,7 +3059,7 @@ const ReframeGame = ({ onExit }) => {
         if (isNearMonk) {
           if (!hasTriggeredMonkSpeech.current) {
             setMonkDialogueOpen(true);
-            triggerMonkSpeech("What do you want?");
+            triggerMonkSpeech("Sit with me a while. There is no hurry.");
             hasTriggeredMonkSpeech.current = true;
           }
         } else {
@@ -6206,7 +6215,7 @@ const ReframeGame = ({ onExit }) => {
                     if (playerSpeaking) {
                       triggerPlayerSpeech(receptionistSubtitle);
                     } else {
-                      triggerReceptionistSpeech(receptionistSubtitle || "How can I help you today?");
+                      triggerReceptionistSpeech(receptionistSubtitle || "Welcome. Take your time. How are you arriving today?");
                     }
                   }}
                   disabled={receptionistThinking}
@@ -6246,7 +6255,7 @@ const ReframeGame = ({ onExit }) => {
               ) : (
                 <>
                   <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                    "{receptionistSubtitle || "How can I help you today?"}"
+                    "{receptionistSubtitle || "Welcome. Take your time. How are you arriving today?"}"
                   </p>
                   {(receptionistSpeaking || playerSpeaking) && (
                     <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
@@ -6302,12 +6311,12 @@ const ReframeGame = ({ onExit }) => {
               <button
                 onClick={() => {
                   playRetroClickSound();
-                  handleReceptionistChoice("I'm suffering from emotional disorder", true);
+                  handleReceptionistChoice("Things feel heavy and I'm not sure why", true);
                 }}
                 disabled={receptionistThinking || playerSpeaking}
                 className="px-3 py-1.5 bg-[#2e1a47] border-2 border-amber-500 hover:bg-[#3f2560] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition disabled:opacity-50"
               >
-                5. I'm suffering from emotional disorder
+                5. Things feel heavy and I'm not sure why
               </button>
               <button
                 onClick={() => {
@@ -6369,7 +6378,7 @@ const ReframeGame = ({ onExit }) => {
                     if (playerSpeaking) {
                       triggerPlayerSpeech(monkSubtitle);
                     } else {
-                      triggerMonkSpeech(monkSubtitle || "What do you want?");
+                      triggerMonkSpeech(monkSubtitle || "Sit with me a while. There is no hurry.");
                     }
                   }}
                   className="px-2 py-1 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-amber-200 transition rounded-none font-bold text-sm"
@@ -6392,7 +6401,7 @@ const ReframeGame = ({ onExit }) => {
             {/* Main dialogue speech text */}
             <div className="py-1">
               <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
-                "{monkSubtitle || "What do you want?"}"
+                "{monkSubtitle || "Sit with me a while. There is no hurry."}"
               </p>
               {(monkSpeaking || playerSpeaking) && (
                 <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
@@ -6415,11 +6424,11 @@ const ReframeGame = ({ onExit }) => {
               <button
                 onClick={() => {
                   playRetroClickSound();
-                  handleMonkChoice("I'm fine, thank you");
+                  handleMonkChoice("I'm okay, just here to rest");
                 }}
                 className="px-3 py-1.5 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
               >
-                2. I'm fine, thank you
+                2. I'm okay, just here to rest
               </button>
             </div>
 
@@ -6530,7 +6539,7 @@ const ReframeGame = ({ onExit }) => {
                     playRetroClickSound();
                     const line = distortionSubtitle || (selectedType === 'black_and_white'
                       ? "I am the King of Anger. What is bothering you?"
-                      : "What is bothering you my child?");
+                      : "Whatever you carry, you can set it down here. Shall we look at it together?");
                     if (selectedType === 'black_and_white') {
                       speakWithParlerTTS(line, true);
                     } else {
@@ -6555,7 +6564,7 @@ const ReframeGame = ({ onExit }) => {
                     setDistortionSessionActive(false);
                     setDistortionSpeaker(selectedType === 'black_and_white' ? "King of Anger" : "Saint");
                     setDistortionInput("");
-                    setDistortionInputPlaceholder("Type what is bothering you...");
+                    setDistortionInputPlaceholder("Share whatever you are carrying...");
                     setDistortionAcknowledgment("");
                     setDistortionValidation("");
                     setDistortionGroundedHope("");
@@ -6591,7 +6600,7 @@ const ReframeGame = ({ onExit }) => {
                   <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
                     "{distortionSubtitle || (selectedType === 'black_and_white'
                       ? "I am the King of Anger. What is bothering you?"
-                      : "What is bothering you my child?")}"
+                      : "Whatever you carry, you can set it down here. Shall we look at it together?")}"
                   </p>
                   {(monkSpeaking || playerSpeaking) && (
                     <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
@@ -6638,7 +6647,7 @@ const ReframeGame = ({ onExit }) => {
                     setDistortionInputPlaceholder(
                       selectedType === 'black_and_white'
                         ? "Tell the King what is bothering you..."
-                        : "What is bothering you my child?"
+                        : "Share whatever you are carrying..."
                     );
                   }}
                   className="px-3 py-1.5 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
@@ -6648,11 +6657,20 @@ const ReframeGame = ({ onExit }) => {
                 <button
                   onClick={() => {
                     playRetroClickSound();
-                    setDistortionDialogueOpen(false);
+                    if (selectedType === 'black_and_white') {
+                      setDistortionDialogueOpen(false);
+                    } else {
+                      const restReply = "You are welcome to rest here quietly. Whenever you want to talk, I am right here.";
+                      setDistortionSpeaker("Saint");
+                      setDistortionSubtitle(restReply);
+                      setDistortionSessionActive(true);
+                      setDistortionInputPlaceholder("Share whatever you are carrying...");
+                      fallbackMonkWebSpeech(restReply);
+                    }
                   }}
                   className="px-3 py-1.5 bg-slate-950 border-2 border-amber-500 hover:bg-slate-800 text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
                 >
-                  2. I'm fine, thank you
+                  {selectedType === 'black_and_white' ? "2. I'm fine, thank you" : "2. I'm okay, just here to rest"}
                 </button>
               </div>
             )}
@@ -6667,7 +6685,7 @@ const ReframeGame = ({ onExit }) => {
                     // Reset states
                     setDistortionSessionActive(false);
                     setDistortionSpeaker("Saint");
-                    setDistortionInputPlaceholder("Type what is bothering you...");
+                    setDistortionInputPlaceholder("Share whatever you are carrying...");
                     setDistortionAcknowledgment("");
                     setDistortionValidation("");
                     setDistortionGroundedHope("");
@@ -6742,7 +6760,7 @@ const ReframeGame = ({ onExit }) => {
                       setDistortionSessionActive(false);
                       setDistortionSpeaker(selectedType === 'black_and_white' ? "King of Anger" : "Saint");
                       setDistortionInput("");
-                      setDistortionInputPlaceholder("Type what is bothering you...");
+                      setDistortionInputPlaceholder("Share whatever you are carrying...");
                       setDistortionAcknowledgment("");
                       setDistortionValidation("");
                       setDistortionGroundedHope("");

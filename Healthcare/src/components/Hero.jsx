@@ -1,48 +1,124 @@
-import styles from '../style';
-import {discount, doctor} from '../assets';
-import GetStarted from './GetStarted';
+import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 
+const MOOD_SCENES = {
+  Tired: {
+    speaker: "Monk",
+    line: "Sit with me a while. There is no hurry.",
+    image: "/landing/monk-temple.jpg",
+  },
+  Anxious: {
+    speaker: "Monk",
+    line: "Sit with me a while. There is no hurry.",
+    image: "/landing/monk-temple.jpg",
+  },
+  Overwhelmed: {
+    speaker: "Saint",
+    line: "Whatever you carry, you can set it down here. Shall we look at it together?",
+    image: "/landing/saint-room.jpg",
+  },
+  Angry: {
+    speaker: "Obsidian Court",
+    line: "Turn down the heat. Step inside and let it out safely.",
+    image: "/landing/anger-court.jpg",
+  },
+  "Just curious": {
+    speaker: "Mira",
+    line: "Welcome. Take your time. How are you arriving today?",
+    image: "/landing/mira-lobby.jpg",
+  },
+};
+
+const MOODS = ["Tired", "Anxious", "Overwhelmed", "Angry", "Just curious"];
+
+/**
+ * Retro pixel-art Hero section matching the warm cream-and-gold design
+ * with mood arrival chips and a framed in-game guide preview card.
+ */
 const Hero = ({ onGetStarted }) => {
+  const [selectedMood, setSelectedMood] = useState(null);
+
+  const activeScene = selectedMood ? MOOD_SCENES[selectedMood] : MOOD_SCENES.Tired;
+
+  const handleSelectMood = (mood) => {
+    setSelectedMood(mood);
+    try {
+      localStorage.setItem("vitalease_arrival_mood", mood);
+    } catch {
+      // Ignore storage failures in restricted browsing modes
+    }
+  };
+
   return (
-    <section id="home" className={`flex md:flex-row flex-col ${styles.paddingY}`}>
-      <div className={`flex-1 ${styles.flexStart} flex-col xl:px-0 sm:px-16 px-6`}>
-        <div className="flex flex-row items-center py-[6px] px-4 bg-discount-gradient rounded-[10px] mb-2">
-          <img src={discount} alt="discount" className="w-[32px] h-[32px]" />
-          <p className={`${styles.paragraph} text-white ml-2`}>
-            <span className="text-white">20%</span> Discount on {" "}
-            <span className="text-white">1 Order of</span> medicines
-          </p>
-        </div>
-
-        <div className="flex flex-row justify-between items-center w-full">
-          <h1 className="flex-1 font-poppins font-semibold ss:text-[72px] text-[52px] text-white ss:leading-[100px] leading-[75px]">
-            The Next <br className="sm:block hidden"/>{" "}
-            <span className="text-gradient">Generation</span>{" "}
-          </h1>
-          <div className="ss:flex hidden md:mr-4 mr-0">
-            <GetStarted onGetStarted={onGetStarted} />
-          </div>
-        </div>
-
-        <h1 className="font-poppins font-semibold ss:text-[68px] text-[52px] text-white ss:leading-[100px] leading-[75px] w-full">
-          Health Care.
+    <section
+      id="home"
+      className="w-full py-12 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center"
+    >
+      {/* Left Column: Pixel Heading, Intro Copy, Mood Arrival Chips, Primary CTA */}
+      <div className="lg:col-span-5 flex flex-col items-start">
+        <h1 className="font-pixel-title text-[24px] sm:text-[30px] xl:text-[34px] leading-[1.48] text-[#14120F] tracking-tight">
+          Your mind&apos;s
+          <br />
+          safe place.
         </h1>
 
-        <p className={`${styles.paragraph} text-dimWhite max-w-[470px] mt-5`}>
-        we bring you the next generation of healthcare—where cutting-edge technology meets compassionate care. From virtual consultations to AI-powered diagnostics, we are reshaping the way you experience medical care.
+        <p className="font-retro-mono text-[13px] sm:text-[14px] leading-[1.75] text-[#2F2A22] mt-5 max-w-[440px]">
+          Gentle games and caring guides to help you through stress, burnout and worry. No pressure. Go at your own pace.
         </p>
+
+        <p className="font-retro-mono font-bold text-[12px] sm:text-[13px] text-[#14120F] mt-7 mb-3">
+          How are you arriving today?
+        </p>
+
+        <div className="flex flex-wrap gap-2.5 max-w-[430px]" role="group" aria-label="Choose how you are arriving today">
+          {MOODS.map((mood) => {
+            const isSelected = selectedMood === mood;
+            return (
+              <button
+                key={mood}
+                type="button"
+                onClick={() => handleSelectMood(mood)}
+                aria-pressed={isSelected}
+                className={`border-2 border-[#14120F] rounded-md px-3.5 py-1.5 font-retro-mono text-xs transition ${
+                  isSelected
+                    ? "bg-[#F5B700] font-bold text-[#14120F] shadow-[2px_2px_0_#14120F]"
+                    : "bg-white font-normal text-[#14120F] shadow-[2px_2px_0_#14120F] hover:bg-[#FDF5DC]"
+                }`}
+              >
+                {mood}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onGetStarted}
+          className="mt-8 bg-[#F5B700] hover:bg-[#e8ae00] border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-md px-7 py-3.5 font-retro-mono font-bold text-sm text-[#14120F] inline-flex items-center gap-1.5 transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#14120F]"
+        >
+          <span>Step inside</span>
+          <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+        </button>
       </div>
 
-      <div className={`flex-1 flex ${styles.flexCenter} md:my-0 my-10 relative`}>
-        <img src={doctor} alt="billing" className="w-[100%] h-[100%] relative z-[5] rounded-lg shadow-sm" />
+      {/* Right Column: Framed Game Preview + Floating Dialogue Card */}
+      <div className="lg:col-span-7 relative pb-10 sm:pb-14">
+        <div className="border-[3px] border-[#14120F] shadow-[7px_7px_0_#14120F] rounded-xl overflow-hidden bg-[#14120F]">
+          <img
+            src={activeScene.image}
+            alt={`${activeScene.speaker} in Reflection Room`}
+            className="w-full h-[260px] sm:h-[340px] md:h-[380px] object-cover object-center block"
+          />
+        </div>
 
-        <div className="absolute z-[0] w-[40%] h-[35%] top-0 pink__gradient"/>
-        <div className="absolute z-[1] w-[90%] h-[90%] rounded-full bottom-40 white__gradient"/>
-        <div className="absolute z-[0] w-[50%] h-[50%] right-20 bottom-20 blue__gradient"/>
-      </div>
-
-      <div className={`ss:hidden ${styles.flexCenter}`}>
-        <GetStarted onGetStarted={onGetStarted} />
+        <div className="relative z-10 -mt-10 sm:-mt-12 ml-auto mr-3 sm:mr-6 w-[90%] sm:w-[78%] bg-[#FDF6DE] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-md px-5 py-4">
+          <p className="font-retro-mono font-bold text-sm text-[#14120F] mb-1">
+            {activeScene.speaker}
+          </p>
+          <p className="font-retro-mono text-xs sm:text-[13px] leading-relaxed text-[#2C261F]">
+            {activeScene.line}
+          </p>
+        </div>
       </div>
     </section>
   );

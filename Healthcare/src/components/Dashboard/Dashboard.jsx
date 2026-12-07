@@ -1,20 +1,15 @@
 import { useState, useEffect } from "react";
 import { Toaster } from 'react-hot-toast';
-import toast from 'react-hot-toast';
 import socketService from '../../services/socket';
 import styles from "../../style";
 import DashboardSidebar from "./DashboardSidebar";
 import DashboardHome from "./DashboardHome";
-import AppointmentBooking from "./AppointmentBooking";
-import MedicationSection from "./MedicationSection";
 import MentalHealthSection from "./MentalHealthSection";
-import MyAppointments from "./MyAppointments";
 import ProfileSection from "./ProfileSection";
 
 // Sections that are valid hash targets (must match sidebar item ids)
 const VALID_SECTIONS = [
-  "home", "appointments", "my-appointments",
-  "medications", "mental-health", "leaderboard", "profile"
+  "home", "mental-health", "games", "leaderboard", "profile"
 ];
 
 // Read section from URL hash
@@ -23,7 +18,7 @@ const getSectionFromHash = () => {
   return VALID_SECTIONS.includes(hash) ? hash : "home";
 };
 
-const Dashboard = ({ user, onLogout, onBackToHome }) => {
+const Dashboard = ({ user, onLogout, onBackToHome, onUserUpdate }) => {
   // Initialise from URL hash so reload restores the same section
   const [activeSection, setActiveSectionState] = useState(getSectionFromHash);
   const [showGame, setShowGame] = useState(false);
@@ -48,67 +43,36 @@ const Dashboard = ({ user, onLogout, onBackToHome }) => {
   useEffect(() => {
     socketService.connect();
     console.log('User Dashboard connected to WebSocket');
-
-    // Listen for appointment updates
-    socketService.on('appointment_updated', (data) => {
-      console.log('🔔 User received appointment update:', data);
-      toast.success(`Your appointment status: ${data.status}`, {
-        icon: '📅',
-        duration: 4000
-      });
-      
-      // Trigger refresh of MyAppointments if it's mounted
-      window.dispatchEvent(new CustomEvent('appointment_updated', { detail: data }));
-    });
-
-    // Listen for doctor status updates
-    socketService.on('doctor_status_updated', (data) => {
-      console.log('🔔 User received doctor status update:', data);
-      if (!data.is_active) {
-        toast(`Dr. ${data.name} is now offline`, {
-          icon: '👨‍⚕️',
-          duration: 3000
-        });
-      }
-      
-      // Trigger refresh of doctors list if AppointmentBooking is mounted
-      window.dispatchEvent(new CustomEvent('doctor_status_updated', { detail: data }));
-    });
-
-    return () => {
-      socketService.off('appointment_updated');
-      socketService.off('doctor_status_updated');
-    };
   }, []);
 
   const renderSection = () => {
     switch (activeSection) {
       case "home":
         return <DashboardHome user={user} setActiveSection={setActiveSection} />;
-      case "appointments":
-        return <AppointmentBooking />;
-      case "my-appointments":
-        return <MyAppointments />;
-      case "medications":
-        return <MedicationSection />;
       case "mental-health":
         return <MentalHealthSection key="mental-health" showGame={showGame} setShowGame={setShowGame} />;
+      case "games":
+        return <MentalHealthSection key="games" showGame={showGame} setShowGame={setShowGame} defaultTab="games" />;
       case "leaderboard":
         return <MentalHealthSection key="leaderboard" showGame={showGame} setShowGame={setShowGame} defaultTab="leaderboard" />;
       case "profile":
-        return <ProfileSection user={user} />;
+        return <ProfileSection user={user} onUserUpdate={onUserUpdate} />;
       default:
         return <DashboardHome user={user} setActiveSection={setActiveSection} />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-purple-800 to-purple-700">
+    <div className={`min-h-screen ${showGame ? 'bg-[#14120F]' : 'bg-[#FBF0D1]'}`}>
       <Toaster position="top-right" toastOptions={{
         style: {
-          background: '#581c87',
-          color: '#fff',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
+          background: '#FDF6DE',
+          color: '#14120F',
+          border: '2px solid #14120F',
+          boxShadow: '3px 3px 0 #14120F',
+          fontFamily: "'Space Mono', monospace",
+          fontSize: '12px',
+          fontWeight: 'bold',
         },
       }} />
       <div className="flex">
@@ -125,7 +89,7 @@ const Dashboard = ({ user, onLogout, onBackToHome }) => {
 
         {/* Main Content */}
         <div className={`flex-1 ${showGame ? '' : 'ml-0 md:ml-64'} min-h-screen`}>
-          <div className={showGame ? '' : `${styles.paddingX} py-8`}>
+          <div className={showGame ? '' : `${styles.paddingX} py-8 md:py-10`}>
             {renderSection()}
           </div>
         </div>

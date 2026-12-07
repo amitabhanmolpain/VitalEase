@@ -46,9 +46,9 @@ const MentalHealthGames = () => {
             <span className="text-gradient"> Gaming</span>
           </h2>
           <p className={`${styles.paragraph} text-dimWhite max-w-3xl mx-auto text-lg`}>
-            We help cure mental health conditions using scientifically-designed therapeutic games. 
-            Our interactive approach combines cognitive behavioral therapy with engaging gameplay 
-            to make recovery enjoyable and effective.
+            We help ease stress, anxiety, and low mood through gentle, guided games. 
+            Our interactive approach blends cognitive behavioral principles with thoughtful reflection 
+            so self-care feels calm and approachable.
           </p>
         </motion.div>
 

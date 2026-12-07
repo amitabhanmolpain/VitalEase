@@ -1,17 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import toast from 'react-hot-toast';
 import { authAPI } from "../../services/api";
 import { profileAPI } from '../../services/profileApi';
-import { 
-  User, 
-  Mail, 
-  Phone, 
+import {
+  User,
+  Mail,
+  Phone,
   Calendar,
   MapPin,
   Shield,
   FileText,
-  Settings,
-  Camera,
   Edit,
   Save,
   Heart,
@@ -19,202 +17,340 @@ import {
   AlertCircle
 } from "lucide-react";
 
-
-const ProfileSection = ({ user }) => {
+const ProfileSection = ({ user, onUserUpdate }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState("personal");
   const [loading, setLoading] = useState(false);
-  
-  // Get user from localStorage if not passed as prop
+
   const currentUser = user || authAPI.getCurrentUser();
-  
+
   const [profileData, setProfileData] = useState({
-    name: currentUser?.name || "User",
-    email: currentUser?.email || "user@example.com",
-    phone: "+1 (555) 123-4567",
-    dateOfBirth: "1990-05-15",
+    name: currentUser?.name || "",
+    email: currentUser?.email || "",
+    phone: "",
+    dateOfBirth: "",
     gender: "Male",
-    address: "123 Health Street, Medical City, MC 12345",
-    emergencyContact: "+1 (555) 987-6543",
-    emergencyName: "Emergency Contact",
-    bloodType: "O+",
-    height: "175 cm",
-    weight: "70 kg",
-    allergies: "None",
-    chronicConditions: "None",
-    currentMedications: "None",
-    lastCheckup: "2025-12-15"
+    address: "",
+    emergencyContact: "",
+    emergencyName: "",
+    bloodType: "",
+    height: "",
+    weight: "",
+    allergies: "",
+    chronicConditions: "",
+    currentMedications: "",
+    lastCheckup: "",
+    twoFactorEnabled: false,
   });
 
-  // Update profile data when user prop changes
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+
   useEffect(() => {
     if (currentUser) {
       setProfileData(prev => ({
         ...prev,
-        name: currentUser.name || prev.name,
-        email: currentUser.email || prev.email
+        name: prev.name || currentUser.name || "",
+        email: prev.email || currentUser.email || "",
       }));
     }
-  }, [currentUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.name, currentUser?.email]);
 
-  // Fetch profile data from backend
-  useEffect(() => {
-    fetchProfileData(activeTab);
-    // eslint-disable-next-line
-  }, [activeTab]);
-
-  const fetchProfileData = async (tab) => {
+  const fetchProfileData = useCallback(async (tab) => {
     setLoading(true);
     try {
+      const signedInUser = user || authAPI.getCurrentUser();
       if (tab === 'personal') {
         const data = await profileAPI.getPersonalInfo();
-        setProfileData({
-          name: data.personal_info.full_name || '',
-          email: data.personal_info.email || '',
-          phone: data.personal_info.phone || '',
-          dateOfBirth: data.personal_info.dob ? data.personal_info.dob.substring(0,10) : '',
-          gender: data.personal_info.gender || '',
-          address: data.personal_info.address || '',
-          emergencyContact: data.personal_info.emergency_contact?.phone || '',
-          emergencyName: data.personal_info.emergency_contact?.name || ''
-        });
-      } else if (tab === 'medical') {
-        const data = await profileAPI.getMedicalHistory();
+        const info = data?.personal_info || {};
+        const apiUser = data?.user;
+        const resolvedName = info.full_name || apiUser?.name || signedInUser?.name || '';
+        const resolvedEmail = info.email || apiUser?.email || signedInUser?.email || '';
+
         setProfileData(prev => ({
           ...prev,
-          bloodType: data.medical_history.blood_type || '',
-          height: data.medical_history.height || '',
-          weight: data.medical_history.weight || '',
-          lastCheckup: data.medical_history.last_checkup ? data.medical_history.last_checkup.substring(0,10) : '',
-          allergies: (data.medical_history.allergies || []).join(', '),
-          chronicConditions: (data.medical_history.chronic_conditions || []).join(', '),
-          currentMedications: (data.medical_history.medications || []).join(', ')
+          name: resolvedName,
+          email: resolvedEmail,
+          phone: info.phone || '',
+          dateOfBirth: info.dob ? String(info.dob).substring(0, 10) : '',
+          gender: info.gender || 'Male',
+          address: info.address || '',
+          emergencyContact: info.emergency_contact?.phone || '',
+          emergencyName: info.emergency_contact?.name || ''
+        }));
+
+        if (apiUser && onUserUpdate && (apiUser.name !== signedInUser?.name || apiUser.email !== signedInUser?.email)) {
+          onUserUpdate(apiUser);
+        }
+      } else if (tab === 'medical') {
+        const data = await profileAPI.getMedicalHistory();
+        const med = data?.medical_history || {};
+        setProfileData(prev => ({
+          ...prev,
+          bloodType: med.blood_type || '',
+          height: med.height || '',
+          weight: med.weight || '',
+          lastCheckup: med.last_checkup ? String(med.last_checkup).substring(0, 10) : '',
+          allergies: Array.isArray(med.allergies) ? med.allergies.join(', ') : '',
+          chronicConditions: Array.isArray(med.chronic_conditions) ? med.chronic_conditions.join(', ') : '',
+          currentMedications: Array.isArray(med.medications) ? med.medications.join(', ') : ''
         }));
       } else if (tab === 'security') {
         const data = await profileAPI.getSecuritySettings();
         setProfileData(prev => ({
           ...prev,
-          twoFactorEnabled: data.security_settings.two_factor_enabled || false
+          twoFactorEnabled: Boolean(data?.security_settings?.two_factor_enabled)
         }));
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to fetch profile data');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.name, user?.email]);
 
-  // Save changes to backend
+  useEffect(() => {
+    fetchProfileData(activeTab);
+  }, [activeTab, fetchProfileData]);
+
   const handleSave = async () => {
-    setIsEditing(false);
+    if (activeTab === 'personal') {
+      if (!profileData.name.trim() || !profileData.email.trim()) {
+        toast.error('Full Name and Email are required');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       if (activeTab === 'personal') {
-        await profileAPI.updatePersonalInfo({
-          full_name: profileData.name,
-          email: profileData.email,
-          phone: profileData.phone,
-          dob: profileData.dateOfBirth,
+        const res = await profileAPI.updatePersonalInfo({
+          full_name: profileData.name.trim(),
+          email: profileData.email.trim(),
+          phone: profileData.phone.trim(),
+          dob: profileData.dateOfBirth || null,
           gender: profileData.gender,
-          address: profileData.address,
+          address: profileData.address.trim(),
           emergency_contact: {
-            name: profileData.emergencyName,
-            phone: profileData.emergencyContact
+            name: profileData.emergencyName.trim(),
+            phone: profileData.emergencyContact.trim()
           }
         });
+
+        const updatedUser = res?.user || {
+          ...(currentUser || {}),
+          name: profileData.name.trim(),
+          email: profileData.email.trim(),
+        };
+        if (onUserUpdate) {
+          onUserUpdate(updatedUser);
+        } else {
+          try {
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+          } catch {
+            // Ignore storage errors
+          }
+        }
       } else if (activeTab === 'medical') {
         await profileAPI.updateMedicalHistory({
-          blood_type: profileData.bloodType,
-          height: profileData.height,
-          weight: profileData.weight,
-          last_checkup: profileData.lastCheckup,
-          allergies: profileData.allergies.split(',').map(s => s.trim()),
-          chronic_conditions: profileData.chronicConditions.split(',').map(s => s.trim()),
-          medications: profileData.currentMedications.split(',').map(s => s.trim())
+          blood_type: profileData.bloodType.trim(),
+          height: profileData.height.trim(),
+          weight: profileData.weight.trim(),
+          last_checkup: profileData.lastCheckup || null,
+          allergies: profileData.allergies.split(',').map(s => s.trim()).filter(Boolean),
+          chronic_conditions: profileData.chronicConditions.split(',').map(s => s.trim()).filter(Boolean),
+          medications: profileData.currentMedications.split(',').map(s => s.trim()).filter(Boolean)
         });
       } else if (activeTab === 'security') {
         await profileAPI.updateSecuritySettings({
           two_factor_enabled: profileData.twoFactorEnabled
         });
       }
+      setIsEditing(false);
       toast.success('Profile updated successfully');
     } catch (err) {
-      toast.error('Failed to update profile');
+      toast.error(err?.response?.data?.message || 'Failed to update profile');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
+  };
+
+  const handlePasswordUpdate = async () => {
+    if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+      toast.error('Please enter your current and new password');
+      return;
+    }
+    if (passwordForm.newPassword.length < 6) {
+      toast.error('New password must be at least 6 characters');
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error('New passwords do not match');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await profileAPI.updateSecuritySettings({
+        current_password: passwordForm.currentPassword,
+        new_password: passwordForm.newPassword,
+        two_factor_enabled: profileData.twoFactorEnabled,
+      });
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      toast.success('Password updated successfully');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to update password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggle2FA = async () => {
+    const nextValue = !profileData.twoFactorEnabled;
+    setLoading(true);
+    try {
+      await profileAPI.updateSecuritySettings({ two_factor_enabled: nextValue });
+      setProfileData(prev => ({ ...prev, twoFactorEnabled: nextValue }));
+      toast.success(nextValue ? '2FA enabled' : '2FA disabled');
+    } catch {
+      toast.error('Failed to update 2FA setting');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownloadData = () => {
+    try {
+      const exportPayload = {
+        user: { name: profileData.name, email: profileData.email },
+        profile: profileData,
+        exportedAt: new Date().toISOString(),
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vitalease-profile.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Account data downloaded');
+    } catch {
+      toast.error('Unable to download account data');
+    }
   };
 
   const handleInputChange = (field, value) => {
-    setProfileData({ ...profileData, [field]: value });
+    setProfileData(prev => ({ ...prev, [field]: value }));
   };
 
+  const displayName = profileData.name || currentUser?.name || "Member";
+  const displayEmail = profileData.email || currentUser?.email || "";
+  const initials = displayName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(n => n[0])
+    .join("")
+    .toUpperCase() || "U";
+
+  const inputBaseClass = `w-full px-4 py-3 rounded-lg border-2 border-[#14120F] font-retro-mono text-xs sm:text-sm text-[#14120F] focus:outline-none transition ${
+    isEditing ? "bg-white focus:bg-[#FDF5DC]" : "bg-[#FDF6DE] opacity-85 cursor-not-allowed"
+  }`;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600/20 to-blue-600/20 rounded-2xl p-8 backdrop-blur-sm border border-purple-500/20 shadow-xl">
+    <div className="space-y-8 max-w-6xl">
+      {/* Header Banner */}
+      <div className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-          <div className="relative">
-            <div className="w-28 h-28 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center text-white text-4xl font-bold">
-              {profileData.name.split(' ').map(n => n[0]).join('')}
+          <div className="w-24 h-24 rounded-xl bg-[#F5B700] border-[3px] border-[#14120F] shadow-[4px_4px_0_#14120F] flex items-center justify-center text-[#14120F] font-pixel-title text-2xl shrink-0">
+            {initials}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <h1 className="font-pixel-title text-[20px] sm:text-[26px] leading-[1.4] text-[#14120F] mb-2 truncate">
+              {displayName}
+            </h1>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 font-retro-mono text-xs sm:text-sm text-[#2F2A22]">
+              {displayEmail && (
+                <div className="flex items-center gap-2">
+                  <Mail size={16} className="text-[#14120F] shrink-0" />
+                  <span className="truncate">{displayEmail}</span>
+                </div>
+              )}
+              {profileData.phone && (
+                <div className="flex items-center gap-2">
+                  <Phone size={16} className="text-[#14120F] shrink-0" />
+                  <span>{profileData.phone}</span>
+                </div>
+              )}
             </div>
-            <button className="absolute bottom-0 right-0 w-10 h-10 rounded-full bg-blue-500 hover:bg-blue-600 flex items-center justify-center text-white transition shadow-lg">
-              <Camera size={18} />
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isEditing && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setIsEditing(false);
+                  fetchProfileData(activeTab);
+                }}
+                className="px-4 py-3 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => (isEditing ? handleSave() : setIsEditing(true))}
+              className="px-5 py-3 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-md font-retro-mono font-bold text-xs sm:text-sm text-[#14120F] transition flex items-center gap-2 disabled:opacity-50 active:translate-x-[1px] active:translate-y-[1px]"
+            >
+              {isEditing ? (
+                <>
+                  <Save size={18} />
+                  <span>{loading ? "Saving..." : "Save Changes"}</span>
+                </>
+              ) : (
+                <>
+                  <Edit size={18} />
+                  <span>Edit Profile</span>
+                </>
+              )}
             </button>
           </div>
-          
-          <div className="flex-1">
-            <h1 className="font-poppins font-bold text-4xl text-white mb-2">
-              {profileData.name}
-            </h1>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 text-gray-300">
-              <div className="flex items-center gap-2">
-                <Mail size={18} className="text-blue-400" />
-                <span>{profileData.email}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Phone size={18} className="text-blue-400" />
-                <span>{profileData.phone}</span>
-              </div>
-            </div>
-          </div>
-          
-          <button
-            onClick={() => isEditing ? handleSave() : setIsEditing(true)}
-            className="px-6 py-3 bg-gradient-to-r from-blue-500 to-green-500 rounded-xl text-white font-semibold hover:shadow-lg transition flex items-center gap-2"
-          >
-            {isEditing ? (
-              <>
-                <Save size={20} />
-                Save Changes
-              </>
-            ) : (
-              <>
-                <Edit size={20} />
-                Edit Profile
-              </>
-            )}
-          </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         {[
           { id: "personal", label: "Personal Info", icon: User },
           { id: "medical", label: "Medical History", icon: Heart },
           { id: "security", label: "Security", icon: Shield },
         ].map((tab) => {
           const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition ${
-                activeTab === tab.id
-                  ? "bg-gradient-to-r from-purple-500 to-blue-500 text-white shadow-lg"
-                  : "bg-white/5 text-gray-300 hover:text-white border border-white/10"
+              type="button"
+              onClick={() => {
+                setIsEditing(false);
+                setActiveTab(tab.id);
+              }}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-[#14120F] font-retro-mono text-xs transition ${
+                isActive
+                  ? "bg-[#F5B700] font-bold text-[#14120F] shadow-[3px_3px_0_#14120F]"
+                  : "bg-white text-[#14120F] shadow-[2px_2px_0_#14120F] hover:bg-[#FDF5DC]"
               }`}
             >
-              <Icon size={18} />
+              <Icon size={16} strokeWidth={2.25} />
               <span>{tab.label}</span>
             </button>
           );
@@ -223,17 +359,16 @@ const ProfileSection = ({ user }) => {
 
       {/* Personal Info Tab */}
       {activeTab === "personal" && (
-        <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-8 border border-white/10 shadow-lg">
-          <h2 className="font-poppins font-semibold text-2xl text-white mb-6 flex items-center gap-2">
-            <User size={24} className="text-blue-400" />
-            Personal Information
+        <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8">
+          <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
+            <User size={20} className="text-[#14120F]" />
+            <span>Personal Information</span>
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Full Name */}
             <div>
-              <label className="flex items-center gap-2 text-gray-300 mb-2">
-                <User size={18} />
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <User size={15} />
                 Full Name
               </label>
               <input
@@ -241,16 +376,14 @@ const ProfileSection = ({ user }) => {
                 value={profileData.name}
                 onChange={(e) => handleInputChange("name", e.target.value)}
                 disabled={!isEditing}
-                className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                  !isEditing && "opacity-60 cursor-not-allowed"
-                }`}
+                placeholder="Enter your full name"
+                className={inputBaseClass}
               />
             </div>
 
-            {/* Email */}
             <div>
-              <label className="flex items-center gap-2 text-gray-300 mb-2">
-                <Mail size={18} />
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <Mail size={15} />
                 Email Address
               </label>
               <input
@@ -258,16 +391,14 @@ const ProfileSection = ({ user }) => {
                 value={profileData.email}
                 onChange={(e) => handleInputChange("email", e.target.value)}
                 disabled={!isEditing}
-                className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                  !isEditing && "opacity-60 cursor-not-allowed"
-                }`}
+                placeholder="Enter your email"
+                className={inputBaseClass}
               />
             </div>
 
-            {/* Phone */}
             <div>
-              <label className="flex items-center gap-2 text-gray-300 mb-2">
-                <Phone size={18} />
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <Phone size={15} />
                 Phone Number
               </label>
               <input
@@ -275,16 +406,14 @@ const ProfileSection = ({ user }) => {
                 value={profileData.phone}
                 onChange={(e) => handleInputChange("phone", e.target.value)}
                 disabled={!isEditing}
-                className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                  !isEditing && "opacity-60 cursor-not-allowed"
-                }`}
+                placeholder="Optional phone number"
+                className={inputBaseClass}
               />
             </div>
 
-            {/* Date of Birth */}
             <div>
-              <label className="flex items-center gap-2 text-gray-300 mb-2">
-                <Calendar size={18} />
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <Calendar size={15} />
                 Date of Birth
               </label>
               <input
@@ -292,36 +421,31 @@ const ProfileSection = ({ user }) => {
                 value={profileData.dateOfBirth}
                 onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
                 disabled={!isEditing}
-                className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                  !isEditing && "opacity-60 cursor-not-allowed"
-                }`}
+                className={inputBaseClass}
               />
             </div>
 
-            {/* Gender */}
             <div>
-              <label className="flex items-center gap-2 text-gray-300 mb-2">
-                <User size={18} />
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <User size={15} />
                 Gender
               </label>
               <select
                 value={profileData.gender}
                 onChange={(e) => handleInputChange("gender", e.target.value)}
                 disabled={!isEditing}
-                className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                  !isEditing && "opacity-60 cursor-not-allowed"
-                }`}
+                className={inputBaseClass}
               >
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
                 <option value="Other">Other</option>
+                <option value="Prefer not to say">Prefer not to say</option>
               </select>
             </div>
 
-            {/* Address */}
             <div className="md:col-span-2">
-              <label className="flex items-center gap-2 text-gray-300 mb-2">
-                <MapPin size={18} />
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <MapPin size={15} />
                 Address
               </label>
               <input
@@ -329,23 +453,21 @@ const ProfileSection = ({ user }) => {
                 value={profileData.address}
                 onChange={(e) => handleInputChange("address", e.target.value)}
                 disabled={!isEditing}
-                className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                  !isEditing && "opacity-60 cursor-not-allowed"
-                }`}
+                placeholder="Optional address"
+                className={inputBaseClass}
               />
             </div>
           </div>
 
-          {/* Emergency Contact */}
-          <div className="mt-8 pt-8 border-t border-white/10">
-            <h3 className="font-semibold text-xl text-white mb-4 flex items-center gap-2">
-              <AlertCircle size={20} className="text-red-400" />
-              Emergency Contact
+          <div className="mt-8 pt-6 border-t-2 border-[#14120F]/15">
+            <h3 className="font-pixel-title text-xs sm:text-sm text-[#14120F] mb-4 flex items-center gap-2">
+              <AlertCircle size={18} className="text-[#c73c2e]" />
+              <span>Emergency Contact</span>
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="flex items-center gap-2 text-gray-300 mb-2">
-                  <User size={18} />
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                  <User size={15} />
                   Contact Name
                 </label>
                 <input
@@ -353,14 +475,13 @@ const ProfileSection = ({ user }) => {
                   value={profileData.emergencyName}
                   onChange={(e) => handleInputChange("emergencyName", e.target.value)}
                   disabled={!isEditing}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
+                  placeholder="Trusted contact name"
+                  className={inputBaseClass}
                 />
               </div>
               <div>
-                <label className="flex items-center gap-2 text-gray-300 mb-2">
-                  <Phone size={18} />
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                  <Phone size={15} />
                   Contact Phone
                 </label>
                 <input
@@ -368,9 +489,8 @@ const ProfileSection = ({ user }) => {
                   value={profileData.emergencyContact}
                   onChange={(e) => handleInputChange("emergencyContact", e.target.value)}
                   disabled={!isEditing}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
+                  placeholder="Trusted contact phone"
+                  className={inputBaseClass}
                 />
               </div>
             </div>
@@ -381,74 +501,67 @@ const ProfileSection = ({ user }) => {
       {/* Medical History Tab */}
       {activeTab === "medical" && (
         <div className="space-y-6">
-          {/* Vital Statistics */}
-          <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-8 border border-white/10 shadow-lg">
-            <h2 className="font-poppins font-semibold text-2xl text-white mb-6 flex items-center gap-2">
-              <Activity size={24} className="text-blue-400" />
-              Vital Statistics
+          <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8">
+            <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
+              <Activity size={20} className="text-[#14120F]" />
+              <span>Vital Statistics</span>
             </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
               <div>
-                <label className="text-gray-300 mb-2 block">Blood Type</label>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Blood Type</label>
                 <input
                   type="text"
                   value={profileData.bloodType}
                   onChange={(e) => handleInputChange("bloodType", e.target.value)}
                   disabled={!isEditing}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
+                  placeholder="e.g. O+"
+                  className={inputBaseClass}
                 />
               </div>
               <div>
-                <label className="text-gray-300 mb-2 block">Height</label>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Height</label>
                 <input
                   type="text"
                   value={profileData.height}
                   onChange={(e) => handleInputChange("height", e.target.value)}
                   disabled={!isEditing}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
+                  placeholder="e.g. 175 cm"
+                  className={inputBaseClass}
                 />
               </div>
               <div>
-                <label className="text-gray-300 mb-2 block">Weight</label>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Weight</label>
                 <input
                   type="text"
                   value={profileData.weight}
                   onChange={(e) => handleInputChange("weight", e.target.value)}
                   disabled={!isEditing}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
+                  placeholder="e.g. 70 kg"
+                  className={inputBaseClass}
                 />
               </div>
               <div>
-                <label className="text-gray-300 mb-2 block">Last Checkup</label>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Last Checkup</label>
                 <input
                   type="date"
                   value={profileData.lastCheckup}
                   onChange={(e) => handleInputChange("lastCheckup", e.target.value)}
                   disabled={!isEditing}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
+                  className={inputBaseClass}
                 />
               </div>
             </div>
           </div>
 
-          {/* Medical Information */}
-          <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-8 border border-white/10 shadow-lg">
-            <h2 className="font-poppins font-semibold text-2xl text-white mb-6 flex items-center gap-2">
-              <FileText size={24} className="text-blue-400" />
-              Medical Information
+          <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8">
+            <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
+              <FileText size={20} className="text-[#14120F]" />
+              <span>Wellness Notes</span>
             </h2>
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div>
-                <label className="flex items-center gap-2 text-gray-300 mb-2">
-                  <AlertCircle size={18} className="text-red-400" />
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                  <AlertCircle size={15} className="text-[#c73c2e]" />
                   Allergies
                 </label>
                 <textarea
@@ -456,44 +569,38 @@ const ProfileSection = ({ user }) => {
                   onChange={(e) => handleInputChange("allergies", e.target.value)}
                   disabled={!isEditing}
                   rows={2}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition resize-none ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
-                  placeholder="List any allergies (medications, food, etc.)"
+                  className={`${inputBaseClass} resize-none`}
+                  placeholder="List any allergies (comma separated)"
                 />
               </div>
 
               <div>
-                <label className="flex items-center gap-2 text-gray-300 mb-2">
-                  <Heart size={18} className="text-red-400" />
-                  Chronic Conditions
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                  <Heart size={15} className="text-[#c73c2e]" />
+                  Ongoing Conditions
                 </label>
                 <textarea
                   value={profileData.chronicConditions}
                   onChange={(e) => handleInputChange("chronicConditions", e.target.value)}
                   disabled={!isEditing}
                   rows={2}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition resize-none ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
-                  placeholder="List any chronic health conditions"
+                  className={`${inputBaseClass} resize-none`}
+                  placeholder="Optional wellness or health notes"
                 />
               </div>
 
               <div>
-                <label className="flex items-center gap-2 text-gray-300 mb-2">
-                  <FileText size={18} className="text-blue-400" />
-                  Current Medications
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                  <FileText size={15} />
+                  Personal Notes
                 </label>
                 <textarea
                   value={profileData.currentMedications}
                   onChange={(e) => handleInputChange("currentMedications", e.target.value)}
                   disabled={!isEditing}
-                  rows={3}
-                  className={`w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white focus:outline-none focus:border-blue-500 transition resize-none ${
-                    !isEditing && "opacity-60 cursor-not-allowed"
-                  }`}
-                  placeholder="List all current medications with dosage"
+                  rows={2}
+                  className={`${inputBaseClass} resize-none`}
+                  placeholder="Optional personal notes"
                 />
               </div>
             </div>
@@ -503,88 +610,88 @@ const ProfileSection = ({ user }) => {
 
       {/* Security Tab */}
       {activeTab === "security" && (
-        <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-8 border border-white/10 shadow-lg">
-          <h2 className="font-poppins font-semibold text-2xl text-white mb-6 flex items-center gap-2">
-            <Shield size={24} className="text-blue-400" />
-            Security Settings
-          </h2>
+        <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8 space-y-8">
+          <div>
+            <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
+              <Shield size={20} className="text-[#14120F]" />
+              <span>Security Settings</span>
+            </h2>
 
-          <div className="space-y-6">
-            {/* Change Password */}
-            <div>
-              <h3 className="text-white font-semibold mb-4">Change Password</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="text-gray-300 mb-2 block">Current Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter current password"
-                    className="w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 transition"
-                  />
-                </div>
-                <div>
-                  <label className="text-gray-300 mb-2 block">New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Enter new password"
-                    className="w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 transition"
-                  />
-                </div>
-                <div>
-                  <label className="text-gray-300 mb-2 block">Confirm New Password</label>
-                  <input
-                    type="password"
-                    placeholder="Confirm new password"
-                    className="w-full px-4 py-3 rounded-xl border bg-purple-700/30 border-white/10 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 transition"
-                  />
-                </div>
-                <button 
-                  onClick={() => toast.success('Password updated successfully')}
-                  className="px-6 py-3 bg-gradient-to-r from-blue-500 to-green-500 rounded-xl text-white font-semibold hover:shadow-lg transition"
-                >
-                  Update Password
-                </button>
+            <div className="space-y-4 max-w-xl">
+              <div>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Current Password</label>
+                <input
+                  type="password"
+                  value={passwordForm.currentPassword}
+                  onChange={(e) => setPasswordForm(p => ({ ...p, currentPassword: e.target.value }))}
+                  placeholder="Enter current password"
+                  className="w-full px-4 py-3 rounded-lg border-2 border-[#14120F] bg-[#FDF6DE] focus:bg-white font-retro-mono text-xs text-[#14120F] focus:outline-none"
+                />
               </div>
+              <div>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">New Password</label>
+                <input
+                  type="password"
+                  value={passwordForm.newPassword}
+                  onChange={(e) => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))}
+                  placeholder="Enter new password"
+                  className="w-full px-4 py-3 rounded-lg border-2 border-[#14120F] bg-[#FDF6DE] focus:bg-white font-retro-mono text-xs text-[#14120F] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Confirm New Password</label>
+                <input
+                  type="password"
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))}
+                  placeholder="Confirm new password"
+                  className="w-full px-4 py-3 rounded-lg border-2 border-[#14120F] bg-[#FDF6DE] focus:bg-white font-retro-mono text-xs text-[#14120F] focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handlePasswordUpdate}
+                className="px-6 py-3 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition disabled:opacity-50"
+              >
+                Update Password
+              </button>
             </div>
+          </div>
 
-            {/* Two-Factor Authentication */}
-            <div className="pt-6 border-t border-white/10">
-              <h3 className="text-white font-semibold mb-4">Two-Factor Authentication</h3>
-              <div className="flex items-center justify-between p-4 bg-purple-700/30 rounded-xl border border-white/10">
-                <div>
-                  <p className="text-white font-medium">Enable 2FA</p>
-                  <p className="text-gray-400 text-sm">Add an extra layer of security</p>
-                </div>
-                <button 
-                  onClick={() => toast.success('2FA enabled successfully')}
-                  className="px-6 py-2 bg-blue-500 hover:bg-blue-600 rounded-lg text-white font-medium transition"
-                >
-                  Enable
-                </button>
+          <div className="pt-6 border-t-2 border-[#14120F]/15">
+            <h3 className="font-retro-mono font-bold text-sm text-[#14120F] mb-3">Two-Factor Authentication</h3>
+            <div className="flex items-center justify-between gap-4 p-4 bg-[#FDF6DE] rounded-lg border-2 border-[#14120F]">
+              <div>
+                <p className="font-retro-mono font-bold text-xs text-[#14120F]">Enable 2FA</p>
+                <p className="font-retro-mono text-[11px] text-[#453D32]">Add an extra layer of account protection</p>
               </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleToggle2FA}
+                className={`px-5 py-2 border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition ${
+                  profileData.twoFactorEnabled ? "bg-[#F5B700]" : "bg-white hover:bg-[#FDF5DC]"
+                }`}
+              >
+                {profileData.twoFactorEnabled ? "Enabled" : "Enable"}
+              </button>
             </div>
+          </div>
 
-            {/* Account Actions */}
-            <div className="pt-6 border-t border-white/10">
-              <h3 className="text-white font-semibold mb-4">Account Actions</h3>
-              <div className="space-y-3">
-                <button 
-                  onClick={() => toast.success('Account data exported')}
-                  className="w-full py-3 rounded-xl bg-purple-700/30 text-white font-medium hover:bg-purple-700/50 transition border border-white/10 flex items-center justify-center gap-2"
-                >
-                  <FileText size={18} />
-                  Download My Data
-                </button>
-                <button className="w-full py-3 rounded-xl bg-red-500/20 text-red-400 font-medium hover:bg-red-500/30 transition border border-red-500/30 flex items-center justify-center gap-2">
-                  <AlertCircle size={18} />
-                  Delete Account
-                </button>
-              </div>
-            </div>
+          <div className="pt-6 border-t-2 border-[#14120F]/15">
+            <h3 className="font-retro-mono font-bold text-sm text-[#14120F] mb-3">Account Data</h3>
+            <button
+              type="button"
+              onClick={handleDownloadData}
+              className="px-5 py-3 rounded-lg bg-[#FDF5DC] hover:bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] font-retro-mono font-bold text-xs text-[#14120F] transition inline-flex items-center gap-2"
+            >
+              <FileText size={16} />
+              <span>Download My Data</span>
+            </button>
           </div>
         </div>
       )}
-
     </div>
   );
 };
