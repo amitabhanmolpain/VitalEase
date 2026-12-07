@@ -1,5 +1,4 @@
 import { motion } from 'framer-motion';
-import { Trophy } from 'lucide-react';
 
 const XPBar = ({ xp, level }) => {
   const xpForCurrentLevel = (level - 1) * 100;
@@ -10,33 +9,21 @@ const XPBar = ({ xp, level }) => {
 
   return (
     <div className="w-full">
-      <div className="flex justify-between items-center mb-2">
-        <span className="text-sm font-semibold text-purple-200">
+      <div className="flex justify-between items-center mb-2 font-retro-mono">
+        <span className="text-xs font-bold text-[#14120F]">
           XP: {currentLevelXP} / {xpNeeded}
         </span>
-        <span className="text-xs text-purple-300/80 font-medium">
+        <span className="text-[11px] text-[#453D32] font-bold">
           {Math.max(0, xpNeeded - currentLevelXP)} to next level
         </span>
       </div>
-      <div className="w-full h-6 bg-gray-800/50 rounded-full overflow-hidden border-2 border-purple-500/30">
+      <div className="w-full h-5 bg-[#FDF6DE] rounded-full overflow-hidden border-2 border-[#14120F]">
         <motion.div
-          className="h-full bg-gradient-to-r from-purple-500 via-pink-500 to-yellow-500 relative"
+          className="h-full bg-[#F5B700]"
           initial={{ width: 0 }}
           animate={{ width: `${percentage}%` }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-        >
-          <motion.div
-            className="absolute inset-0 bg-white/30"
-            animate={{
-              x: ['-100%', '100%']
-            }}
-            transition={{
-              repeat: Infinity,
-              duration: 1.5,
-              ease: "linear"
-            }}
-          />
-        </motion.div>
+          transition={{ duration: 0.6, ease: "easeOut" }}
+        />
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion';
-import { X, Music, Minimize2 } from 'lucide-react';
+import { X, Music, Minimize2, Play, Pause } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 
 const MusicPlayer = ({ onClose }) => {
   const [isMinimized, setIsMinimized] = useState(true);
+  const [playing, setPlaying] = useState(true);
   const audioCtxRef = useRef(null);
   const masterGainRef = useRef(null);
   const isPlayingRef = useRef(true);
@@ -20,12 +21,11 @@ const MusicPlayer = ({ onClose }) => {
       masterGain.connect(ctx.destination);
       masterGainRef.current = masterGain;
 
-      // Soft ambient 8-bit synth arpeggio progression (C - Am - F - G)
       const chordProgressions = [
-        [261.63, 329.63, 392.00], // C major
-        [220.00, 261.63, 329.63], // A minor
-        [174.61, 220.00, 261.63], // F major
-        [196.00, 246.94, 293.66]  // G major
+        [261.63, 329.63, 392.00],
+        [220.00, 261.63, 329.63],
+        [174.61, 220.00, 261.63],
+        [196.00, 246.94, 293.66]
       ];
 
       let chordIdx = 0;
@@ -42,8 +42,8 @@ const MusicPlayer = ({ onClose }) => {
 
         const osc = ctx.createOscillator();
         const noteGain = ctx.createGain();
-        
-        osc.type = 'triangle'; // Soft retro synth wave
+
+        osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
         noteGain.gain.setValueAtTime(0.08, ctx.currentTime);
@@ -62,14 +62,12 @@ const MusicPlayer = ({ onClose }) => {
         }
       };
 
-      // Play note every 300ms
       timer = setInterval(playNextSynthNote, 300);
 
-      // Ducking interval: lower volume when TTS is speaking
       const duckingInterval = setInterval(() => {
         if (masterGainRef.current && audioCtxRef.current) {
           const isSpeaking = window.speechSynthesis && window.speechSynthesis.speaking;
-          const targetVol = isSpeaking ? 0.03 : 0.15;
+          const targetVol = !isPlayingRef.current ? 0 : isSpeaking ? 0.03 : 0.15;
           masterGainRef.current.gain.setTargetAtTime(targetVol, audioCtxRef.current.currentTime, 0.1);
         }
       }, 100);
@@ -91,9 +89,11 @@ const MusicPlayer = ({ onClose }) => {
     if (!masterGainRef.current || !audioCtxRef.current) return;
     if (isPlayingRef.current) {
       isPlayingRef.current = false;
+      setPlaying(false);
       masterGainRef.current.gain.setValueAtTime(0, audioCtxRef.current.currentTime);
     } else {
       isPlayingRef.current = true;
+      setPlaying(true);
       if (audioCtxRef.current.state === 'suspended') {
         audioCtxRef.current.resume();
       }
@@ -103,21 +103,14 @@ const MusicPlayer = ({ onClose }) => {
 
   if (isMinimized) {
     return (
-      <motion.button
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
+      <button
+        type="button"
         onClick={() => setIsMinimized(false)}
-        className="fixed bottom-6 right-6 z-[100] p-4 bg-gradient-to-r from-red-600 to-pink-600 rounded-full shadow-2xl border-2 border-white/20"
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.9 }}
+        title="Open Battle Music Controls"
+        className="fixed bottom-6 right-6 z-[100] p-3.5 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-xl text-[#14120F] transition"
       >
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 4, ease: "linear" }}
-        >
-          <Music size={28} className="text-white" />
-        </motion.div>
-      </motion.button>
+        <Music size={22} />
+      </button>
     );
   }
 
@@ -126,55 +119,50 @@ const MusicPlayer = ({ onClose }) => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-[100] p-4"
+      className="fixed inset-0 bg-black/65 flex items-center justify-center z-[100] p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ scale: 0.8, opacity: 0 }}
+        initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.8, opacity: 0 }}
+        exit={{ scale: 0.9, opacity: 0 }}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-md"
       >
-        {/* Control Buttons */}
-        <div className="absolute -top-12 right-0 flex gap-2">
+        <div className="flex justify-end gap-2 mb-2.5">
           <button
+            type="button"
             onClick={() => setIsMinimized(true)}
-            className="p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white transition backdrop-blur-sm flex items-center gap-2"
+            className="px-3 py-1.5 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] flex items-center gap-1.5"
           >
-            <Minimize2 size={20} />
-            <span className="font-semibold">Minimize</span>
+            <Minimize2 size={14} />
+            <span>Minimize</span>
           </button>
           <button
+            type="button"
             onClick={onClose}
-            className="p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white transition backdrop-blur-sm flex items-center gap-2"
+            className="px-3 py-1.5 bg-[#FF7466] hover:bg-[#f26455] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] flex items-center gap-1.5"
           >
-            <X size={24} />
-            <span className="font-semibold">Close</span>
+            <X size={14} />
+            <span>Close</span>
           </button>
         </div>
 
-        {/* Audio Player Card */}
-        <div className="bg-gradient-to-br from-purple-900/95 to-pink-900/95 backdrop-blur-md rounded-2xl p-8 shadow-2xl border-4 border-purple-500/50">
-          <div className="text-center mb-6">
-            <motion.div
-              animate={{ scale: [1, 1.1, 1] }}
-              transition={{ repeat: Infinity, duration: 2 }}
-              className="w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center cursor-pointer"
-              onClick={handleTogglePlay}
-              title="Click to Pause/Play"
-            >
-              <Music size={48} className="text-white" />
-            </motion.div>
-            <h3 className="text-2xl font-bold text-white mb-2">🎵 Battle Music Playing</h3>
-            <p className="text-purple-200">Keep fighting those negative thoughts!</p>
-          </div>
-
-          <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
-            <p className="text-white/90 text-center text-sm">
-              🎧 Ambient synth loop is playing. It will automatically lower volume when scenario speech is active!
-            </p>
-          </div>
+        <div className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-7 text-center text-[#14120F]">
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            title="Click to Pause/Play"
+            className="w-20 h-20 mx-auto mb-4 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-xl flex items-center justify-center transition"
+          >
+            {playing ? <Pause size={32} /> : <Play size={32} />}
+          </button>
+          <h3 className="font-pixel-title text-sm text-[#14120F] mb-2">
+            {playing ? 'Battle Music Playing' : 'Music Paused'}
+          </h3>
+          <p className="font-retro-mono text-xs text-[#2C261F] mb-4">
+            Gentle ambient synth—automatically softens when scenarios are spoken aloud.
+          </p>
         </div>
       </motion.div>
     </motion.div>

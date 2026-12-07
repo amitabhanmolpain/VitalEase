@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Zap, Target, Award, Volume2, VolumeX, Sparkles, Music } from 'lucide-react';
+import { ArrowLeft, Zap, Target, Award, Volume2, VolumeX, Sparkles, Music, Swords, AlertTriangle } from 'lucide-react';
 import useGameStore from '../../store/gameStore';
 import { statsAPI } from '../../services/statsApi';
 import XPBar from './UI/XPBar';
@@ -14,90 +14,12 @@ import AnxietyGhost from './Enemies/AnxietyGhost';
 import HopelessnessTroll from './Enemies/HopelessnessTroll';
 
 const renderBadgeIcon = (name) => {
-  let badgeTitle = name;
-  let emoji = "🎖️";
-  let colors = {
-    bg: "from-slate-700 to-slate-900",
-    border: "border-slate-500",
-    glow: "shadow-slate-500/30"
-  };
-
-  if (name.includes("Level")) {
-    const lvlNum = parseInt(name.replace(/\D/g, "")) || 1;
-    if (lvlNum === 1) {
-      emoji = "🛡️";
-      colors = {
-        bg: "from-blue-500 via-indigo-600 to-indigo-850",
-        border: "border-blue-400",
-        glow: "shadow-blue-500/40"
-      };
-    } else if (lvlNum === 2) {
-      emoji = "⚔️";
-      colors = {
-        bg: "from-cyan-500 via-teal-600 to-teal-850",
-        border: "border-cyan-400",
-        glow: "shadow-cyan-500/40"
-      };
-    } else if (lvlNum === 3) {
-      emoji = "👑";
-      colors = {
-        bg: "from-yellow-400 via-amber-500 to-amber-700",
-        border: "border-yellow-300",
-        glow: "shadow-yellow-500/40"
-      };
-    } else if (lvlNum === 4) {
-      emoji = "🔮";
-      colors = {
-        bg: "from-purple-500 via-pink-600 to-pink-850",
-        border: "border-purple-400",
-        glow: "shadow-purple-500/40"
-      };
-    } else {
-      emoji = "⚡";
-      colors = {
-        bg: "from-red-500 via-orange-500 to-yellow-600",
-        border: "border-orange-400",
-        glow: "shadow-orange-500/40"
-      };
-    }
-  } else if (name === "Mind Warrior") {
-    emoji = "🥋";
-    colors = {
-      bg: "from-emerald-500 to-teal-600",
-      border: "border-emerald-400",
-      glow: "shadow-emerald-500/30"
-    };
-  } else if (name === "Thought Champion") {
-    emoji = "🏆";
-    colors = {
-      bg: "from-yellow-400 to-amber-500",
-      border: "border-yellow-300",
-      glow: "shadow-yellow-400/30"
-    };
-  } else if (name === "10 Victories") {
-    emoji = "🥇";
-    colors = {
-      bg: "from-yellow-500 to-yellow-600",
-      border: "border-yellow-300",
-      glow: "shadow-yellow-500/30"
-    };
-  } else if (name === "Battle Master") {
-    emoji = "🎖️";
-    colors = {
-      bg: "from-rose-500 to-red-600",
-      border: "border-rose-400",
-      glow: "shadow-rose-500/30"
-    };
-  }
-
   return (
-    <div className={`flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 shadow-lg ${colors.glow} text-white hover:bg-white/10 transition-all cursor-pointer`}>
-      <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${colors.bg} border-2 ${colors.border} flex items-center justify-center relative shadow-inner overflow-hidden flex-shrink-0`}>
-        {/* Shiny Gloss Highlight */}
-        <div className="absolute top-0 left-0 right-0 h-1/2 bg-white/20 rounded-t-full pointer-events-none" />
-        <span className="text-2xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">{emoji}</span>
+    <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-white border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] text-[#14120F]">
+      <div className="w-8 h-8 rounded-md bg-[#F5B700] border-2 border-[#14120F] flex items-center justify-center shrink-0">
+        <Award size={16} className="text-[#14120F]" />
       </div>
-      <span className="font-extrabold text-sm tracking-wide whitespace-nowrap">{badgeTitle}</span>
+      <span className="font-retro-mono font-bold text-xs whitespace-nowrap">{name}</span>
     </div>
   );
 };
@@ -108,7 +30,6 @@ const BattleArena = ({ onExit }) => {
     level,
     streak,
     victories,
-    totalBattles,
     badges,
     currentScenario,
     scenarios,
@@ -141,29 +62,16 @@ const BattleArena = ({ onExit }) => {
       const now = ctx.currentTime;
       const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
       notes.forEach((freq, idx) => {
-        // Primary synth note (Triangle wave for chiptune warmth)
         const osc1 = ctx.createOscillator();
         const gain1 = ctx.createGain();
         osc1.type = 'triangle';
         osc1.frequency.value = freq;
-        gain1.gain.setValueAtTime(0.3, now + idx * 0.07);
+        gain1.gain.setValueAtTime(0.22, now + idx * 0.07);
         gain1.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.4);
         osc1.connect(gain1);
         gain1.connect(ctx.destination);
         osc1.start(now + idx * 0.07);
         osc1.stop(now + idx * 0.07 + 0.45);
-
-        // Harmonic shimmer note (Sine wave octave above)
-        const osc2 = ctx.createOscillator();
-        const gain2 = ctx.createGain();
-        osc2.type = 'sine';
-        osc2.frequency.value = freq * 1.5;
-        gain2.gain.setValueAtTime(0.15, now + idx * 0.07);
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
-        osc2.connect(gain2);
-        gain2.connect(ctx.destination);
-        osc2.start(now + idx * 0.07);
-        osc2.stop(now + idx * 0.07 + 0.4);
       });
     } catch (e) {
       console.error(e);
@@ -178,7 +86,7 @@ const BattleArena = ({ onExit }) => {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.volume = 1.0;
       utterance.rate = 0.95;
-      
+
       const voices = window.speechSynthesis.getVoices();
       const voice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Zira') || v.name.includes('David')));
       if (voice) {
@@ -188,20 +96,17 @@ const BattleArena = ({ onExit }) => {
     }
   };
 
-  // Typing animation effect
   useEffect(() => {
     setDisplayedText('');
     setIsTyping(true);
     let currentIndex = 0;
     const text = scenario.situation;
-    
-    // Auto-speak situation loudly on load
+
     speakSituation(text);
 
     const typingInterval = setInterval(() => {
       if (currentIndex < text.length) {
         setDisplayedText(text.substring(0, currentIndex + 1));
-        // Play typing sound every 3rd character
         if (currentIndex % 3 === 0) {
           import('../EmotionQuest/soundManager').then(module => {
             module.default.playTyping();
@@ -221,11 +126,6 @@ const BattleArena = ({ onExit }) => {
       }
     };
   }, [currentScenario, scenario.situation]);
-
-  useEffect(() => {
-    // Auto-play music when battle starts
-    setShowMusicPlayer(true);
-  }, []);
 
   const getEnemyComponent = () => {
     switch (scenario.enemy) {
@@ -253,41 +153,39 @@ const BattleArena = ({ onExit }) => {
       case 'hopelessness-troll':
         return 'Hopelessness Troll';
       default:
-        return 'Unknown Enemy';
+        return 'Thought Monster';
     }
   };
 
   const playSound = (type) => {
     if (!soundEnabled) return;
-    
-    // Simple beep sounds using Web Audio API
+
     const audioContext = new (window.AudioContext || window.webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
-    
+
     oscillator.connect(gainNode);
     gainNode.connect(audioContext.destination);
-    
+
     if (type === 'hit') {
       oscillator.frequency.value = 800;
-      gainNode.gain.value = 0.3;
+      gainNode.gain.value = 0.25;
       oscillator.start();
       oscillator.stop(audioContext.currentTime + 0.1);
     } else if (type === 'victory') {
-      // Victory fanfare
       [523, 659, 784, 1047].forEach((freq, i) => {
         const osc = audioContext.createOscillator();
         const gain = audioContext.createGain();
         osc.connect(gain);
         gain.connect(audioContext.destination);
         osc.frequency.value = freq;
-        gain.gain.value = 0.2;
+        gain.gain.value = 0.18;
         osc.start(audioContext.currentTime + i * 0.15);
         osc.stop(audioContext.currentTime + i * 0.15 + 0.2);
       });
     } else if (type === 'wrong') {
       oscillator.frequency.value = 200;
-      gainNode.gain.value = 0.2;
+      gainNode.gain.value = 0.18;
       oscillator.start();
       oscillator.stop(audioContext.currentTime + 0.3);
     }
@@ -297,20 +195,19 @@ const BattleArena = ({ onExit }) => {
     setButtonsDisabled(true);
     setEnemyHit(true);
     playSound('hit');
-    
+
     incrementBattles();
-    
+
     setTimeout(async () => {
       if (option.isCorrect) {
         setEnemyDefeated(true);
         playSound('victory');
-        
+
         const oldLevel = level;
         addXP(20);
         incrementStreak();
         incrementVictories();
 
-        // Level up or victory/streak badge check
         const newXP = xp + 20;
         const newLevel = Math.floor(newXP / 100) + 1;
         const isFirstVictory = (victories === 0);
@@ -336,7 +233,7 @@ const BattleArena = ({ onExit }) => {
             setUnlockedBadge("Thought Champion");
           }, 800);
         }
-        
+
         const correctOption = scenario.options.find(opt => opt.isCorrect);
         setResult({
           isCorrect: true,
@@ -345,7 +242,6 @@ const BattleArena = ({ onExit }) => {
           streak: streak + 1
         });
 
-        // Submit victory to backend
         try {
           await statsAPI.updateStats({
             game: 'thoughtbattle',
@@ -360,7 +256,7 @@ const BattleArena = ({ onExit }) => {
         playSound('wrong');
         addXP(5);
         resetStreak();
-        
+
         const correctOption = scenario.options.find(opt => opt.isCorrect);
         setResult({
           isCorrect: false,
@@ -369,7 +265,6 @@ const BattleArena = ({ onExit }) => {
           streak: 0
         });
 
-        // Submit loss to backend
         try {
           await statsAPI.updateStats({
             game: 'thoughtbattle',
@@ -381,7 +276,7 @@ const BattleArena = ({ onExit }) => {
           console.error('Failed to update stats:', error);
         }
       }
-      
+
       setEnemyHit(false);
     }, 800);
   };
@@ -394,280 +289,189 @@ const BattleArena = ({ onExit }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-purple-950 to-zinc-950 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto mb-4"></div>
-          <p className="text-white text-xl">Loading your progress...</p>
+      <div className="min-h-screen bg-[#FBF0D1] flex items-center justify-center p-6">
+        <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-8 text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#14120F] border-t-[#F5B700] mx-auto mb-4" />
+          <p className="font-retro-mono font-bold text-sm text-[#14120F]">Loading your progress...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-purple-950 to-zinc-950 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {[...Array(20)].map((_, i) => (
-          <motion.div
-            key={i}
-            className="absolute w-2 h-2 bg-white/20 rounded-full"
-            style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`
-            }}
-            animate={{
-              y: [0, -30, 0],
-              opacity: [0.2, 0.5, 0.2],
-              scale: [1, 1.5, 1]
-            }}
-            transition={{
-              repeat: Infinity,
-              duration: 3 + Math.random() * 2,
-              delay: Math.random() * 2
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="relative z-10 p-6 max-w-7xl mx-auto">
+    <div className="min-h-screen bg-[#FBF0D1] relative overflow-hidden">
+      <div className="relative z-10 p-5 sm:p-8 max-w-7xl mx-auto">
         {/* Top Bar */}
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <button
+            type="button"
             onClick={() => {
               import('../../components/EmotionQuest/soundManager').then(m => m.default.playClick());
               onExit();
             }}
-            className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-white transition backdrop-blur-sm"
             onMouseEnter={() => import('../../components/EmotionQuest/soundManager').then(m => m.default.playHover())}
+            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition"
           >
-            <ArrowLeft size={20} />
-            <span className="font-semibold">Exit Battle</span>
+            <ArrowLeft size={16} />
+            <span>Exit Battle</span>
           </button>
 
-          <div className="flex gap-2">
-            {/* Play YouTube Music Button */}
-            <motion.button
+          <div className="flex gap-2.5">
+            <button
+              type="button"
               onClick={() => {
                 import('../EmotionQuest/soundManager').then(m => m.default.playClick());
-                setShowMusicPlayer(true);
+                setShowMusicPlayer(prev => !prev);
               }}
-              className="p-3 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 rounded-xl text-white transition backdrop-blur-sm"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              title="Play Battle Music"
               onMouseEnter={() => import('../EmotionQuest/soundManager').then(m => m.default.playHover())}
+              title="Play Battle Music"
+              className="p-2.5 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md text-[#14120F] transition"
             >
-              <Music size={24} />
-            </motion.button>
+              <Music size={18} />
+            </button>
 
-            <motion.button
+            <button
+              type="button"
               onClick={() => {
                 import('../EmotionQuest/soundManager').then(m => m.default.playClick());
                 toggleSound();
               }}
-              className="p-3 bg-white/10 hover:bg-white/20 rounded-xl text-white transition backdrop-blur-sm"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              title="Mute Sound Effects"
               onMouseEnter={() => import('../EmotionQuest/soundManager').then(m => m.default.playHover())}
+              title={soundEnabled ? "Mute Sound Effects" : "Unmute Sound Effects"}
+              className="p-2.5 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md text-[#14120F] transition"
             >
-              {soundEnabled ? <Volume2 size={24} /> : <VolumeX size={24} />}
-            </motion.button>
+              {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
           </div>
         </div>
 
-        {/* AI Key Status Warning Banner */}
+        {/* AI Fallback Notice */}
         {scenario?.isFallback && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 rounded-2xl bg-amber-500/20 border border-amber-400/40 backdrop-blur-md flex items-center justify-between gap-3 text-amber-200 shadow-xl"
-          >
+          <div className="mb-6 p-4 rounded-xl bg-[#FDF5DC] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-2xl">⚠️</span>
+              <AlertTriangle size={20} className="text-[#9c6300] shrink-0" />
               <div>
-                <p className="font-extrabold text-sm text-amber-300 tracking-wide uppercase">AI Offline Mode</p>
-                <p className="text-xs text-amber-200/90">{scenario?.aiNotice || "The AI API key is inactive or rate-limited. Playing curated offline scenario."}</p>
+                <p className="font-retro-mono font-bold text-xs text-[#14120F] uppercase">Offline Scenario Mode</p>
+                <p className="font-retro-mono text-xs text-[#2C261F]">
+                  {scenario?.aiNotice || "Playing curated CBT battle scenario."}
+                </p>
               </div>
             </div>
-            <span className="px-3 py-1 bg-amber-400/20 text-amber-300 text-xs font-bold rounded-full uppercase tracking-wider">Offline Mode</span>
-          </motion.div>
+            <span className="px-3 py-1 bg-[#F5B700] border-2 border-[#14120F] font-retro-mono font-bold text-[11px] rounded text-[#14120F] self-start sm:self-center">
+              Offline Mode
+            </span>
+          </div>
         )}
 
-        {/* Stats Bar */}
+        {/* Stats Header Bar */}
         <motion.div
-          className="bg-white/5 backdrop-blur-xl rounded-3xl p-6 mb-6 border border-white/10 shadow-2xl relative overflow-hidden"
-          initial={{ y: -50, opacity: 0 }}
+          className="bg-white border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-5 sm:p-6 mb-6"
+          initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-pink-500/5 to-indigo-500/5 pointer-events-none" />
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-center relative z-10">
-            {/* Level Badge */}
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-center">
             <div className="flex items-center justify-center">
               <LevelBadge level={level} />
             </div>
 
-            {/* XP Bar */}
             <div className="md:col-span-2 flex items-center">
               <XPBar xp={xp} level={level} />
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-4 md:col-span-2">
-              {/* Streak Card */}
-              <motion.div 
-                className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 text-center hover:bg-white/10 transition shadow-lg flex flex-col items-center justify-center"
-                whileHover={{ scale: 1.05, y: -2 }}
-              >
-                {/* 3D Noto Lightning Bolt */}
-                <svg viewBox="0 0 100 100" className="w-12 h-12 mb-2 drop-shadow-[0_4px_8px_rgba(251,191,36,0.4)]">
-                  <defs>
-                    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#fef08a" />
-                      <stop offset="50%" stopColor="#fbbf24" />
-                      <stop offset="100%" stopColor="#d97706" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M 55 10 L 25 55 L 48 55 L 40 90 L 75 42 L 52 42 Z" fill="url(#boltGrad)" stroke="#fef08a" strokeWidth="2.5" />
-                </svg>
-                <p className="text-white font-black text-2xl tracking-wide">{streak}</p>
-                <p className="text-purple-300 font-bold text-xs uppercase tracking-wider">Streak</p>
-              </motion.div>
+            <div className="grid grid-cols-3 gap-3 md:col-span-2">
+              <div className="bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
+                <Zap size={18} className="text-[#14120F] mx-auto mb-1" />
+                <p className="font-pixel-title text-base text-[#14120F]">{streak}</p>
+                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#453D32] mt-0.5">Streak</p>
+              </div>
 
-              {/* Wins Card */}
-              <motion.div 
-                className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 text-center hover:bg-white/10 transition shadow-lg flex flex-col items-center justify-center"
-                whileHover={{ scale: 1.05, y: -2 }}
-              >
-                {/* 3D Noto Target */}
-                <svg viewBox="0 0 100 100" className="w-12 h-12 mb-2 drop-shadow-[0_4px_8px_rgba(239,68,68,0.4)]">
-                  <circle cx="50" cy="50" r="40" fill="#ef4444" stroke="#fca5a5" strokeWidth="3" />
-                  <circle cx="50" cy="50" r="28" fill="#ffffff" />
-                  <circle cx="50" cy="50" r="16" fill="#ef4444" />
-                  <circle cx="50" cy="50" r="6" fill="#ffffff" />
-                  {/* Dart */}
-                  <path d="M 50 50 L 75 25 L 80 30 Z" fill="#10b981" />
-                </svg>
-                <p className="text-white font-black text-2xl tracking-wide">{victories}</p>
-                <p className="text-purple-300 font-bold text-xs uppercase tracking-wider">Wins</p>
-              </motion.div>
+              <div className="bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
+                <Target size={18} className="text-[#14120F] mx-auto mb-1" />
+                <p className="font-pixel-title text-base text-[#14120F]">{victories}</p>
+                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#242019] mt-0.5">Wins</p>
+              </div>
 
-              {/* Badges Card */}
-              <motion.div 
-                className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 text-center hover:bg-white/10 transition shadow-lg flex flex-col items-center justify-center"
-                whileHover={{ scale: 1.05, y: -2 }}
-              >
-                {/* 3D Noto Badge */}
-                <svg viewBox="0 0 100 100" className="w-12 h-12 mb-2 drop-shadow-[0_4px_8px_rgba(168,85,247,0.4)]">
-                  <defs>
-                    <linearGradient id="badgeShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#c084fc" />
-                      <stop offset="100%" stopColor="#7e22ce" />
-                    </linearGradient>
-                  </defs>
-                  <polygon points="50,15 80,30 80,65 50,85 20,65 20,30" fill="url(#badgeShieldGrad)" stroke="#e9d5ff" strokeWidth="3" />
-                  <polygon points="50,22 73,34 73,61 50,77 27,61 27,34" fill="#ffffff" opacity="0.15" />
-                  <path d="M 50 32 L 53 41 L 62 42 L 55 48 L 57 57 L 50 52 L 43 57 L 45 48 L 38 42 L 47 41 Z" fill="#fbbf24" />
-                </svg>
-                <p className="text-white font-black text-2xl tracking-wide">{badges.length}</p>
-                <p className="text-purple-300 font-bold text-xs uppercase tracking-wider">Badges</p>
-              </motion.div>
+              <div className="bg-[#FF7466] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
+                <Award size={18} className="text-[#14120F] mx-auto mb-1" />
+                <p className="font-pixel-title text-base text-[#14120F]">{badges.length}</p>
+                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#242019] mt-0.5">Badges</p>
+              </div>
             </div>
           </div>
         </motion.div>
 
-        {/* Battle Arena */}
+        {/* Battle Arena Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-          {/* Enemy Side */}
+          {/* Enemy Stage */}
           <motion.div
-            className="bg-gradient-to-br from-purple-950/60 via-slate-900/60 to-purple-950/60 backdrop-blur-xl rounded-3xl p-8 border border-white/10 shadow-2xl min-h-[400px] flex flex-col items-center justify-center relative overflow-hidden"
-            initial={{ x: -100, opacity: 0 }}
+            className="bg-[#1F1A29] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-7 min-h-[370px] flex flex-col items-center justify-center relative overflow-hidden"
+            initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            transition={{ delay: 0.2 }}
+            transition={{ delay: 0.1 }}
           >
-            <div className="absolute inset-0 bg-gradient-to-t from-emerald-500/5 to-transparent pointer-events-none" />
-            <motion.div
-              className="mb-4 text-center"
-              initial={{ y: -20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.4 }}
-            >
-              <span className="inline-block px-4 py-2 bg-red-500/30 rounded-full text-red-200 font-semibold text-sm mb-2 border border-red-400/50">
-                ⚔️ ENEMY
+            <div className="mb-4 text-center">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 bg-[#FF7466] border-2 border-[#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] mb-3">
+                <Swords size={14} />
+                <span>ENEMY</span>
               </span>
-              <h2 className="text-3xl font-bold text-white">{getEnemyName()}</h2>
-            </motion.div>
-
-            <motion.div
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.6, type: "spring" }}
-            >
-              {getEnemyComponent()}
-            </motion.div>
-          </motion.div>
-
-          {/* Scenario Side */}
-          <motion.div
-            className="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20"
-            initial={{ x: 100, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ delay: 0.3 }}
-          >
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Sparkles size={20} className="text-blue-400" />
-                  <span className="text-blue-300 font-semibold text-sm">SITUATION</span>
-                </div>
-                <motion.button
-                  onClick={() => speakSituation(scenario.situation)}
-                  className="p-2 bg-blue-500/20 hover:bg-blue-500/40 rounded-lg text-blue-300 transition"
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.9 }}
-                  title="Read Aloud"
-                >
-                  <Volume2 size={16} />
-                </motion.button>
-              </div>
-              <motion.p
-                className="text-white text-xl leading-relaxed pl-4 border-l-4 border-blue-500"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.5 }}
-              >
-                {displayedText}
-                {isTyping && <span className="animate-pulse">|</span>}
-              </motion.p>
+              <h2 className="font-pixel-title text-lg sm:text-xl text-[#FDF5DC]">{getEnemyName()}</h2>
             </div>
 
-            <motion.div
-              className="bg-red-500/20 border-2 border-red-500/50 rounded-xl p-6"
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.7 }}
-            >
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-2xl">👹</span>
-                <span className="text-red-300 font-semibold">NEGATIVE THOUGHT ATTACK</span>
+            <div>{getEnemyComponent()}</div>
+          </motion.div>
+
+          {/* Situation & Negative Thought */}
+          <motion.div
+            className="bg-white border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-6 sm:p-7 flex flex-col justify-between gap-6"
+            initial={{ x: 20, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ delay: 0.15 }}
+          >
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Sparkles size={18} className="text-[#14120F]" />
+                  <span className="font-retro-mono font-bold text-xs uppercase tracking-wider text-[#14120F]">
+                    Situation
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakSituation(scenario.situation)}
+                  title="Read Aloud"
+                  className="p-2 bg-[#FDF5DC] hover:bg-[#F5B700] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md text-[#14120F] transition"
+                >
+                  <Volume2 size={15} />
+                </button>
               </div>
-              <p className="text-red-100 text-lg font-semibold italic pl-4 border-l-4 border-red-400">
-                "{scenario.negativeThought}"
+              <p className="font-retro-mono text-sm sm:text-base leading-relaxed text-[#14120F] pl-4 border-l-4 border-[#F5B700]">
+                {displayedText}
+                {isTyping && <span className="animate-pulse">|</span>}
               </p>
-            </motion.div>
+            </div>
+
+            <div className="bg-[#FF7466] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-xl p-5">
+              <div className="flex items-center gap-2 mb-2.5 font-retro-mono font-bold text-xs uppercase text-[#14120F]">
+                <AlertTriangle size={16} />
+                <span>Negative Thought Attack</span>
+              </div>
+              <p className="font-retro-mono font-bold text-sm sm:text-base italic text-[#14120F] pl-3.5 border-l-4 border-[#14120F]">
+                &ldquo;{scenario.negativeThought}&rdquo;
+              </p>
+            </div>
           </motion.div>
         </div>
 
         {/* Choice Buttons */}
         <motion.div
-          className="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20"
-          initial={{ y: 50, opacity: 0 }}
+          className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-6 sm:p-7"
+          initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.8 }}
+          transition={{ delay: 0.2 }}
         >
-          <h3 className="text-white font-bold text-2xl mb-6 flex items-center gap-3">
-            <span className="text-3xl">⚔️</span>
-            Choose Your Response Weapon:
+          <h3 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-5 flex items-center gap-2.5">
+            <Swords size={20} />
+            <span>Choose Your Response Weapon:</span>
           </h3>
           <div className="space-y-4">
             {scenario.options.map((option, index) => (
@@ -684,30 +488,17 @@ const BattleArena = ({ onExit }) => {
 
         {/* Badges Display */}
         {badges.length > 0 && (
-          <motion.div
-            className="mt-6 bg-gradient-to-r from-yellow-500/20 to-orange-500/20 backdrop-blur-md rounded-2xl p-6 border border-yellow-400/30"
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 1 }}
-          >
-            <h4 className="text-white font-bold text-xl mb-4 flex items-center gap-2">
-              <Award size={24} className="text-yellow-400" />
-              Your Badges:
+          <div className="mt-6 bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6">
+            <h4 className="font-pixel-title text-xs sm:text-sm text-[#14120F] mb-4 flex items-center gap-2">
+              <Award size={18} />
+              <span>Your Badges</span>
             </h4>
             <div className="flex flex-wrap gap-3">
               {badges.map((badge, idx) => (
-                <motion.div
-                  key={idx}
-                  initial={{ scale: 0, rotate: -180 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ delay: idx * 0.1, type: "spring" }}
-                  whileHover={{ scale: 1.05, y: -2 }}
-                >
-                  {renderBadgeIcon(badge)}
-                </motion.div>
+                <div key={idx}>{renderBadgeIcon(badge)}</div>
               ))}
             </div>
-          </motion.div>
+          </div>
         )}
       </div>
 
@@ -727,50 +518,36 @@ const BattleArena = ({ onExit }) => {
       <AnimatePresence>
         {unlockedBadge && (
           <motion.div
-            className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center z-[150] p-4"
+            className="fixed inset-0 bg-black/65 flex items-center justify-center z-[150] p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
             <motion.div
-              className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border-4 border-yellow-400 p-8 rounded-3xl max-w-sm w-full text-center shadow-2xl relative overflow-hidden"
-              initial={{ scale: 0.8, rotate: -5 }}
-              animate={{ scale: 1, rotate: 0 }}
-              exit={{ scale: 0.8, rotate: 5 }}
+              className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[8px_8px_0_#14120F] p-8 rounded-xl max-w-sm w-full text-center text-[#14120F]"
+              initial={{ scale: 0.85 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.85 }}
             >
-              <div className="absolute inset-0 bg-gradient-to-t from-yellow-500/10 to-transparent pointer-events-none" />
-              
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 10, ease: "linear" }}
-                className="w-32 h-32 mx-auto mb-6 opacity-20 absolute top-10 left-1/2 -translate-x-1/2 pointer-events-none"
-              >
-                <svg viewBox="0 0 100 100" className="w-full h-full fill-yellow-400">
-                  <path d="M50 50 L40 0 L60 0 Z" />
-                  <path d="M50 50 L100 40 L100 60 Z" />
-                  <path d="M50 50 L40 100 L60 100 Z" />
-                  <path d="M50 50 L0 40 L0 60 Z" />
-                </svg>
-              </motion.div>
-
-              <div className="relative z-10 flex flex-col items-center justify-center">
-                <span className="text-5xl mb-4">🏆</span>
-                <h3 className="text-3xl font-black text-yellow-400 mb-2 tracking-wide">UNLOCKED!</h3>
-                <p className="text-white/80 text-sm mb-6">You earned a new Badge of Honor!</p>
-                
-                <div className="flex justify-center mb-6">
-                  {renderBadgeIcon(unlockedBadge)}
-                </div>
-
-                <motion.button
-                  onClick={() => setUnlockedBadge(null)}
-                  className="w-full py-3 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 rounded-xl text-slate-950 font-black text-lg shadow-lg"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  AWESOME!
-                </motion.button>
+              <div className="w-16 h-16 rounded-xl bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] flex items-center justify-center mx-auto mb-4">
+                <Award size={32} className="text-[#14120F]" />
               </div>
+              <h3 className="font-pixel-title text-lg text-[#14120F] mb-2">UNLOCKED!</h3>
+              <p className="font-retro-mono text-xs text-[#2C261F] mb-5">
+                You earned a new Badge of Honor!
+              </p>
+
+              <div className="flex justify-center mb-6">
+                {renderBadgeIcon(unlockedBadge)}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setUnlockedBadge(null)}
+                className="w-full py-3 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-sm text-[#14120F]"
+              >
+                AWESOME!
+              </button>
             </motion.div>
           </motion.div>
         )}
