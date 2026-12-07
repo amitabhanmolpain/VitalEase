@@ -271,7 +271,7 @@ export const services = [
      {
       id: 'service5',
      title: 'Gamified Mental Health', 
-     content: 'Cure depression, anxiety, PTSD, and hopelessness through engaging therapeutic games.' ,
+     content: 'Ease stress, anxiety and low mood through gentle, guided games.' ,
      icon: chatbot
     },
     {

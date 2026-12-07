@@ -17,7 +17,7 @@ const Footer = () => (
           </span>
         </div>
         <p className={`${styles.paragraph} mt-4 max-w-[312px]`}>
-          Making HealthCare Easy and convinient.
+          Feel Better, One Step at a Time.
         </p>
       </div>
 
@@ -44,7 +44,13 @@ const Footer = () => (
       </div>
     </div>
 
-    <div className="w-full flex justify-between items-center md:flex-row flex-col pt-6 border-t-[1px] border-t-[#3F3E45]">
+    <div className="w-full pt-4 pb-4 border-t-[1px] border-t-[#3F3E45]">
+      <p className="font-poppins font-normal text-center text-[14px] leading-[22px] text-dimWhite">
+        VitalEase offers emotional support and self-help tools. It is not a substitute for professional care. In an emergency, call Tele-MANAS at 14416.
+      </p>
+    </div>
+
+    <div className="w-full flex justify-between items-center md:flex-row flex-col pt-4 border-t-[1px] border-t-[#3F3E45]/60">
       <p className="font-poppins font-normal text-center text-[18px] leading-[27px] text-white">
         Copyright Ⓒ 2025 VitalEase. All Rights Reserved.
       </p>

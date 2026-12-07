@@ -16,10 +16,10 @@ const Services = () => (
   <section id="services" className={`${styles.paddingY} flex-col relative`}>
     <div className="w-full flex justify-center items-center flex-col mb-10">
       <h2 className="font-poppins font-semibold text-[50px] text-white leading-[66.8px] w-full text-center">
-        Our <span className="text-gradient">Services</span> 
+        Find Your <span className="text-gradient">Calm</span> 
       </h2>
       <p className="font-poppins font-normal text-[18px] leading-[30.8px] text-dimWhite text-center max-w-[600px]">
-        Discover the range of services we offer to make healthcare accessible and convenient for you.
+        Discover supportive tools and gentle guided spaces designed to help you slow down and feel grounded.
       </p>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full">

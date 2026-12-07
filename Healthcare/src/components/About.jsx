@@ -23,7 +23,7 @@ const About = () => {
   return (
     <section id="features" className={layout.section}>
       <div className={layout.sectionInfo}>
-        <h2 className={styles.heading2}>About Us<br className="sm:block hidden" /> <span className="text-gradient">Transforming Healthcare</span></h2>
+        <h2 className={styles.heading2}>About Us<br className="sm:block hidden" /> <span className="text-gradient">Care That Feels Like Home</span></h2>
         <p className={`${styles.paragraph} max-w-[470px] mt-5`}>
         In today's fast-paced world, access to quality healthcare should be simple, seamless, and stress-free. Our platform is revolutionizing the way healthcare is delivered by leveraging technology to connect patients with trusted medical professionals, AI-driven diagnostics, and on-demand services—all from the comfort of their homes.
 

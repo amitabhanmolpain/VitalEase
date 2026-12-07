@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import styles from './style';
-import { About, Services, Clients, CTA, Footer, Navbar, Hero, Chatbot, MentalHealthGames } from "./components";
+import { About, Services, CTA, Footer, Navbar, Hero, Chatbot, MentalHealthGames } from "./components";
 import { Login } from "./components/Auth";
 import { Dashboard } from "./components/Dashboard";
 import AdminLogin from "./components/Admin/AdminLogin";
@@ -203,9 +203,6 @@ const MainLandingPage = () => {
           </div>
           <div id="Services">
             <Services />
-          </div>
-          <div id="Clients">
-            <Clients />
           </div>
           <CTA onGetStarted={handleGoToDashboard} />
           <Footer />
