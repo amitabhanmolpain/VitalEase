@@ -203,6 +203,7 @@ const ReframeGame = ({ onExit }) => {
   const player3DRef = useRef(null);
   const reception3DRef = useRef(null);
   const saint3DRef = useRef(null);
+  const sofaGuru3DRef = useRef(null);
 
   // Background Image States
   const bgImageRef = useRef(null);
@@ -216,6 +217,9 @@ const ReframeGame = ({ onExit }) => {
   const templeBellsRef = useRef([]);
   const temple2LanternRef = useRef(null);
   const temple2ForegroundRef = useRef(null);
+  const overgenFlamesRef = useRef([]);
+  const overgenSmokeRef = useRef([]);
+  const overgenScholarsRef = useRef({ left: [], right: [] });
 
   const outsideBgRef = useRef(null);
   const outsideSceneLayersRef = useRef(null);
@@ -840,11 +844,11 @@ const ReframeGame = ({ onExit }) => {
       reflectionMusicPlayerRef.current = new window.YT.Player('reflection-music-player', {
         height: '1',
         width: '1',
-        videoId: 'OknVq-qj1JE',
+        videoId: selectedType === 'overgeneralization' ? 'YRJ6xoiRcpQ' : 'OknVq-qj1JE',
         playerVars: {
           autoplay: 1,
           loop: 1,
-          playlist: 'OknVq-qj1JE',
+          playlist: selectedType === 'overgeneralization' ? 'YRJ6xoiRcpQ' : 'OknVq-qj1JE',
           controls: 0,
           mute: 0
         },
@@ -873,7 +877,7 @@ const ReframeGame = ({ onExit }) => {
     }
 
     return cleanupReflectionPlayer;
-  }, [currentRoom, stage]);
+  }, [currentRoom, stage, selectedType]);
 
   // Auto-scroll chat to bottom
   useEffect(() => {
@@ -1457,6 +1461,30 @@ const ReframeGame = ({ onExit }) => {
       return bellImg;
     });
 
+    // Load Nano Banana Overgeneralization room animations (flames, incense smoke & book-writing scholars)
+    overgenFlamesRef.current = [0, 1, 2, 3].map((idx) => {
+      const img = new Image();
+      img.src = `/models/overgen_room/flame_${idx}.png?v=1`;
+      return img;
+    });
+    overgenSmokeRef.current = [0, 1, 2, 3].map((idx) => {
+      const img = new Image();
+      img.src = `/models/overgen_room/smoke_${idx}.png?v=1`;
+      return img;
+    });
+    overgenScholarsRef.current = {
+      left: [1, 2, 3, 4].map((idx) => {
+        const img = new Image();
+        img.src = `/models/overgen_room/left_scholar_${idx}.png?v=2`;
+        return img;
+      }),
+      right: [1, 2, 3, 4].map((idx) => {
+        const img = new Image();
+        img.src = `/models/overgen_room/right_scholar_${idx}.png?v=2`;
+        return img;
+      }),
+    };
+
     // Load Temple Floor 2 native clean background + swinging hanging brass lantern
     const temple2Img = new Image();
     temple2Img.crossOrigin = "anonymous";
@@ -1707,6 +1735,9 @@ const ReframeGame = ({ onExit }) => {
     const saint3D = new Saint3DModel(320, 320);
     saint3DRef.current = saint3D;
 
+    const sofaGuru3D = new Saint3DModel(320, 320, { showMat: false });
+    sofaGuru3DRef.current = sofaGuru3D;
+
     const bwPalace3D = new BWPalace3DManager(224);
     bwPalace3DRef.current = bwPalace3D;
 
@@ -1737,6 +1768,10 @@ const ReframeGame = ({ onExit }) => {
       saint3D.dispose();
       if (saint3DRef.current === saint3D) {
         saint3DRef.current = null;
+      }
+      sofaGuru3D.dispose();
+      if (sofaGuru3DRef.current === sofaGuru3D) {
+        sofaGuru3DRef.current = null;
       }
       bwPalace3D.dispose();
       if (bwPalace3DRef.current === bwPalace3D) {
@@ -2084,9 +2119,16 @@ const ReframeGame = ({ onExit }) => {
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
         setMonkSpeaking(false);
       };
-      utterance.onerror = () => {
+      utterance.onerror = (e) => {
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
-        setMonkSpeaking(false);
+        if (e?.error === 'interrupted' || e?.error === 'canceled') {
+          setMonkSpeaking(false);
+          return;
+        }
+        // Keep open-mouth speaking lip-sync active even if browser TTS audio is blocked/muted
+        monkTimeoutRef.current = setTimeout(() => {
+          setMonkSpeaking(false);
+        }, Math.min(6500, Math.max(2400, textToSpeak.length * 60)));
       };
       setMonkSpeaking(true);
       monkTimeoutRef.current = setTimeout(() => {
@@ -2729,6 +2771,9 @@ const ReframeGame = ({ onExit }) => {
           keysPressed.current = {};
           if (selectedType === 'overgeneralization') {
             setDistortionDialogueOpen(true);
+            if (!monkSpeakingRef.current) {
+              fallbackMonkWebSpeech("What is bothering you my child?");
+            }
             animationFrameId.current = requestAnimationFrame(gameLoop);
           } else {
             handleStartGame(selectedType);
@@ -4338,6 +4383,119 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
+      // Native Nano Banana animations for Overgeneralization Study Palace (writing scholars, pixel flames, incense smoke & sunlit window)
+      const drawOvergeneralizationRoomAnimations = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+
+        // 1. Seated Nano Banana scholars writing across open parchment pages (4-frame ping-pong cycle)
+        const writeSeq = [0, 1, 2, 3, 2, 1];
+        const leftFrames = overgenScholarsRef.current?.left;
+        const rightFrames = overgenScholarsRef.current?.right;
+        const leftIdx = prefersReducedMotion ? 0 : writeSeq[Math.floor(t * 3.2) % writeSeq.length];
+        const rightIdx = prefersReducedMotion ? 0 : writeSeq[Math.floor(t * 2.9 + 2) % writeSeq.length];
+
+        const leftScholarImg = leftFrames?.[leftIdx] || leftFrames?.[0];
+        if (leftScholarImg?.complete && leftScholarImg.naturalWidth > 0) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(leftScholarImg, 212.5, 298.8, 131.25, 98.44);
+        }
+
+        const rightScholarImg = rightFrames?.[rightIdx] || rightFrames?.[0];
+        if (rightScholarImg?.complete && rightScholarImg.naturalWidth > 0) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(rightScholarImg, 456.25, 298.8, 131.25, 98.44);
+        }
+
+        // 2. Crisp Nano Banana 16-bit pixel candle & oil-lamp flames perched accurately on candle tips
+        ctx.imageSmoothingEnabled = false;
+        const flameFrames = overgenFlamesRef.current;
+        const flameSpots = [
+          // Side table oil lamp beside sofa
+          { x: 281, y: 186, w: 7, h: 9, p: 0.0, r: 12 },
+          // Two candlesticks flanking mantel clock (exact white wax tips)
+          { x: 355, y: 295, w: 6, h: 8, p: 1.3, r: 10 },
+          { x: 444, y: 295, w: 6, h: 8, p: 2.7, r: 10 },
+          // Four foreground shrine altar candles
+          { x: 368, y: 494, w: 6, h: 8, p: 0.7, r: 9 },
+          { x: 431, y: 494, w: 6, h: 8, p: 2.1, r: 9 },
+          { x: 364, y: 523, w: 6, h: 8, p: 3.4, r: 9 },
+          { x: 436, y: 523, w: 6, h: 8, p: 4.2, r: 9 },
+        ];
+
+        flameSpots.forEach((f, idx) => {
+          const frameIdx = prefersReducedMotion ? 1 : (Math.floor(t * 7.5 + idx * 1.7) % 4);
+          const fImg = flameFrames?.[frameIdx];
+          const pulse = prefersReducedMotion ? 1 : 0.88 + Math.sin(t * 6.4 + f.p) * 0.12;
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const halo = ctx.createRadialGradient(f.x, f.y - f.h * 0.45, 0.5, f.x, f.y - f.h * 0.45, f.r);
+          halo.addColorStop(0, `rgba(255, 224, 140, ${(0.22 * pulse).toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y - f.h * 0.45, f.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (fImg?.complete && fImg.naturalWidth > 0) {
+            ctx.drawImage(fImg, Math.round(f.x - f.w / 2), Math.round(f.y - f.h + 1), f.w, f.h);
+          }
+        });
+
+        // 3. Crisp Nano Banana pixel-art curling incense smoke wisps rising from brass burner (400, 344)
+        const smokeFrames = overgenSmokeRef.current;
+        if (smokeFrames?.length) {
+          for (let layer = 0; layer < 2; layer++) {
+            const p = prefersReducedMotion ? 0.35 : (t * 0.42 + layer * 0.5) % 1;
+            const sIdx = prefersReducedMotion ? layer : Math.floor((t * 3.8 + layer * 2)) % 4;
+            const sImg = smokeFrames[sIdx];
+            if (sImg?.complete && sImg.naturalWidth > 0) {
+              const driftX = prefersReducedMotion ? 0 : Math.sin(t * 1.6 + layer * 2.1) * 1.8;
+              const riseY = p * 7;
+              const alpha = prefersReducedMotion ? 0.55 : Math.sin(p * Math.PI) * 0.72;
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(sImg, Math.round(400 - 8 + driftX), Math.round(344 - 24 - riseY), 16, 25);
+              ctx.restore();
+            }
+          }
+        }
+
+        // 4. Right arched courtyard window warm sunlight shaft & drifting golden dust motes
+        ctx.globalCompositeOperation = 'lighter';
+        const breezePulse = prefersReducedMotion ? 1 : 0.86 + Math.sin(t * 1.1) * 0.14;
+        const beamGrad = ctx.createLinearGradient(738, 298, 575, 356);
+        beamGrad.addColorStop(0, `rgba(254, 243, 199, ${(0.22 * breezePulse).toFixed(3)})`);
+        beamGrad.addColorStop(0.55, `rgba(253, 230, 138, ${(0.09 * breezePulse).toFixed(3)})`);
+        beamGrad.addColorStop(1, 'rgba(253, 230, 138, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(734, 268);
+        ctx.lineTo(734, 332);
+        ctx.lineTo(568, 396);
+        ctx.lineTo(568, 316);
+        ctx.closePath();
+        ctx.fill();
+
+        if (!prefersReducedMotion) {
+          for (let m = 0; m < 14; m++) {
+            const mp = (t * 0.12 + m * 0.17) % 1;
+            const mx = 726 - mp * 155 + Math.sin(t * 1.3 + m) * 5;
+            const my = 278 + ((m * 19) % 52) + mp * 44 + Math.cos(t * 1.1 + m) * 3;
+            const alpha = Math.sin(mp * Math.PI) * 0.56;
+            ctx.fillStyle = `rgba(254, 249, 195, ${alpha.toFixed(3)})`;
+            ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
+          }
+        }
+
+        ctx.restore();
+      };
+
       // Shared sky-masked rolling monsoon cloud layer for both Rooftop Deck and Outside Courtyard
       const drawSkyMaskedClouds = (layers, timeSec) => {
         const t = prefersReducedMotion ? 0 : timeSec;
@@ -5324,14 +5482,22 @@ const ReframeGame = ({ onExit }) => {
         }
 
         if (selectedType === 'overgeneralization') {
-          // Draw only the saint sprite (no red circle or red aura)
-          const overgenImg = spriteImagesRef.current['overgeneralization'];
-          if (overgenImg && overgenImg.complete) {
-            ctx.drawImage(overgenImg, 400 - 25, 200 - 25, 50, 50);
-          }
-        }
+          drawOvergeneralizationRoomAnimations(timestamp * 0.001);
 
-        if (selectedType === 'catastrophizing') {
+          // Seated 3D Nano Banana Spiritual Guru resting cross-legged cleanly on the royal center sofa cushion
+          const guruCanvas = sofaGuru3DRef.current?.updateAndRender({
+            dt,
+            isSpeaking: monkSpeakingRef.current,
+            reducedMotion: prefersReducedMotion,
+          });
+          if (guruCanvas) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            const guruSize = 136;
+            ctx.drawImage(guruCanvas, 400 - guruSize / 2, 248 - guruSize, guruSize, guruSize);
+            ctx.restore();
+          }
+        } else if (selectedType === 'catastrophizing') {
           drawCatastrophizingRoomAnimations(timestamp * 0.001);
         } else if (selectedType === 'black_and_white') {
           advanceBWGuards(dt);
