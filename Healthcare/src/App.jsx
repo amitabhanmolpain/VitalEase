@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'r
 import styles from './style';
 import { About, Services, CTA, Footer, Navbar, Hero, Chatbot } from "./components";
 import { Login } from "./components/Auth";
+import CheckInForm from "./components/Auth/CheckInForm";
 import { Dashboard } from "./components/Dashboard";
 import AdminLogin from "./components/Admin/AdminLogin";
 import AdminDashboard from "./components/Admin/AdminDashboard";
@@ -30,6 +31,14 @@ const App = () => {
 
         {/* Auth Routes */}
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/check-in"
+          element={
+            <ProtectedRoute>
+              <CheckInPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Protected Dashboard */}
         <Route
@@ -118,11 +127,25 @@ const LoginPage = () => {
 
   if (isAuth) return <Navigate to="/dashboard" replace />;
 
-  const handleLogin = (userData) => {
-    navigate('/dashboard', { replace: true });
+  const handleLogin = () => {
+    navigate('/check-in', { replace: true });
   };
 
   return <Login onLogin={handleLogin} />;
+};
+
+// Post-login Check-In Page wrapper
+const CheckInPage = () => {
+  const navigate = useNavigate();
+  const currentUser = authAPI.getCurrentUser();
+
+  return (
+    <CheckInForm
+      user={currentUser}
+      onComplete={() => navigate('/dashboard#mental-health', { replace: true })}
+      onSkip={() => navigate('/dashboard', { replace: true })}
+    />
+  );
 };
 
 // Dashboard Page wrapper
