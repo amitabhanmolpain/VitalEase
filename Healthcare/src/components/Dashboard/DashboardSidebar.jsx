@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Home,
   Heart,
+  Gamepad2,
   User,
   LogOut,
   Menu,
@@ -26,6 +27,7 @@ const DashboardSidebar = ({ activeSection, setActiveSection, onLogout, onBackToH
   const menuItems = [
     { id: "home", label: "Dashboard", icon: Home },
     { id: "mental-health", label: "Mental Health", icon: Heart },
+    { id: "games", label: "Mental Health Games", icon: Gamepad2 },
     { id: "leaderboard", label: "Leaderboard", icon: Trophy },
     { id: "profile", label: "My Profile", icon: User },
   ];

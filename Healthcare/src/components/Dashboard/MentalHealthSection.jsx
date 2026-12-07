@@ -440,7 +440,7 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
       )}
 
       {/* Games Section */}
-      {activeTab === "games" && hasCompletedAssessment && (
+      {activeTab === "games" && (
         <div className="space-y-6">
           <div className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-7">
             <div className="flex items-center gap-3 mb-2">

@@ -9,7 +9,7 @@ import ProfileSection from "./ProfileSection";
 
 // Sections that are valid hash targets (must match sidebar item ids)
 const VALID_SECTIONS = [
-  "home", "mental-health", "leaderboard", "profile"
+  "home", "mental-health", "games", "leaderboard", "profile"
 ];
 
 // Read section from URL hash
@@ -51,6 +51,8 @@ const Dashboard = ({ user, onLogout, onBackToHome, onUserUpdate }) => {
         return <DashboardHome user={user} setActiveSection={setActiveSection} />;
       case "mental-health":
         return <MentalHealthSection key="mental-health" showGame={showGame} setShowGame={setShowGame} />;
+      case "games":
+        return <MentalHealthSection key="games" showGame={showGame} setShowGame={setShowGame} defaultTab="games" />;
       case "leaderboard":
         return <MentalHealthSection key="leaderboard" showGame={showGame} setShowGame={setShowGame} defaultTab="leaderboard" />;
       case "profile":
