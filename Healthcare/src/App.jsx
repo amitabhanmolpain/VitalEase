@@ -144,11 +144,22 @@ const DashboardPage = () => {
     navigate('/');
   };
 
+  const handleUserUpdate = (updatedUser) => {
+    if (!updatedUser) return;
+    setUser(updatedUser);
+    try {
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
   return (
     <Dashboard
       user={user}
       onLogout={handleLogout}
       onBackToHome={handleBackToHome}
+      onUserUpdate={handleUserUpdate}
     />
   );
 };

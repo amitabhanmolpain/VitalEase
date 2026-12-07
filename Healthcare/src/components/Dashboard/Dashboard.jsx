@@ -18,7 +18,7 @@ const getSectionFromHash = () => {
   return VALID_SECTIONS.includes(hash) ? hash : "home";
 };
 
-const Dashboard = ({ user, onLogout, onBackToHome }) => {
+const Dashboard = ({ user, onLogout, onBackToHome, onUserUpdate }) => {
   // Initialise from URL hash so reload restores the same section
   const [activeSection, setActiveSectionState] = useState(getSectionFromHash);
   const [showGame, setShowGame] = useState(false);
@@ -54,19 +54,23 @@ const Dashboard = ({ user, onLogout, onBackToHome }) => {
       case "leaderboard":
         return <MentalHealthSection key="leaderboard" showGame={showGame} setShowGame={setShowGame} defaultTab="leaderboard" />;
       case "profile":
-        return <ProfileSection user={user} />;
+        return <ProfileSection user={user} onUserUpdate={onUserUpdate} />;
       default:
         return <DashboardHome user={user} setActiveSection={setActiveSection} />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-purple-800 to-purple-700">
+    <div className={`min-h-screen ${showGame ? 'bg-[#14120F]' : 'bg-[#FBF0D1]'}`}>
       <Toaster position="top-right" toastOptions={{
         style: {
-          background: '#581c87',
-          color: '#fff',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
+          background: '#FDF6DE',
+          color: '#14120F',
+          border: '2px solid #14120F',
+          boxShadow: '3px 3px 0 #14120F',
+          fontFamily: "'Space Mono', monospace",
+          fontSize: '12px',
+          fontWeight: 'bold',
         },
       }} />
       <div className="flex">
@@ -83,7 +87,7 @@ const Dashboard = ({ user, onLogout, onBackToHome }) => {
 
         {/* Main Content */}
         <div className={`flex-1 ${showGame ? '' : 'ml-0 md:ml-64'} min-h-screen`}>
-          <div className={showGame ? '' : `${styles.paddingX} py-8`}>
+          <div className={showGame ? '' : `${styles.paddingX} py-8 md:py-10`}>
             {renderSection()}
           </div>
         </div>
