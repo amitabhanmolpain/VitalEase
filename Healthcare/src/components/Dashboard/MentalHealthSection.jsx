@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from 'react-hot-toast';
-import { doctors } from "../../constants";
 import useGameStore from "../../store/gameStore";
 import { 
   Heart, 
@@ -11,8 +10,6 @@ import {
   Lightbulb,
   CheckCircle,
   ArrowRight,
-  Calendar,
-  Users,
   Phone,
   Video,
   X,
@@ -53,7 +50,6 @@ const MentalHealthSection = ({ showGame, setShowGame, defaultTab = "assessment" 
     setActiveTab(id);
   };
   const [journalEntry, setJournalEntry] = useState("");
-  const [selectedTherapist, setSelectedTherapist] = useState(null);
   const navigate = useNavigate();
   const [activeGame, setActiveGame] = useState(null); // kept for any other references, navigation handled by router
   const [backendAssessments, setBackendAssessments] = useState([]);
@@ -248,10 +244,6 @@ const MentalHealthSection = ({ showGame, setShowGame, defaultTab = "assessment" 
     }
   };
 
-  const therapists = doctors.filter(
-    (doc) => doc.specialty === "Psychiatrist" || doc.specialty === "Neurologist"
-  );
-
   // Thought Battle Arena - Game Scenarios
   const battleScenarios = [
     {
@@ -385,90 +377,6 @@ const MentalHealthSection = ({ showGame, setShowGame, defaultTab = "assessment" 
     },
   ];
 
-  // Therapist Detail Modal
-  if (selectedTherapist) {
-    return (
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
-        <div className="bg-purple-800/95 backdrop-blur-md rounded-2xl max-w-2xl w-full border border-white/20 shadow-2xl max-h-[90vh] overflow-y-auto">
-          <div className="p-8">
-            <button
-              onClick={() => setSelectedTherapist(null)}
-              className="float-right text-gray-400 hover:text-white transition"
-            >
-              <X size={24} />
-            </button>
-            
-            <div className="flex flex-col md:flex-row gap-6 mb-6">
-              <div className="w-32 h-32 rounded-2xl overflow-hidden flex-shrink-0 bg-gradient-to-br from-purple-600/20 to-blue-600/20">
-                <img
-                  src={selectedTherapist.img}
-                  alt={selectedTherapist.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
-              <div className="flex-1">
-                <h2 className="font-poppins font-bold text-3xl text-white mb-2">
-                  {selectedTherapist.name}
-                </h2>
-                <p className="text-blue-400 text-lg mb-3">{selectedTherapist.specialty}</p>
-                <div className="flex items-center gap-2 mb-3">
-                  <CheckCircle size={18} className="text-green-400" />
-                  <span className="text-gray-300">Licensed Professional</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-yellow-400 flex items-center gap-1">
-                    <CheckCircle size={16} />
-                    4.9
-                  </span>
-                  <span className="text-gray-400">• 150+ Sessions</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-semibold text-white text-lg mb-3">About</h3>
-                <p className="text-gray-300 leading-relaxed">
-                  With over 10 years of experience in mental health care, specializing in cognitive behavioral therapy,
-                  anxiety management, and depression treatment. Committed to providing compassionate, evidence-based care
-                  to help you achieve your mental wellness goals.
-                </p>
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-white text-lg mb-3">Specializations</h3>
-                <div className="flex flex-wrap gap-2">
-                  {["Anxiety", "Depression", "Stress Management", "PTSD", "Relationship Issues"].map((spec, idx) => (
-                    <span key={idx} className="px-3 py-1 rounded-lg bg-blue-500/20 text-blue-400 text-sm border border-blue-500/30">
-                      {spec}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-white text-lg mb-3">Education</h3>
-                <p className="text-gray-300">• Ph.D. in Clinical Psychology</p>
-                <p className="text-gray-300">• Licensed Mental Health Counselor</p>
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <button className="flex-1 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-green-500 text-white font-semibold hover:shadow-lg transition flex items-center justify-center gap-2">
-                  <Calendar size={20} />
-                  Book Session
-                </button>
-                <button className="flex-1 py-3 rounded-xl bg-white/10 text-white font-medium hover:bg-white/15 transition border border-white/20 flex items-center justify-center gap-2">
-                  <MessageCircle size={20} />
-                  Message
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Games are now full-page routes — navigate there instead of rendering inline
 
   return (
@@ -495,7 +403,6 @@ const MentalHealthSection = ({ showGame, setShowGame, defaultTab = "assessment" 
             { id: "support", label: "Support Resources", icon: Heart },
             { id: "self-care", label: "Self-Care", icon: Brain },
             { id: "journal", label: "Journal", icon: MessageCircle },
-            { id: "therapists", label: "Talk to Someone", icon: Users },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -888,50 +795,6 @@ const MentalHealthSection = ({ showGame, setShowGame, defaultTab = "assessment" 
       {/* Leaderboard Tab */}
       {activeTab === "leaderboard" && (
         <LeaderboardSection />
-      )}
-
-      {/* Therapists Tab */}
-      {activeTab === "therapists" && hasCompletedAssessment && (
-        <div className="space-y-6">
-          <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-white/10 shadow-lg">
-            <h3 className="font-poppins font-semibold text-xl text-white mb-2">
-              Talk to a Mental Health Professional
-            </h3>
-            <p className="text-gray-300 mb-6">
-              Our licensed therapists and psychiatrists are here to help you navigate through difficult times.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {therapists.map((therapist) => (
-                <div
-                  key={therapist.id}
-                  onClick={() => setSelectedTherapist(therapist)}
-                  className="flex items-center gap-4 p-4 bg-purple-700/30 rounded-xl hover:bg-purple-600/50 transition cursor-pointer border border-white/10 hover:border-pink-500/50 group"
-                >
-                  <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0 bg-gradient-to-br from-purple-600/20 to-blue-600/20">
-                    <img
-                      src={therapist.img}
-                      alt={therapist.name}
-                      className="w-full h-full object-cover object-top group-hover:scale-110 transition"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="text-white font-semibold">{therapist.name}</h4>
-                    <p className="text-gray-300 text-sm">{therapist.specialty}</p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <span className="text-yellow-400 text-sm flex items-center gap-1">
-                        <CheckCircle size={14} />
-                        4.9
-                      </span>
-                      <span className="text-gray-400 text-sm">• Available</span>
-                    </div>
-                  </div>
-                  <ArrowRight size={20} className="text-pink-400 group-hover:translate-x-1 transition" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div>
       )}
     </div>
   );

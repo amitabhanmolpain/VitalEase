@@ -2,9 +2,6 @@ import { useState } from "react";
 import { logow } from "../../assets";
 import { 
   Home, 
-  Calendar, 
-  ClipboardList, 
-  Pill, 
   Heart, 
   User, 
   LogOut,
@@ -30,9 +27,6 @@ const DashboardSidebar = ({ activeSection, setActiveSection, onLogout, onBackToH
 
   const menuItems = [
     { id: "home", label: "Dashboard", icon: Home },
-    { id: "appointments", label: "Book Appointment", icon: Calendar },
-    { id: "my-appointments", label: "My Appointments", icon: ClipboardList },
-    { id: "medications", label: "Medications", icon: Pill },
     { id: "mental-health", label: "Mental Health", icon: Heart },
     { id: "leaderboard", label: "Leaderboard", icon: Trophy },
     { id: "profile", label: "My Profile", icon: User },
