@@ -1,46 +1,77 @@
-import { features } from '../constants';
-import styles, { layout } from '../style';
-import Button from './Button';
+/**
+ * "Find your calm" section replacing About Us, matching the 4-room mood grid.
+ */
+const ROOM_CARDS = [
+  {
+    id: "burnout",
+    title: "Rest is not weakness",
+    subtitle: "Burnout room. Slow down and recharge.",
+    bgClass: "bg-[#F5B700]",
+    mood: "Tired",
+  },
+  {
+    id: "anger",
+    title: "Turn down the heat",
+    subtitle: "Anger room. Let it out safely.",
+    bgClass: "bg-[#FF7466]",
+    mood: "Angry",
+  },
+  {
+    id: "anxiety",
+    title: "Quiet the noise",
+    subtitle: "Anxiety room. Breathe and ground yourself.",
+    bgClass: "bg-[#FDF5DC]",
+    mood: "Anxious",
+  },
+  {
+    id: "affirmation",
+    title: "Hear something kind",
+    subtitle: "Affirmation room. Gentle words for you.",
+    bgClass: "bg-[#F5B700]",
+    mood: "Overwhelmed",
+  },
+];
 
-const FeatureCard = ({ icon, title,content,index }) => (
-  <div className={`flex flex-row p-6 rounded-[20px] ${index !== features.length -1 ? "mb-6":"mb-0"} feature-card`}>
-   <div className={`w-[64px] h-[64px] rounded-full ${styles.flexCenter} bg-dimBlue`}>
-    <img src={icon} alt="icon" className="w-[50%] h-[50%] object-contain"/>
-   </div>
-   <div className="flex-1 flex flex-col ml-3">
-    <h4 className="font-poppins font-semibold text-white  text-[18px] leading-[23px] mb-1">
-      {title}
-    </h4>
-    <p className="font-poppins font-normal  text-dimWhite  text-[16px] leading-[24px] mb-1">
-      {content}
-    </p>
-   </div>
-  </div>
-)
+const About = ({ onSelectRoom }) => {
+  const handleCardClick = (mood) => {
+    try {
+      localStorage.setItem("vitalease_arrival_mood", mood);
+    } catch {
+      // Ignore storage errors
+    }
+    onSelectRoom?.();
+  };
 
-
-const About = () => {
   return (
-    <section id="features" className={layout.section}>
-      <div className={layout.sectionInfo}>
-        <h2 className={styles.heading2}>About Us<br className="sm:block hidden" /> <span className="text-gradient">Care That Feels Like Home</span></h2>
-        <p className={`${styles.paragraph} max-w-[470px] mt-5`}>
-        In today's fast-paced world, access to quality healthcare should be simple, seamless, and stress-free. Our platform is revolutionizing the way healthcare is delivered by leveraging technology to connect patients with trusted medical professionals, AI-driven diagnostics, and on-demand services—all from the comfort of their homes.
-
-        From 24/7 virtual consultations to AI-powered symptom checkers, we are making healthcare more accessible, 
-        affordable, and efficient. Our commitment is to empower individuals with the right tools and information, ensuring personalized care, secure medical records, and hassle-free appointments.
-        Join us in reshaping the future of healthcare—because everyone deserves quality care anytime, anywhere.</p>
-
-          <Button styles="mt-10"/>
+    <section id="Rooms" className="w-full py-24 md:py-36">
+      <div className="mb-12">
+        <h2 className="font-pixel-title text-[24px] sm:text-[28px] leading-[1.4] text-[#14120F]">
+          Find your calm
+        </h2>
+        <p className="font-retro-mono text-xs sm:text-[14px] text-[#2F2A22] mt-3.5">
+          Pick a room. Each one is made for a different mood.
+        </p>
       </div>
 
-      <div className={`${layout.sectionImg} flex-col`}>
-        {features.map((feature,index) => (
-          <FeatureCard  key={feature.id} {...feature} index={index} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {ROOM_CARDS.map((room) => (
+          <button
+            key={room.id}
+            type="button"
+            onClick={() => handleCardClick(room.mood)}
+            className={`${room.bgClass} border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-lg p-7 min-h-[180px] text-left flex flex-col justify-start transition hover:-translate-y-0.5 hover:shadow-[7px_7px_0_#14120F] active:translate-x-[1px] active:translate-y-[1px]`}
+          >
+            <h3 className="font-retro-mono font-bold text-[16px] leading-snug text-[#14120F] mb-3">
+              {room.title}
+            </h3>
+            <p className="font-retro-mono text-[13px] leading-relaxed text-[#242019]">
+              {room.subtitle}
+            </p>
+          </button>
         ))}
       </div>
     </section>
-  )
-}
+  );
+};
 
-export default About
+export default About;

@@ -1,30 +1,61 @@
-import React from 'react';
-import { services } from '../constants'; // Import services data
-import styles from '../style'; // Import styles
+/**
+ * "Meet your guides" section displaying the 4 in-game companions seamlessly.
+ */
+const GUIDES = [
+  {
+    id: "monk",
+    name: "Monk",
+    description: "Sit in quiet. Breathe and slow down.",
+    image: "/landing/monk-temple.jpg",
+  },
+  {
+    id: "saint",
+    name: "Saint",
+    description: "Reflect on what weighs on you.",
+    image: "/landing/saint-room.jpg",
+  },
+  {
+    id: "mira",
+    name: "Mira",
+    description: "Not sure where to start? Ask Mira.",
+    image: "/landing/mira-lobby.jpg",
+  },
+  {
+    id: "radio",
+    name: "Magical Radio",
+    description: "Music picked for your mood.",
+    image: "/landing/magical-radio.jpg",
+  },
+];
 
-// ServiceCard Component
-const ServiceCard = ({ icon, title, content }) => (
-  <div className="flex flex-col items-center p-6 bg-black-gradient   rounded-[20px] shadow-md transform transition duration-300 hover:scale-105">
-    <img src={icon} alt={title} className="w-[64px] h-[64px] mb-4 object-contain" />
-    <h3 className="font-poppins font-semibold text-[20px] leading-[32px] text-white mb-2">{title}</h3>
-    <p className="font-poppins font-normal text-[16px] leading-[24px] text-dimWhite text-center">{content}</p>
-  </div>
-);
-
-// Services Component
 const Services = () => (
-  <section id="services" className={`${styles.paddingY} flex-col relative`}>
-    <div className="w-full flex justify-center items-center flex-col mb-10">
-      <h2 className="font-poppins font-semibold text-[50px] text-white leading-[66.8px] w-full text-center">
-        Find Your <span className="text-gradient">Calm</span> 
-      </h2>
-      <p className="font-poppins font-normal text-[18px] leading-[30.8px] text-dimWhite text-center max-w-[600px]">
-        Discover supportive tools and gentle guided spaces designed to help you slow down and feel grounded.
-      </p>
-    </div>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
-      {services.map((service) => (
-        <ServiceCard key={service.id} {...service} />
+  <section id="Guides" className="w-full py-24 md:py-36">
+    <h2 className="font-pixel-title text-[24px] sm:text-[28px] leading-[1.4] text-[#14120F] mb-12">
+      Meet your guides
+    </h2>
+
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {GUIDES.map((guide) => (
+        <article
+          key={guide.id}
+          className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-lg overflow-hidden flex flex-col"
+        >
+          <div className="w-full h-[180px] sm:h-[195px] bg-[#14120F] border-b-[3px] border-[#14120F] overflow-hidden">
+            <img
+              src={guide.image}
+              alt={guide.name}
+              className="w-full h-full object-cover object-center block"
+            />
+          </div>
+          <div className="p-5 flex-1">
+            <h3 className="font-retro-mono font-bold text-[15px] text-[#14120F] mb-2">
+              {guide.name}
+            </h3>
+            <p className="font-retro-mono text-[13px] leading-relaxed text-[#2C261F]">
+              {guide.description}
+            </p>
+          </div>
+        </article>
       ))}
     </div>
   </section>
