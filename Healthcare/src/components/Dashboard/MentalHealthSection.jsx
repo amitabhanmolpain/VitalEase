@@ -167,27 +167,30 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
 
   return (
     <div className="space-y-8 max-w-6xl">
-      {/* Header Banner */}
-      <div className="bg-[#BCE0FD] border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-xl p-6 sm:p-8">
-        <div className="flex items-center gap-3.5 mb-2.5">
-          <span className="w-11 h-11 rounded-lg bg-[#FF85A6] border-2 border-[#131126] shadow-[2px_2px_0_#131126] flex items-center justify-center shrink-0">
-            <Heart size={22} className="text-[#131126]" strokeWidth={2.25} />
-          </span>
-          <h1 className="font-pixel-title text-[18px] sm:text-[24px] leading-[1.4] text-[#131126]">
-            Mental Health &amp; Wellness
-          </h1>
+      {/* Header Banner — hidden on the dedicated Mental Health Games page */}
+      {activeTab !== "games" && (
+        <div className="bg-[#BCE0FD] border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-xl p-6 sm:p-8">
+          <div className="flex items-center gap-3.5 mb-2.5">
+            <span className="w-11 h-11 rounded-lg bg-[#FF85A6] border-2 border-[#131126] shadow-[2px_2px_0_#131126] flex items-center justify-center shrink-0">
+              <Heart size={22} className="text-[#131126]" strokeWidth={2.25} />
+            </span>
+            <h1 className="font-pixel-title text-[18px] sm:text-[24px] leading-[1.4] text-[#131126]">
+              Mental Health &amp; Wellness
+            </h1>
+          </div>
+          <p className="font-retro-mono text-xs sm:text-[14px] text-[#1D283A] leading-relaxed">
+            You&apos;re not alone. Go at your own pace in a quiet, supportive space.
+          </p>
         </div>
-        <p className="font-retro-mono text-xs sm:text-[14px] text-[#1D283A] leading-relaxed">
-          You&apos;re not alone. Go at your own pace in a quiet, supportive space.
-        </p>
-      </div>
+      )}
 
-      {/* Sub-Tabs */}
-      {hasCompletedAssessment && activeTab !== "leaderboard" && (
+      {/* Sub-Tabs — only inside the Mental Health section */}
+      {activeTab !== "games" && activeTab !== "leaderboard" && (
         <div className="flex flex-wrap gap-3">
           {[
-            { id: "results", label: "Your Results", icon: Lightbulb },
-            { id: "games", label: "Mental Health Games", icon: Gamepad2 },
+            hasCompletedAssessment
+              ? { id: "results", label: "Your Results", icon: Lightbulb }
+              : { id: "assessment", label: "Check-In", icon: Lightbulb },
             { id: "support", label: "Support Resources", icon: Heart },
             { id: "self-care", label: "Self-Care", icon: Brain },
             { id: "journal", label: "Journal", icon: MessageCircle },
@@ -331,14 +334,16 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
       {/* Games Section */}
       {activeTab === "games" && (
         <div className="space-y-6">
-          <div className="bg-[#D5C7FF] border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-2">
-              <Gamepad2 size={24} className="text-[#131126]" />
-              <h2 className="font-pixel-title text-base sm:text-lg text-[#131126]">
+          <div className="bg-[#D5C7FF] border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-xl p-6 sm:p-8">
+            <div className="flex items-center gap-3.5 mb-2.5">
+              <span className="w-11 h-11 rounded-lg bg-[#6BE8B9] border-2 border-[#131126] shadow-[2px_2px_0_#131126] flex items-center justify-center shrink-0">
+                <Gamepad2 size={22} className="text-[#131126]" strokeWidth={2.25} />
+              </span>
+              <h1 className="font-pixel-title text-[18px] sm:text-[24px] leading-[1.4] text-[#131126]">
                 Mental Health Games
-              </h2>
+              </h1>
             </div>
-            <p className="font-retro-mono text-xs sm:text-sm text-[#24213A]">
+            <p className="font-retro-mono text-xs sm:text-[14px] text-[#24213A] leading-relaxed">
               Build calm, reframe heavy thoughts, and track small daily wins at your own pace.
             </p>
           </div>
@@ -347,11 +352,11 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
             {/* Sanctuary Suites Card */}
             <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl overflow-hidden flex flex-col justify-between">
               <div>
-                <div className="w-full h-44 bg-[#131126] border-b-[3px] border-[#131126] overflow-hidden">
+                <div className="w-full aspect-square bg-[#131126] border-b-[3px] border-[#131126] overflow-hidden">
                   <img
                     src="/santuary suites image.png"
                     alt="Sanctuary Suites"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain block"
                   />
                 </div>
                 <div className="p-5">
@@ -382,11 +387,11 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
             {/* Clarity Strike Card */}
             <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl overflow-hidden flex flex-col justify-between">
               <div>
-                <div className="w-full h-44 bg-[#131126] border-b-[3px] border-[#131126] overflow-hidden">
+                <div className="w-full aspect-square bg-[#131126] border-b-[3px] border-[#131126] overflow-hidden">
                   <img
                     src="/clarity strike image.png"
                     alt="Clarity Strike"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain block"
                   />
                 </div>
                 <div className="p-5">
@@ -417,11 +422,11 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
             {/* The Growing Tree Card */}
             <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl overflow-hidden flex flex-col justify-between">
               <div>
-                <div className="w-full h-44 bg-[#131126] border-b-[3px] border-[#131126] overflow-hidden">
+                <div className="w-full aspect-square bg-[#131126] border-b-[3px] border-[#131126] overflow-hidden">
                   <img
                     src="/growing tree game.png"
                     alt="The Growing Tree"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain block"
                   />
                 </div>
                 <div className="p-5">
@@ -453,7 +458,7 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
       )}
 
       {/* Support Resources Tab */}
-      {activeTab === "support" && hasCompletedAssessment && (
+      {activeTab === "support" && (
         <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8">
           <h3 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-3 flex items-center gap-2.5">
             <Phone size={20} className="text-[#D6336C]" />
@@ -482,7 +487,7 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
       )}
 
       {/* Self-Care Tab */}
-      {activeTab === "self-care" && hasCompletedAssessment && (
+      {activeTab === "self-care" && (
         <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8">
           <h3 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-6">
             Self-Care Activities
@@ -512,7 +517,7 @@ const MentalHealthSection = ({ defaultTab = "assessment" }) => {
       )}
 
       {/* Journal Tab */}
-      {activeTab === "journal" && hasCompletedAssessment && (
+      {activeTab === "journal" && (
         <div className="space-y-6">
           <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8">
             <h3 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-4">
