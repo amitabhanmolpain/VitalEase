@@ -245,7 +245,7 @@ const MainLandingPage = () => {
       <SafeAndRadioSection />
 
       {/* Meet your guides */}
-      <div className={`bg-[#F9C82E] ${styles.paddingX} ${styles.flexCenter}`}>
+      <div className={`bg-white ${styles.paddingX} ${styles.flexCenter}`}>
         <div className={`${styles.boxWidth}`}>
           <Services />
         </div>
