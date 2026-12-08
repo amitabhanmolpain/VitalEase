@@ -14,7 +14,7 @@ export const growingTreeAPI = {
   },
   generateTasksStream: async (playerStatement, isNewThread, onChunk, onComplete, onError) => {
     try {
-      const token = localStorage.getItem("authToken");
+      const token = localStorage.getItem("authToken") || localStorage.getItem("token");
       const response = await fetch('/api/growing-tree/generate-tasks', {
         method: 'POST',
         headers: {
@@ -36,34 +36,77 @@ export const growingTreeAPI = {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      const processEventBlock = (block) => {
+        if (!block.trim()) return;
+        const lines = block.split(/\r?\n/);
+        let isErrorEvent = false;
+        const dataParts = [];
+
+        for (const l of lines) {
+          if (l.startsWith("event: error")) {
+            isErrorEvent = true;
+          } else if (l.startsWith("data: ")) {
+            dataParts.push(l.slice(6));
+          }
+        }
+
+        if (isErrorEvent && dataParts.length > 0) {
+          let errMsg = "Stream error";
+          try {
+            errMsg = JSON.parse(dataParts.join("\n")).msg || errMsg;
+          } catch {
+            errMsg = dataParts.join(" ");
+          }
+          throw new Error(errMsg);
+        }
+
+        if (dataParts.length > 0) {
+          onChunk(dataParts.join("\n"));
+        }
+      };
+
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n\n");
-        buffer = lines.pop(); // Keep last incomplete line
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
 
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const chunk = line.slice(6);
-            onChunk(chunk);
-          } else if (line.startsWith("event: error")) {
-            const dataIndex = line.indexOf("data: ");
-            if (dataIndex !== -1) {
-              const errorChunk = JSON.parse(line.slice(dataIndex + 6));
-              throw new Error(errorChunk.msg || "Stream error");
-            }
-          }
+        for (const ev of events) {
+          processEventBlock(ev);
         }
       }
+
+      if (buffer.trim()) {
+        processEventBlock(buffer);
+      }
+
       onComplete();
     } catch (err) {
       onError(err);
     }
   },
   completeTask: async (taskId, taskSize) => {
-    const response = await apiClient.post('/growing-tree/complete-task', { task_id: taskId, task_size: taskSize || 1 });
+    const response = await apiClient.post('/growing-tree/complete-task', {
+      task_id: taskId,
+      task_size: taskSize || 1
+    });
+    return response.data;
+  },
+  softenTask: async (taskId, replacementText = '') => {
+    const response = await apiClient.post('/growing-tree/soften-task', {
+      task_id: taskId,
+      replacement_text: replacementText
+    });
+    return response.data;
+  },
+  waterTree: async (amount = 5) => {
+    const response = await apiClient.post('/growing-tree/water', { amount });
+    return response.data;
+  },
+  clearTasks: async () => {
+    const response = await apiClient.post('/growing-tree/clear-tasks');
     return response.data;
   },
   resetTree: async () => {

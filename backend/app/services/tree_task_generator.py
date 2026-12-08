@@ -8,15 +8,30 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Define schema for valid task list generation
+
 class TaskItem(BaseModel):
     id: str = Field(description="Unique short string ID for the task.")
     text: str = Field(description="A short, warm, non-guilt actionable task doable in real life.")
     size: int = Field(description="The size/effort level of the task from 1 (tiny) to 3 (slightly more effort).")
 
+
 class TaskListGeneration(BaseModel):
-    tasks: list[TaskItem] = Field(description="A list of 3 to 5 tasks ordered from easiest/gentlest to slightly bigger.")
+    tasks: list[TaskItem] = Field(description="A list of 3 to 4 tasks ordered from easiest/gentlest to slightly bigger.")
     acknowledgment: str = Field(description="One short warm sentence acknowledging the user's feelings and situation.")
+
+
+CRISIS_KEYWORDS = [
+    "suicide", "suicidal", "kill myself", "end my life",
+    "self-harm", "self harm", "abuse", "abusing",
+    "cut myself", "want to die"
+]
+
+CRISIS_MESSAGE = (
+    "It sounds like you're carrying a lot of weight right now. Please know you're not alone, "
+    "and real human support is available 24/7. You can call Tele-MANAS at 14416 (free & confidential in India), "
+    "call or text 988 (US/Canada), or reach out to someone you trust right away. You deserve support."
+)
+
 
 def call_groq_api(prompt: str, json_schema: bool = True) -> str:
     groq_key = os.environ.get("GROQ_API_KEY")
@@ -25,13 +40,13 @@ def call_groq_api(prompt: str, json_schema: bool = True) -> str:
 
     import urllib.request
     url = "https://api.groq.com/openai/v1/chat/completions"
-    
+
     payload = {
         "model": "openai/gpt-oss-20b",
         "messages": [
             {"role": "user", "content": prompt}
         ],
-        "temperature": 0.75
+        "temperature": 0.72
     }
     if json_schema:
         payload["response_format"] = {"type": "json_object"}
@@ -47,74 +62,150 @@ def call_groq_api(prompt: str, json_schema: bool = True) -> str:
         res_json = json.loads(response.read().decode("utf-8"))
         return res_json["choices"][0]["message"]["content"]
 
-def generate_task_list(player_statement: str, previous_task_context: str = "", mood_history: list = None) -> dict:
-    """
-    Evaluates player statement for safety first.
-    If self-harm/suicidal/abuse triggers are hit, returns crisis response.
-    Otherwise, uses Groq API (openai/gpt-oss-20b) to generate personalized tasks.
-    """
-    player_statement_lower = player_statement.lower()
-    
-    # 1. SAFETY CHECK
-    crisis_keywords = ["suicide", "suicidal", "kill myself", "end my life", "self-harm", "self harm", "abuse", "abusing", "cut myself", "want to die"]
-    if any(kw in player_statement_lower for kw in crisis_keywords):
-        return {
-            "needs_human_support": True,
-            "message": "It sounds like you're carrying a lot of weight right now. Please know you're not alone, and there are people who want to listen. Consider reaching out to a friend, or connecting with a crisis line like 988 anytime. You deserve support."
-        }
 
-    # Context build
+def _build_prompt(player_statement: str, previous_task_context: str = "", mood_history: list = None) -> str:
     context_lines = []
     if mood_history and len(mood_history) > 1:
-        context_lines.append(f"Conversation Mood History (earliest to latest):")
+        context_lines.append("Conversation Mood History (earliest to latest):")
         for idx, h in enumerate(mood_history[:-1]):
-            context_lines.append(f" - Statement {idx+1}: \"{h}\"")
-    
+            context_lines.append(f' - Statement {idx + 1}: "{h}"')
+
     if previous_task_context:
         context_lines.append(f"Previous Task State: {previous_task_context}")
-        
-    context_str = ""
-    if context_lines:
-        context_str = "\n" + "\n".join(context_lines)
 
-    prompt = f"""
-You are a warm, gentle, and non-clinical AI assistant generating supportive, real-world micro-tasks for someone going through a difficult time.
-The user shared their current mood/feeling: "{player_statement}"
-{context_str}
+    context_str = ("\n" + "\n".join(context_lines)) if context_lines else ""
+
+    return f"""You are a warm, gentle, and non-clinical companion for a mental wellness game called "The Growing Tree".
+The user shared what is going on today: "{player_statement}"{context_str}
 
 CRITICAL RULES FOR GENERATION:
-1. RELEVANCE: All tasks MUST be directly related to the user's situation and feelings. E.g., if their boss scolded them or work is stressful, generate tasks like "take 5 slow deep breaths", "drink a glass of water", "write down one thing you did well today", or "step away from your desk for 3 minutes".
-2. PROGRESSIVE DIFFICULTY: Look at "Previous Task State". If they completed the last task, make the new tasks slightly bigger. If they struggled, make the tasks even smaller and gentler.
-3. TASK VARIABILITY: Generate 3 to 5 realistic, small tasks ordered from easiest/gentlest (level 1) to slightly more effortful (level 3).
-4. Language: Keep it simple, warm, and short. No clinical wording, no toxic positivity, and no guilt.
-5. Provide a warm, short acknowledgment sentence first.
+1. RELEVANCE: Tailor every task directly to the user's situation and energy level.
+2. PROGRESSIVE GENTLENESS: Order 4 realistic micro-tasks from ultra-gentle (size 1, doable in under 1 minute) to moderate (size 2) to one optional slightly bigger step (size 3). If the user sounds exhausted, grieving, or deeply overwhelmed, keep most tasks at size 1 or 2.
+3. TONE: Simple, warm, concrete, and short. Never use clinical jargon, toxic positivity, or guilt.
+4. ACKNOWLEDGMENT: Write one warm, grounded sentence acknowledging what they shared without claiming to cure anything.
 
 Respond strictly in valid JSON matching this exact structure:
 {{
-  "acknowledgment": "one short warm sentence acknowledging their feeling",
+  "acknowledgment": "One short, warm sentence acknowledging their feeling.",
   "tasks": [
-     {{"id": "t1", "text": "actionable task 1", "size": 1}},
-     {{"id": "t2", "text": "actionable task 2", "size": 2}},
-     {{"id": "t3", "text": "actionable task 3", "size": 2}}
+    {{"id": "t1", "text": "Tiny grounding step doable right now", "size": 1}},
+    {{"id": "t2", "text": "Small comforting real-world action", "size": 1}},
+    {{"id": "t3", "text": "Gentle practical step matched to their situation", "size": 2}},
+    {{"id": "t4", "text": "Slightly bigger steady step if energy allows", "size": 3}}
   ]
 }}
 """
 
-    # Primary: Groq API
+
+def get_fallback_tasks(player_statement: str) -> dict:
+    """Contextual, situation-aware fallback tasks when external LLM APIs are unavailable."""
+    lower = (player_statement or "").lower()
+
+    if any(w in lower for w in ["work", "exam", "study", "course", "boss", "deadline", "project", "college", "school"]):
+        return {
+            "acknowledgment": "Heavy workloads and pressure can drain anyone—let's break today down into tiny, breathable pieces.",
+            "tasks": [
+                {"id": str(uuid.uuid4())[:8], "text": "Drop your shoulders, unclench your jaw, and take 3 slow breaths", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Drink a glass of cool water away from your screen", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Clear just one small corner of your desk or close unused tabs", "size": 2},
+                {"id": str(uuid.uuid4())[:8], "text": "Pick the single smallest 5-minute piece of one task and ignore the rest for now", "size": 3},
+            ]
+        }
+
+    if any(w in lower for w in ["anxious", "anxiety", "panic", "worry", "overthink", "restless", "nervous", "scared"]):
+        return {
+            "acknowledgment": "When your mind is racing, anchoring your body in small physical moments helps quiet the storm.",
+            "tasks": [
+                {"id": str(uuid.uuid4())[:8], "text": "Press your feet flat on the floor and name 3 things you can see right now", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Breathe in slowly for 4 counts and exhale gently for 6 counts, three times", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Splash cool water on your wrists or hold a warm mug in both hands", "size": 2},
+                {"id": str(uuid.uuid4())[:8], "text": "Write down the loudest worry on paper so your head doesn't have to hold it alone", "size": 2},
+            ]
+        }
+
+    if any(w in lower for w in ["sad", "grief", "died", "lost", "cry", "heartbroken", "hurt", "miss", "heavy", "depressed"]):
+        return {
+            "acknowledgment": "Heavy days ask a lot of you—today only needs softness, comfort, and zero pressure.",
+            "tasks": [
+                {"id": str(uuid.uuid4())[:8], "text": "Wrap up in something soft or sit somewhere comfortable for 1 minute", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Take three sips of water or something warm to drink", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Open a curtain or sit near natural light for 2 minutes", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Eat one simple, nourishing snack without rushing", "size": 2},
+            ]
+        }
+
+    if any(w in lower for w in ["lonely", "alone", "isolated", "friend", "nobody", "left out"]):
+        return {
+            "acknowledgment": "Feeling disconnected is really tender—small moments of warmth with yourself still count.",
+            "tasks": [
+                {"id": str(uuid.uuid4())[:8], "text": "Place a hand over your chest and take 3 steady, kind breaths", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Put on one comforting song or ambient sound so the room feels warmer", "size": 1},
+                {"id": str(uuid.uuid4())[:8], "text": "Step outside or look out a window to watch the world move for 2 minutes", "size": 2},
+                {"id": str(uuid.uuid4())[:8], "text": "Send a low-pressure hello or meme to one person you trust", "size": 3},
+            ]
+        }
+
+    return {
+        "acknowledgment": "Thank you for sharing how today feels—let's take it one small, pressure-free step at a time.",
+        "tasks": [
+            {"id": str(uuid.uuid4())[:8], "text": "Pause for 30 seconds and take three slow, unhurried breaths", "size": 1},
+            {"id": str(uuid.uuid4())[:8], "text": "Drink a glass of water and stretch your neck and shoulders", "size": 1},
+            {"id": str(uuid.uuid4())[:8], "text": "Tidy one tiny spot near you or step toward fresh air for 2 minutes", "size": 2},
+            {"id": str(uuid.uuid4())[:8], "text": "Write down one kind thing you can do for yourself before tonight", "size": 2},
+        ]
+    }
+
+
+def _normalize_result(data: dict, player_statement: str) -> dict:
+    if not isinstance(data, dict):
+        return get_fallback_tasks(player_statement)
+    if data.get("needs_human_support"):
+        return {
+            "needs_human_support": True,
+            "message": data.get("message") or CRISIS_MESSAGE
+        }
+    raw_tasks = data.get("tasks") or []
+    normalized_tasks = []
+    for idx, task in enumerate(raw_tasks):
+        if not isinstance(task, dict) or not str(task.get("text", "")).strip():
+            continue
+        raw_size = task.get("size", 1)
+        try:
+            size_val = max(1, min(3, int(raw_size)))
+        except (TypeError, ValueError):
+            size_val = 1
+        normalized_tasks.append({
+            "id": str(task.get("id") or f"t{idx + 1}_{uuid.uuid4().hex[:6]}"),
+            "text": str(task.get("text")).strip(),
+            "size": size_val
+        })
+    if not normalized_tasks:
+        return get_fallback_tasks(player_statement)
+    return {
+        "acknowledgment": str(data.get("acknowledgment") or "Let's take today one small, steady step at a time.").strip(),
+        "tasks": normalized_tasks[:5]
+    }
+
+
+def generate_task_list(player_statement: str, previous_task_context: str = "", mood_history: list = None) -> dict:
+    player_statement_lower = (player_statement or "").lower()
+
+    if any(kw in player_statement_lower for kw in CRISIS_KEYWORDS):
+        return {
+            "needs_human_support": True,
+            "message": CRISIS_MESSAGE
+        }
+
+    prompt = _build_prompt(player_statement, previous_task_context, mood_history)
+
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         try:
-            print("[Groq API] Generating Growing Tree tasks via GROQ_API_KEY...")
             raw_res = call_groq_api(prompt, json_schema=True)
-            data = json.loads(raw_res)
-            for task in data.get('tasks', []):
-                if not task.get('id'):
-                    task['id'] = str(uuid.uuid4())[:8]
-            return data
+            return _normalize_result(json.loads(raw_res), player_statement)
         except Exception as groq_err:
             print(f"[Groq API Exception in Growing Tree] Error: {groq_err}")
 
-    # Fallback to Gemini API
     api_key = os.environ.get("GEMINI_API_KEY")
     if api_key:
         try:
@@ -125,100 +216,19 @@ Respond strictly in valid JSON matching this exact structure:
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=TaskListGeneration,
-                    temperature=0.8,
+                    temperature=0.75,
                 )
             )
-            data = json.loads(response.text)
-            for task in data.get('tasks', []):
-                if not task.get('id'):
-                    task['id'] = str(uuid.uuid4())[:8]
-            return data
+            return _normalize_result(json.loads(response.text), player_statement)
         except Exception as e:
             print(f"[Gemini API Exception in Growing Tree] Error: {e}")
 
     return get_fallback_tasks(player_statement)
 
+
 def generate_task_list_stream(player_statement: str, previous_task_context: str = "", mood_history: list = None):
     """
-    Yields JSON output from Groq/Gemini to stream tasks.
+    Yields compact single-line JSON output so SSE framing is never broken by embedded newlines.
     """
-    player_statement_lower = player_statement.lower()
-    crisis_keywords = ["suicide", "suicidal", "kill myself", "end my life", "self-harm", "self harm", "abuse", "abusing", "cut myself", "want to die"]
-    if any(kw in player_statement_lower for kw in crisis_keywords):
-        yield json.dumps({
-            "needs_human_support": True,
-            "message": "It sounds like you're carrying a lot of weight right now. Please know you're not alone, and there are people who want to listen. Consider reaching out to a friend, or connecting with a crisis line like 988 anytime. You deserve support."
-        })
-        return
-
-    # Primary: Groq API
-    groq_key = os.environ.get("GROQ_API_KEY")
-    if groq_key:
-        try:
-            print("[Groq API Stream] Generating Growing Tree tasks via GROQ_API_KEY...")
-            context_lines = []
-            if mood_history and len(mood_history) > 1:
-                context_lines.append(f"Conversation Mood History (earliest to latest):")
-                for idx, h in enumerate(mood_history[:-1]):
-                    context_lines.append(f" - Statement {idx+1}: \"{h}\"")
-            if previous_task_context:
-                context_lines.append(f"Previous Task State: {previous_task_context}")
-            context_str = ("\n" + "\n".join(context_lines)) if context_lines else ""
-
-            prompt = f"""
-You are a warm, gentle, and non-clinical AI assistant generating supportive micro-tasks for someone going through a difficult time.
-The user shared their current mood: "{player_statement}"
-{context_str}
-
-CRITICAL RULES FOR GENERATION:
-1. RELEVANCE: Tailor tasks to the user's situation (e.g. boss scolding, burnout, sadness).
-2. TASK STRUCTURE: Generate 3 to 5 small tasks (size 1 to 3).
-3. Provide a warm, short acknowledgment sentence.
-
-Respond strictly in valid JSON matching this structure:
-{{
-  "acknowledgment": "short warm sentence acknowledging their feeling",
-  "tasks": [
-     {{"id": "t1", "text": "task 1", "size": 1}},
-     {{"id": "t2", "text": "task 2", "size": 2}},
-     {{"id": "t3", "text": "task 3", "size": 2}}
-  ]
-}}
-"""
-            raw_res = call_groq_api(prompt, json_schema=True)
-            yield raw_res
-            return
-        except Exception as groq_err:
-            print(f"[Groq Stream Exception] Error: {groq_err}")
-
-    # Fallback to Gemini API stream
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if api_key:
-        try:
-            client = genai.Client(api_key=api_key)
-            response_stream = client.models.generate_content_stream(
-                model='gemini-2.0-flash',
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=TaskListGeneration,
-                    temperature=0.8,
-                )
-            )
-            for chunk in response_stream:
-                if chunk.text:
-                    yield chunk.text
-            return
-        except Exception as gemini_err:
-            print(f"[Gemini Stream Exception] Error: {gemini_err}")
-
-    # Final fallback if APIs fail
-    yield json.dumps({
-        "acknowledgment": f"I hear that you're going through a tough moment with '{player_statement}'. Let me give you a few gentle steps.",
-        "tasks": [
-            {"id": "t1", "text": "Take three deep breaths and pause for a moment", "size": 1},
-            {"id": "t2", "text": "Drink a small glass of cool water", "size": 1},
-            {"id": "t3", "text": "Write down one thing you can do to take care of yourself today", "size": 2}
-        ]
-    })
-
+    result = generate_task_list(player_statement, previous_task_context, mood_history)
+    yield json.dumps(result, ensure_ascii=False)
