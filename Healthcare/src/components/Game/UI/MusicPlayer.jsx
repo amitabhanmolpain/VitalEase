@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { X, Music, Minimize2, Play, Pause } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 
@@ -107,7 +106,7 @@ const MusicPlayer = ({ onClose }) => {
         type="button"
         onClick={() => setIsMinimized(false)}
         title="Open Battle Music Controls"
-        className="fixed bottom-6 right-6 z-[100] p-3.5 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-xl text-[#14120F] transition"
+        className="fixed bottom-6 right-6 z-[100] p-3.5 bg-[#6BE8B9] hover:bg-[#57dca9] border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-xl text-[#131126] transition"
       >
         <Music size={22} />
       </button>
@@ -115,17 +114,11 @@ const MusicPlayer = ({ onClose }) => {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/65 flex items-center justify-center z-[100] p-4"
+    <div
+      className="fixed inset-0 bg-[#131126]/65 flex items-center justify-center z-[100] p-4"
       onClick={onClose}
     >
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.9, opacity: 0 }}
+      <div
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-md"
       >
@@ -133,7 +126,7 @@ const MusicPlayer = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setIsMinimized(true)}
-            className="px-3 py-1.5 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-white hover:bg-[#F4FAF7] border-2 border-[#131126] shadow-[2px_2px_0_#131126] rounded-lg font-retro-mono font-bold text-xs text-[#131126] flex items-center gap-1.5"
           >
             <Minimize2 size={14} />
             <span>Minimize</span>
@@ -141,31 +134,31 @@ const MusicPlayer = ({ onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 bg-[#FF7466] hover:bg-[#f26455] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-[#FF85A6] hover:bg-[#f57396] border-2 border-[#131126] shadow-[2px_2px_0_#131126] rounded-lg font-retro-mono font-bold text-xs text-[#131126] flex items-center gap-1.5"
           >
             <X size={14} />
             <span>Close</span>
           </button>
         </div>
 
-        <div className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-7 text-center text-[#14120F]">
+        <div className="bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-7 text-center text-[#131126]">
           <button
             type="button"
             onClick={handleTogglePlay}
             title="Click to Pause/Play"
-            className="w-20 h-20 mx-auto mb-4 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-xl flex items-center justify-center transition"
+            className="w-20 h-20 mx-auto mb-4 bg-[#6847FF] hover:bg-[#5837f0] border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-xl flex items-center justify-center text-white transition"
           >
             {playing ? <Pause size={32} /> : <Play size={32} />}
           </button>
-          <h3 className="font-pixel-title text-sm text-[#14120F] mb-2">
+          <h3 className="font-pixel-title text-sm text-[#131126] mb-2">
             {playing ? 'Battle Music Playing' : 'Music Paused'}
           </h3>
-          <p className="font-retro-mono text-xs text-[#2C261F] mb-4">
+          <p className="font-retro-mono text-xs text-[#24213A] mb-2">
             Gentle ambient synth—automatically softens when scenarios are spoken aloud.
           </p>
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 };
 

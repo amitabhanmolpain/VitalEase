@@ -2,6 +2,12 @@ import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import styles from './style';
 import { About, Services, CTA, Footer, Navbar, Hero, Chatbot } from "./components";
+import {
+  CalmRibbon,
+  WhyAndPalaceSection,
+  SafeAndRadioSection,
+  CareAndFaqSection,
+} from "./components/LandingSections";
 import { Login } from "./components/Auth";
 import CheckInForm from "./components/Auth/CheckInForm";
 import { Dashboard } from "./components/Dashboard";
@@ -205,8 +211,8 @@ const MainLandingPage = () => {
   };
 
   return (
-    <div className="bg-[#FBF0D1] w-full overflow-hidden">
-      <div className="bg-[#FBF0D1] border-b-[3px] border-[#14120F] w-full min-h-[92vh] flex flex-col">
+    <div className="bg-[#E2F4EC] w-full overflow-hidden">
+      <div className="bg-[#E2F4EC] border-b-[3px] border-[#131126] w-full min-h-[92vh] flex flex-col">
         <div className={`${styles.paddingX} ${styles.flexCenter} flex-1 w-full`}>
           <div className={`${styles.boxWidth} flex flex-col min-h-[92vh]`}>
             <nav className="w-full">
@@ -222,22 +228,37 @@ const MainLandingPage = () => {
         </div>
       </div>
 
+      {/* Calm Ribbon */}
+      <CalmRibbon />
+
       {/* Find your calm */}
-      <div className={`bg-white border-b-[3px] border-[#14120F] ${styles.paddingX} ${styles.flexCenter}`}>
+      <div className={`bg-white border-b-[3px] border-[#131126] ${styles.paddingX} ${styles.flexCenter}`}>
         <div className={`${styles.boxWidth}`}>
           <About onSelectRoom={handleGoToDashboard} />
         </div>
       </div>
 
+      {/* Why games help & A peek inside the palace */}
+      <WhyAndPalaceSection />
+
+      {/* Built to feel safe & Magical Radio preview */}
+      <SafeAndRadioSection />
+
       {/* Meet your guides */}
-      <div className={`bg-[#FBF0D1] ${styles.paddingX} ${styles.flexCenter}`}>
+      <div className={`bg-white ${styles.paddingX} ${styles.flexCenter}`}>
         <div className={`${styles.boxWidth}`}>
           <Services />
         </div>
       </div>
 
+      {/* Care limits, Design principles & FAQ */}
+      <CareAndFaqSection />
+
       <CTA onGetStarted={handleGoToDashboard} />
-      <Footer />
+      <Footer
+        onGetStarted={handleGoToDashboard}
+        isAuthenticated={isAuthenticated}
+      />
 
       {/* floating Chatbot */}
       <Chatbot />

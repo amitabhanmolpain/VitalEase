@@ -31,6 +31,14 @@ const MOOD_SCENES = {
 
 const MOODS = ["Tired", "Anxious", "Overwhelmed", "Angry", "Just curious"];
 
+const MOOD_CHIP_COLORS = {
+  Tired: "bg-[#BCE0FD] hover:bg-[#a9d6fc]",
+  Anxious: "bg-[#D5C7FF] hover:bg-[#c6b3ff]",
+  Overwhelmed: "bg-[#FDD0DC] hover:bg-[#fcbecf]",
+  Angry: "bg-[#FFC19E] hover:bg-[#ffb287]",
+  "Just curious": "bg-white hover:bg-[#F3FAF7]",
+};
+
 /**
  * Retro pixel-art Hero section matching the warm cream-and-gold design
  * with mood arrival chips and a framed in-game guide preview card.
@@ -56,17 +64,17 @@ const Hero = ({ onGetStarted }) => {
     >
       {/* Left Column: Pixel Heading, Intro Copy, Mood Arrival Chips, Primary CTA */}
       <div className="lg:col-span-5 flex flex-col items-start">
-        <h1 className="font-pixel-title text-[24px] sm:text-[30px] xl:text-[34px] leading-[1.48] text-[#14120F] tracking-tight">
+        <h1 className="font-pixel-title text-[24px] sm:text-[30px] xl:text-[34px] leading-[1.48] text-[#131126] tracking-tight">
           Your mind&apos;s
           <br />
           safe place.
         </h1>
 
-        <p className="font-retro-mono text-[13px] sm:text-[14px] leading-[1.75] text-[#2F2A22] mt-5 max-w-[440px]">
+        <p className="font-retro-mono text-[13px] sm:text-[14px] leading-[1.75] text-[#24213A] mt-5 max-w-[440px]">
           Gentle games and caring guides to help you through stress, burnout and worry. No pressure. Go at your own pace.
         </p>
 
-        <p className="font-retro-mono font-bold text-[12px] sm:text-[13px] text-[#14120F] mt-7 mb-3">
+        <p className="font-retro-mono font-bold text-[12px] sm:text-[13px] text-[#131126] mt-7 mb-3">
           How are you arriving today?
         </p>
 
@@ -79,10 +87,12 @@ const Hero = ({ onGetStarted }) => {
                 type="button"
                 onClick={() => handleSelectMood(mood)}
                 aria-pressed={isSelected}
-                className={`border-2 border-[#14120F] rounded-md px-3.5 py-1.5 font-retro-mono text-xs transition ${
+                className={`border-2 border-[#131126] rounded-md px-3.5 py-1.5 font-retro-mono text-xs text-[#131126] transition ${
+                  MOOD_CHIP_COLORS[mood]
+                } ${
                   isSelected
-                    ? "bg-[#F5B700] font-bold text-[#14120F] shadow-[2px_2px_0_#14120F]"
-                    : "bg-white font-normal text-[#14120F] shadow-[2px_2px_0_#14120F] hover:bg-[#FDF5DC]"
+                    ? "font-bold ring-2 ring-[#6847FF] shadow-[3px_3px_0_#131126]"
+                    : "font-normal shadow-[2px_2px_0_#131126]"
                 }`}
               >
                 {mood}
@@ -94,7 +104,7 @@ const Hero = ({ onGetStarted }) => {
         <button
           type="button"
           onClick={onGetStarted}
-          className="mt-8 bg-[#F5B700] hover:bg-[#e8ae00] border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-md px-7 py-3.5 font-retro-mono font-bold text-sm text-[#14120F] inline-flex items-center gap-1.5 transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#14120F]"
+          className="mt-8 bg-[#6847FF] hover:bg-[#5837f0] border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-md px-7 py-3.5 font-retro-mono font-bold text-sm text-white inline-flex items-center gap-1.5 transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126]"
         >
           <span>Step inside</span>
           <ChevronRight className="w-4 h-4 stroke-[2.5]" />
@@ -103,7 +113,7 @@ const Hero = ({ onGetStarted }) => {
 
       {/* Right Column: Framed Game Preview + Floating Dialogue Card */}
       <div className="lg:col-span-7 relative pb-10 sm:pb-14">
-        <div className="border-[3px] border-[#14120F] shadow-[7px_7px_0_#14120F] rounded-xl overflow-hidden bg-[#14120F]">
+        <div className="border-[3px] border-[#131126] shadow-[7px_7px_0_#131126] rounded-xl overflow-hidden bg-[#131126]">
           <img
             src={activeScene.image}
             alt={`${activeScene.speaker} in Reflection Room`}
@@ -111,11 +121,11 @@ const Hero = ({ onGetStarted }) => {
           />
         </div>
 
-        <div className="relative z-10 -mt-10 sm:-mt-12 ml-auto mr-3 sm:mr-6 w-[90%] sm:w-[78%] bg-[#FDF6DE] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-md px-5 py-4">
-          <p className="font-retro-mono font-bold text-sm text-[#14120F] mb-1">
+        <div className="relative z-10 -mt-10 sm:-mt-12 ml-auto mr-3 sm:mr-6 w-[90%] sm:w-[78%] bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-md px-5 py-4">
+          <p className="font-retro-mono font-bold text-sm text-[#131126] mb-1">
             {activeScene.speaker}
           </p>
-          <p className="font-retro-mono text-xs sm:text-[13px] leading-relaxed text-[#2C261F]">
+          <p className="font-retro-mono text-xs sm:text-[13px] leading-relaxed text-[#24213A]">
             {activeScene.line}
           </p>
         </div>

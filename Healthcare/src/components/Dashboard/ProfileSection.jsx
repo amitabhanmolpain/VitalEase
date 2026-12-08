@@ -258,33 +258,33 @@ const ProfileSection = ({ user, onUserUpdate }) => {
     .join("")
     .toUpperCase() || "U";
 
-  const inputBaseClass = `w-full px-4 py-3 rounded-lg border-2 border-[#14120F] font-retro-mono text-xs sm:text-sm text-[#14120F] focus:outline-none transition ${
-    isEditing ? "bg-white focus:bg-[#FDF5DC]" : "bg-[#FDF6DE] opacity-85 cursor-not-allowed"
+  const inputBaseClass = `w-full px-4 py-3 rounded-lg border-2 border-[#131126] font-retro-mono text-xs sm:text-sm text-[#131126] focus:outline-none transition ${
+    isEditing ? "bg-white focus:ring-2 focus:ring-[#6847FF]/30" : "bg-[#F4FAF7] opacity-85 cursor-not-allowed"
   }`;
 
   return (
     <div className="space-y-8 max-w-6xl">
       {/* Header Banner */}
-      <div className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-6 sm:p-8">
+      <div className="bg-[#D5C7FF] border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-xl p-6 sm:p-8">
         <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-          <div className="w-24 h-24 rounded-xl bg-[#F5B700] border-[3px] border-[#14120F] shadow-[4px_4px_0_#14120F] flex items-center justify-center text-[#14120F] font-pixel-title text-2xl shrink-0">
+          <div className="w-24 h-24 rounded-xl bg-[#6847FF] border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center text-white font-pixel-title text-2xl shrink-0">
             {initials}
           </div>
 
           <div className="flex-1 min-w-0">
-            <h1 className="font-pixel-title text-[20px] sm:text-[26px] leading-[1.4] text-[#14120F] mb-2 truncate">
+            <h1 className="font-pixel-title text-[20px] sm:text-[26px] leading-[1.4] text-[#131126] mb-2 truncate">
               {displayName}
             </h1>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 font-retro-mono text-xs sm:text-sm text-[#2F2A22]">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 font-retro-mono text-xs sm:text-sm text-[#24213A]">
               {displayEmail && (
                 <div className="flex items-center gap-2">
-                  <Mail size={16} className="text-[#14120F] shrink-0" />
+                  <Mail size={16} className="text-[#131126] shrink-0" />
                   <span className="truncate">{displayEmail}</span>
                 </div>
               )}
               {profileData.phone && (
                 <div className="flex items-center gap-2">
-                  <Phone size={16} className="text-[#14120F] shrink-0" />
+                  <Phone size={16} className="text-[#131126] shrink-0" />
                   <span>{profileData.phone}</span>
                 </div>
               )}
@@ -300,7 +300,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
                   setIsEditing(false);
                   fetchProfileData(activeTab);
                 }}
-                className="px-4 py-3 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition disabled:opacity-50"
+                className="px-4 py-3 bg-white hover:bg-[#F3FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] transition disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -309,7 +309,11 @@ const ProfileSection = ({ user, onUserUpdate }) => {
               type="button"
               disabled={loading}
               onClick={() => (isEditing ? handleSave() : setIsEditing(true))}
-              className="px-5 py-3 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-md font-retro-mono font-bold text-xs sm:text-sm text-[#14120F] transition flex items-center gap-2 disabled:opacity-50 active:translate-x-[1px] active:translate-y-[1px]"
+              className={`px-5 py-3 border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-md font-retro-mono font-bold text-xs sm:text-sm transition flex items-center gap-2 disabled:opacity-50 active:translate-x-[1px] active:translate-y-[1px] ${
+                isEditing
+                  ? "bg-[#6BE8B9] hover:bg-[#57dca9] text-[#131126]"
+                  : "bg-[#6847FF] hover:bg-[#5837f0] text-white"
+              }`}
             >
               {isEditing ? (
                 <>
@@ -344,10 +348,10 @@ const ProfileSection = ({ user, onUserUpdate }) => {
                 setIsEditing(false);
                 setActiveTab(tab.id);
               }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-[#14120F] font-retro-mono text-xs transition ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-[#131126] font-retro-mono text-xs transition ${
                 isActive
-                  ? "bg-[#F5B700] font-bold text-[#14120F] shadow-[3px_3px_0_#14120F]"
-                  : "bg-white text-[#14120F] shadow-[2px_2px_0_#14120F] hover:bg-[#FDF5DC]"
+                  ? "bg-[#6847FF] font-bold text-white shadow-[3px_3px_0_#131126]"
+                  : "bg-white text-[#131126] shadow-[2px_2px_0_#131126] hover:bg-[#F3FAF7]"
               }`}
             >
               <Icon size={16} strokeWidth={2.25} />
@@ -359,15 +363,15 @@ const ProfileSection = ({ user, onUserUpdate }) => {
 
       {/* Personal Info Tab */}
       {activeTab === "personal" && (
-        <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8">
-          <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
-            <User size={20} className="text-[#14120F]" />
+        <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8">
+          <h2 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-6 flex items-center gap-3">
+            <User size={20} className="text-[#6847FF]" />
             <span>Personal Information</span>
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                 <User size={15} />
                 Full Name
               </label>
@@ -382,7 +386,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
 
             <div>
-              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                 <Mail size={15} />
                 Email Address
               </label>
@@ -397,7 +401,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
 
             <div>
-              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                 <Phone size={15} />
                 Phone Number
               </label>
@@ -412,7 +416,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
 
             <div>
-              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                 <Calendar size={15} />
                 Date of Birth
               </label>
@@ -426,7 +430,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
 
             <div>
-              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                 <User size={15} />
                 Gender
               </label>
@@ -444,7 +448,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
 
             <div className="md:col-span-2">
-              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+              <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                 <MapPin size={15} />
                 Address
               </label>
@@ -459,14 +463,14 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
           </div>
 
-          <div className="mt-8 pt-6 border-t-2 border-[#14120F]/15">
-            <h3 className="font-pixel-title text-xs sm:text-sm text-[#14120F] mb-4 flex items-center gap-2">
-              <AlertCircle size={18} className="text-[#c73c2e]" />
+          <div className="mt-8 pt-6 border-t-2 border-[#131126]/10">
+            <h3 className="font-pixel-title text-xs sm:text-sm text-[#131126] mb-4 flex items-center gap-2">
+              <AlertCircle size={18} className="text-[#D6336C]" />
               <span>Emergency Contact</span>
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                   <User size={15} />
                   Contact Name
                 </label>
@@ -480,7 +484,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
                 />
               </div>
               <div>
-                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                   <Phone size={15} />
                   Contact Phone
                 </label>
@@ -501,14 +505,14 @@ const ProfileSection = ({ user, onUserUpdate }) => {
       {/* Medical History Tab */}
       {activeTab === "medical" && (
         <div className="space-y-6">
-          <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8">
-            <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
-              <Activity size={20} className="text-[#14120F]" />
+          <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8">
+            <h2 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-6 flex items-center gap-3">
+              <Activity size={20} className="text-[#6847FF]" />
               <span>Vital Statistics</span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Blood Type</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">Blood Type</label>
                 <input
                   type="text"
                   value={profileData.bloodType}
@@ -519,7 +523,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
                 />
               </div>
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Height</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">Height</label>
                 <input
                   type="text"
                   value={profileData.height}
@@ -530,7 +534,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
                 />
               </div>
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Weight</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">Weight</label>
                 <input
                   type="text"
                   value={profileData.weight}
@@ -541,7 +545,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
                 />
               </div>
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Last Checkup</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">Last Checkup</label>
                 <input
                   type="date"
                   value={profileData.lastCheckup}
@@ -553,15 +557,15 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
           </div>
 
-          <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8">
-            <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
-              <FileText size={20} className="text-[#14120F]" />
+          <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8">
+            <h2 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-6 flex items-center gap-3">
+              <FileText size={20} className="text-[#6847FF]" />
               <span>Wellness Notes</span>
             </h2>
             <div className="space-y-5">
               <div>
-                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
-                  <AlertCircle size={15} className="text-[#c73c2e]" />
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
+                  <AlertCircle size={15} className="text-[#D6336C]" />
                   Allergies
                 </label>
                 <textarea
@@ -575,8 +579,8 @@ const ProfileSection = ({ user, onUserUpdate }) => {
               </div>
 
               <div>
-                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
-                  <Heart size={15} className="text-[#c73c2e]" />
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
+                  <Heart size={15} className="text-[#D6336C]" />
                   Ongoing Conditions
                 </label>
                 <textarea
@@ -590,7 +594,7 @@ const ProfileSection = ({ user, onUserUpdate }) => {
               </div>
 
               <div>
-                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#14120F] mb-2">
+                <label className="flex items-center gap-2 font-retro-mono font-bold text-xs text-[#131126] mb-2">
                   <FileText size={15} />
                   Personal Notes
                 </label>
@@ -610,68 +614,68 @@ const ProfileSection = ({ user, onUserUpdate }) => {
 
       {/* Security Tab */}
       {activeTab === "security" && (
-        <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6 sm:p-8 space-y-8">
+        <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 sm:p-8 space-y-8">
           <div>
-            <h2 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-6 flex items-center gap-3">
-              <Shield size={20} className="text-[#14120F]" />
+            <h2 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-6 flex items-center gap-3">
+              <Shield size={20} className="text-[#6847FF]" />
               <span>Security Settings</span>
             </h2>
 
             <div className="space-y-4 max-w-xl">
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Current Password</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">Current Password</label>
                 <input
                   type="password"
                   value={passwordForm.currentPassword}
                   onChange={(e) => setPasswordForm(p => ({ ...p, currentPassword: e.target.value }))}
                   placeholder="Enter current password"
-                  className="w-full px-4 py-3 rounded-lg border-2 border-[#14120F] bg-[#FDF6DE] focus:bg-white font-retro-mono text-xs text-[#14120F] focus:outline-none"
+                  className="w-full px-4 py-3 rounded-lg border-2 border-[#131126] bg-[#F4FAF7] focus:bg-white font-retro-mono text-xs text-[#131126] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">New Password</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">New Password</label>
                 <input
                   type="password"
                   value={passwordForm.newPassword}
                   onChange={(e) => setPasswordForm(p => ({ ...p, newPassword: e.target.value }))}
                   placeholder="Enter new password"
-                  className="w-full px-4 py-3 rounded-lg border-2 border-[#14120F] bg-[#FDF6DE] focus:bg-white font-retro-mono text-xs text-[#14120F] focus:outline-none"
+                  className="w-full px-4 py-3 rounded-lg border-2 border-[#131126] bg-[#F4FAF7] focus:bg-white font-retro-mono text-xs text-[#131126] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-retro-mono font-bold text-xs text-[#14120F] mb-2 block">Confirm New Password</label>
+                <label className="font-retro-mono font-bold text-xs text-[#131126] mb-2 block">Confirm New Password</label>
                 <input
                   type="password"
                   value={passwordForm.confirmPassword}
                   onChange={(e) => setPasswordForm(p => ({ ...p, confirmPassword: e.target.value }))}
                   placeholder="Confirm new password"
-                  className="w-full px-4 py-3 rounded-lg border-2 border-[#14120F] bg-[#FDF6DE] focus:bg-white font-retro-mono text-xs text-[#14120F] focus:outline-none"
+                  className="w-full px-4 py-3 rounded-lg border-2 border-[#131126] bg-[#F4FAF7] focus:bg-white font-retro-mono text-xs text-[#131126] focus:outline-none"
                 />
               </div>
               <button
                 type="button"
                 disabled={loading}
                 onClick={handlePasswordUpdate}
-                className="px-6 py-3 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition disabled:opacity-50"
+                className="px-6 py-3 bg-[#6847FF] hover:bg-[#5837f0] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-md font-retro-mono font-bold text-xs text-white transition disabled:opacity-50"
               >
                 Update Password
               </button>
             </div>
           </div>
 
-          <div className="pt-6 border-t-2 border-[#14120F]/15">
-            <h3 className="font-retro-mono font-bold text-sm text-[#14120F] mb-3">Two-Factor Authentication</h3>
-            <div className="flex items-center justify-between gap-4 p-4 bg-[#FDF6DE] rounded-lg border-2 border-[#14120F]">
+          <div className="pt-6 border-t-2 border-[#131126]/10">
+            <h3 className="font-retro-mono font-bold text-sm text-[#131126] mb-3">Two-Factor Authentication</h3>
+            <div className="flex items-center justify-between gap-4 p-4 bg-[#E2F4EC] rounded-lg border-2 border-[#131126]">
               <div>
-                <p className="font-retro-mono font-bold text-xs text-[#14120F]">Enable 2FA</p>
-                <p className="font-retro-mono text-[11px] text-[#453D32]">Add an extra layer of account protection</p>
+                <p className="font-retro-mono font-bold text-xs text-[#131126]">Enable 2FA</p>
+                <p className="font-retro-mono text-[11px] text-[#383452]">Add an extra layer of account protection</p>
               </div>
               <button
                 type="button"
                 disabled={loading}
                 onClick={handleToggle2FA}
-                className={`px-5 py-2 border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition ${
-                  profileData.twoFactorEnabled ? "bg-[#F5B700]" : "bg-white hover:bg-[#FDF5DC]"
+                className={`px-5 py-2 border-2 border-[#131126] shadow-[2px_2px_0_#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] transition ${
+                  profileData.twoFactorEnabled ? "bg-[#6BE8B9]" : "bg-white hover:bg-[#F3FAF7]"
                 }`}
               >
                 {profileData.twoFactorEnabled ? "Enabled" : "Enable"}
@@ -679,12 +683,12 @@ const ProfileSection = ({ user, onUserUpdate }) => {
             </div>
           </div>
 
-          <div className="pt-6 border-t-2 border-[#14120F]/15">
-            <h3 className="font-retro-mono font-bold text-sm text-[#14120F] mb-3">Account Data</h3>
+          <div className="pt-6 border-t-2 border-[#131126]/10">
+            <h3 className="font-retro-mono font-bold text-sm text-[#131126] mb-3">Account Data</h3>
             <button
               type="button"
               onClick={handleDownloadData}
-              className="px-5 py-3 rounded-lg bg-[#FDF5DC] hover:bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] font-retro-mono font-bold text-xs text-[#14120F] transition inline-flex items-center gap-2"
+              className="px-5 py-3 rounded-lg bg-[#BCE0FD] hover:bg-[#a9d6fc] border-2 border-[#131126] shadow-[3px_3px_0_#131126] font-retro-mono font-bold text-xs text-[#131126] transition inline-flex items-center gap-2"
             >
               <FileText size={16} />
               <span>Download My Data</span>

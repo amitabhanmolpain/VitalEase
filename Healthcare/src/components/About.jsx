@@ -4,30 +4,46 @@
 const ROOM_CARDS = [
   {
     id: "burnout",
+    tag: "Burnout room",
     title: "Rest is not weakness",
-    subtitle: "Burnout room. Slow down and recharge.",
-    bgClass: "bg-[#F5B700]",
+    subtitle: "Slow down in a quiet candlelit suite and recharge without pressure.",
+    bgClass: "bg-[#6847FF]",
+    tagBg: "bg-[#131126] text-white",
+    titleClass: "text-white",
+    subtitleClass: "text-white/90",
     mood: "Tired",
   },
   {
     id: "anger",
+    tag: "Anger room",
     title: "Turn down the heat",
-    subtitle: "Anger room. Let it out safely.",
-    bgClass: "bg-[#FF7466]",
+    subtitle: "Step into the royal court, speak what burns, and cool down safely.",
+    bgClass: "bg-[#FF85A6]",
+    tagBg: "bg-[#131126] text-white",
+    titleClass: "text-[#131126]",
+    subtitleClass: "text-[#241B2F]",
     mood: "Angry",
   },
   {
     id: "anxiety",
+    tag: "Anxiety room",
     title: "Quiet the noise",
-    subtitle: "Anxiety room. Breathe and ground yourself.",
-    bgClass: "bg-[#FDF5DC]",
+    subtitle: "Sit with the Monk and follow slow breathing to ground your body and mind.",
+    bgClass: "bg-[#6BE8B9]",
+    tagBg: "bg-[#131126] text-white",
+    titleClass: "text-[#131126]",
+    subtitleClass: "text-[#172B25]",
     mood: "Anxious",
   },
   {
     id: "affirmation",
+    tag: "Affirmation room",
     title: "Hear something kind",
-    subtitle: "Affirmation room. Gentle words for you.",
-    bgClass: "bg-[#F5B700]",
+    subtitle: "Set down heavy thoughts with the Saint and collect gentle reframes.",
+    bgClass: "bg-[#BCE0FD]",
+    tagBg: "bg-[#131126] text-white",
+    titleClass: "text-[#131126]",
+    subtitleClass: "text-[#1B2838]",
     mood: "Overwhelmed",
   },
 ];
@@ -43,13 +59,13 @@ const About = ({ onSelectRoom }) => {
   };
 
   return (
-    <section id="Rooms" className="w-full py-24 md:py-36">
+    <section id="Rooms" className="w-full py-24 md:py-32">
       <div className="mb-12">
-        <h2 className="font-pixel-title text-[24px] sm:text-[28px] leading-[1.4] text-[#14120F]">
+        <h2 className="font-pixel-title text-[24px] sm:text-[28px] leading-[1.4] text-[#131126]">
           Find your calm
         </h2>
-        <p className="font-retro-mono text-xs sm:text-[14px] text-[#2F2A22] mt-3.5">
-          Pick a room. Each one is made for a different mood.
+        <p className="font-retro-mono text-xs sm:text-[14px] text-[#24213A] mt-3.5">
+          Pick a room. Each one is a small, gentle space with a calming technique built into the play.
         </p>
       </div>
 
@@ -59,12 +75,15 @@ const About = ({ onSelectRoom }) => {
             key={room.id}
             type="button"
             onClick={() => handleCardClick(room.mood)}
-            className={`${room.bgClass} border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-lg p-7 min-h-[180px] text-left flex flex-col justify-start transition hover:-translate-y-0.5 hover:shadow-[7px_7px_0_#14120F] active:translate-x-[1px] active:translate-y-[1px]`}
+            className={`${room.bgClass} border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-xl p-6 min-h-[215px] text-left flex flex-col justify-start transition hover:-translate-y-0.5 hover:shadow-[7px_7px_0_#131126] active:translate-x-[1px] active:translate-y-[1px]`}
           >
-            <h3 className="font-retro-mono font-bold text-[16px] leading-snug text-[#14120F] mb-3">
+            <span className={`inline-block self-start px-2.5 py-1 rounded font-retro-mono font-bold text-[11px] mb-3.5 ${room.tagBg}`}>
+              {room.tag}
+            </span>
+            <h3 className={`font-retro-mono font-bold text-[16px] leading-snug ${room.titleClass} mb-2.5`}>
               {room.title}
             </h3>
-            <p className="font-retro-mono text-[13px] leading-relaxed text-[#242019]">
+            <p className={`font-retro-mono text-xs sm:text-[13px] leading-relaxed ${room.subtitleClass}`}>
               {room.subtitle}
             </p>
           </button>

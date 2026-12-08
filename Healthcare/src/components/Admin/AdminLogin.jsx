@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { Shield, Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Shield, Mail, Lock, Eye, EyeOff, ArrowLeft, AlertTriangle } from 'lucide-react';
 
-// Use /api prefix to let Vite proxy handle requests
 const API_BASE_URL = '/api';
 
 const AdminLogin = () => {
@@ -25,7 +24,7 @@ const AdminLogin = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!formData.email || !formData.password) {
       toast.error('Please fill in all fields');
       return;
@@ -34,12 +33,11 @@ const AdminLogin = () => {
     setLoading(true);
     try {
       const response = await axios.post(`${API_BASE_URL}/admin/login`, formData);
-      
+
       if (response.data.token) {
-        // Store admin token and data
         localStorage.setItem('adminToken', response.data.token);
         localStorage.setItem('admin', JSON.stringify(response.data.admin));
-        
+
         toast.success('Admin login successful!');
         navigate('/admin/dashboard');
       }
@@ -53,31 +51,33 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-violet-900 flex items-center justify-center p-4">
-      <div className="bg-white/10 backdrop-blur-md rounded-3xl p-8 w-full max-w-md border border-white/20 shadow-2xl">
+    <div className="min-h-screen bg-[#E2F4EC] flex items-center justify-center p-4 sm:p-6">
+      <div className="bg-white rounded-2xl p-7 sm:p-9 w-full max-w-md border-[3px] border-[#131126] shadow-[7px_7px_0_#131126]">
         {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-red-500 to-orange-500 mb-4">
-            <Shield size={32} className="text-white" />
+        <div className="text-center mb-7">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#FF85A6] border-2 border-[#131126] shadow-[4px_4px_0_#131126] mb-4">
+            <Shield size={30} className="text-[#131126]" />
           </div>
-          <h1 className="text-3xl font-bold text-white mb-2">Admin Portal</h1>
-          <p className="text-gray-300">Secure access for administrators only</p>
+          <h1 className="font-pixel-title text-xl text-[#131126] mb-2">Admin Portal</h1>
+          <p className="font-retro-mono text-xs text-[#24213A]">Secure access for administrators only</p>
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Email */}
           <div>
-            <label className="block text-white font-medium mb-2">Email Address</label>
+            <label className="block font-retro-mono font-bold text-xs text-[#131126] uppercase mb-2">
+              Email Address
+            </label>
             <div className="relative">
-              <Mail size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#383452]" />
               <input
                 type="email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="admin@healthcare.com"
-                className="w-full pl-12 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:border-red-500 transition"
+                className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#F4FAF7] border-2 border-[#131126] font-retro-mono text-xs sm:text-sm text-[#131126] placeholder-[#383452]/55 focus:outline-none focus:bg-white transition"
                 disabled={loading}
               />
             </div>
@@ -85,24 +85,26 @@ const AdminLogin = () => {
 
           {/* Password */}
           <div>
-            <label className="block text-white font-medium mb-2">Password</label>
+            <label className="block font-retro-mono font-bold text-xs text-[#131126] uppercase mb-2">
+              Password
+            </label>
             <div className="relative">
-              <Lock size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#383452]" />
               <input
                 type={showPassword ? "text" : "password"}
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
                 placeholder="Enter your password"
-                className="w-full pl-12 pr-12 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:border-red-500 transition"
+                className="w-full pl-11 pr-11 py-3 rounded-xl bg-[#F4FAF7] border-2 border-[#131126] font-retro-mono text-xs sm:text-sm text-[#131126] placeholder-[#383452]/55 focus:outline-none focus:bg-white transition"
                 disabled={loading}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#383452] hover:text-[#131126] transition"
               >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
@@ -111,26 +113,29 @@ const AdminLogin = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-red-500 to-orange-500 text-white font-semibold hover:shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-3.5 rounded-xl bg-[#6847FF] hover:bg-[#5837f0] border-2 border-[#131126] shadow-[4px_4px_0_#131126] text-white font-retro-mono font-bold text-sm transition disabled:opacity-50 disabled:cursor-not-allowed active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126]"
           >
             {loading ? 'Logging in...' : 'Login as Admin'}
           </button>
         </form>
 
-        {/* Back to User Login */}
-        <div className="mt-6 text-center">
+        {/* Back to Home */}
+        <div className="mt-5 text-center">
           <button
+            type="button"
             onClick={() => navigate('/')}
-            className="text-gray-300 hover:text-white transition text-sm"
+            className="inline-flex items-center gap-1.5 font-retro-mono font-bold text-xs text-[#24213A] hover:text-[#6847FF] transition"
           >
-            ← Back to User Login
+            <ArrowLeft size={14} />
+            <span>Back to Home</span>
           </button>
         </div>
 
         {/* Warning */}
-        <div className="mt-6 p-4 bg-red-500/20 border border-red-500/30 rounded-xl">
-          <p className="text-red-300 text-xs text-center">
-            ⚠️ This area is restricted to authorized administrators only. Unauthorized access attempts are logged.
+        <div className="mt-6 p-3.5 bg-[#FDD0DC] border-2 border-[#131126] rounded-xl flex items-start gap-2.5">
+          <AlertTriangle size={16} className="text-[#131126] shrink-0 mt-0.5" />
+          <p className="font-retro-mono text-[11px] leading-relaxed text-[#131126]">
+            This area is restricted to authorized administrators only. Unauthorized access attempts are logged.
           </p>
         </div>
       </div>
