@@ -476,9 +476,9 @@ const GrowingTreeGame = ({ onExit }) => {
   return (
     <div
       className="min-h-screen w-full flex flex-col relative overflow-hidden"
-      style={{ backgroundImage: "url('/growing_tree_bg.png')", backgroundSize: "cover", backgroundPosition: "center", fontFamily: "'Outfit', sans-serif" }}
+      style={{ backgroundImage: "url('/growing_tree_bg.png')", backgroundSize: "cover", backgroundPosition: "center" }}
     >
-      <div className="absolute inset-0 bg-black/45 z-0" />
+      <div className="absolute inset-0 bg-[#131126]/35 z-0" />
 
       <style>{`
         @keyframes particle-fly {
@@ -487,8 +487,8 @@ const GrowingTreeGame = ({ onExit }) => {
         }
         @keyframes tree-pop {
           0%   { transform: scale(1); filter: brightness(1); }
-          30%  { transform: scale(1.12); filter: brightness(1.5) drop-shadow(0 0 24px #34d399); }
-          60%  { transform: scale(1.06); filter: brightness(1.2) drop-shadow(0 0 12px #34d399); }
+          30%  { transform: scale(1.12); filter: brightness(1.5) drop-shadow(0 0 24px #6BE8B9); }
+          60%  { transform: scale(1.06); filter: brightness(1.2) drop-shadow(0 0 12px #6BE8B9); }
           100% { transform: scale(1); filter: brightness(1); }
         }
         @keyframes stage-badge {
@@ -497,57 +497,50 @@ const GrowingTreeGame = ({ onExit }) => {
           80%  { opacity: 1; transform: translateY(0) scale(1); }
           100% { opacity: 0; transform: translateY(-6px); }
         }
-        @keyframes shimmer-bg {
-          0%,100% { opacity: 0; }
-          50%      { opacity: 1; }
-        }
         .tree-growing { animation: tree-pop 0.9s cubic-bezier(0.36,0.07,0.19,0.97) forwards; }
         .img-fade-out { opacity: 0; transition: opacity 0.35s ease; }
         .img-fade-in  { opacity: 1; transition: opacity 0.35s ease 0.35s; }
         .stage-banner { animation: stage-badge 3s ease forwards; }
-        .growth-fill  { background: linear-gradient(90deg, #34d399, #10b981); transition: width 1.2s cubic-bezier(0.25,0.8,0.25,1); }
+        .growth-fill  { background: #6BE8B9; transition: width 1.2s cubic-bezier(0.25,0.8,0.25,1); }
         .sticky {
           background: linear-gradient(160deg, #fffde0 0%, #fff9b0 100%);
-          border-radius: 3px 3px 28px 4px / 3px 3px 12px 18px;
-          box-shadow: 3px 3px 12px rgba(0,0,0,0.25), 0 18px 30px rgba(0,0,0,0.15);
+          border: 3px solid #131126;
+          border-radius: 10px 10px 28px 10px;
+          box-shadow: 6px 6px 0 #131126;
           transform: rotate(-1deg); transition: transform 0.3s ease; position: relative;
         }
         .sticky:hover { transform: rotate(0deg) scale(1.01); }
-        .sticky::after {
-          content:''; position:absolute; bottom:-4px; left:8px; width:90%; height:12px;
-          background:rgba(0,0,0,0.12); box-shadow:0 6px 10px rgba(0,0,0,0.22);
-          transform:rotate(-1.5deg) skew(-4deg); z-index:-1;
-        }
-        .task-line { border-bottom: 1.5px dashed rgba(34,85,34,0.15); }
+        .task-line { border-bottom: 1.5px dashed rgba(19,17,38,0.18); }
       `}</style>
 
       {/* Floating Back */}
       <button
+        type="button"
         onClick={() => { playWoodClickSound(); onExit(); }}
-        className="absolute top-5 left-5 z-20 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/30 backdrop-blur-md border border-white/10 text-white/60 hover:text-white hover:bg-black/50 transition-all duration-200 group text-sm font-medium"
+        className="absolute top-5 left-5 z-20 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white hover:bg-[#F4FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] text-[#131126] transition-all font-retro-mono font-bold text-xs"
       >
-        <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform" />
-        Back
+        <ArrowLeft size={15} />
+        <span>Back to Dashboard</span>
       </button>
 
       {/* Main layout */}
-      <main className="relative z-10 flex-1 flex flex-col md:flex-row items-center justify-center gap-8 px-6 py-10 max-w-6xl mx-auto w-full">
+      <main className="relative z-10 flex-1 flex flex-col md:flex-row items-center justify-center gap-8 px-6 py-16 md:py-10 max-w-6xl mx-auto w-full">
 
         {/* ── LEFT: Tree ── */}
         <section className="flex flex-col items-center justify-center gap-3 md:w-5/12">
 
           {/* Stage-up banner */}
           {stageUp && (
-            <div className="stage-banner px-5 py-2 rounded-full bg-emerald-400/20 backdrop-blur border border-emerald-400/40 text-emerald-300 text-xs font-bold tracking-widest uppercase flex items-center gap-2">
-              <Leaf size={12} className="animate-bounce" />
-              Your tree grew! → {stage.label}
+            <div className="stage-banner px-4 py-2 rounded-xl bg-[#6BE8B9] border-2 border-[#131126] shadow-[3px_3px_0_#131126] text-[#131126] font-retro-mono text-xs font-bold uppercase flex items-center gap-2">
+              <Leaf size={14} className="animate-bounce" />
+              <span>Your tree grew! &rarr; {stage.label}</span>
             </div>
           )}
 
           {/* Tree image with glow ring during growth */}
           <div className="relative flex items-center justify-center">
             {growing && (
-              <div className="absolute inset-0 rounded-full bg-emerald-400/10 animate-ping scale-110 pointer-events-none" />
+              <div className="absolute inset-0 rounded-full bg-[#6BE8B9]/20 animate-ping scale-110 pointer-events-none" />
             )}
 
             <GrowthParticles active={showParticles} />
@@ -555,42 +548,42 @@ const GrowingTreeGame = ({ onExit }) => {
             <img
               src={displayedImg}
               alt={stage.label}
-              className={`w-[420px] h-[420px] md:w-[480px] md:h-[480px] object-contain drop-shadow-[0_30px_60px_rgba(0,0,0,0.8)] ${imgFading ? "img-fade-out" : "img-fade-in"} ${growing ? "tree-growing" : ""}`}
+              className={`w-[360px] h-[360px] md:w-[440px] md:h-[440px] object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.75)] ${imgFading ? "img-fade-out" : "img-fade-in"} ${growing ? "tree-growing" : ""}`}
             />
 
             {/* Ground glow */}
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-44 h-6 bg-emerald-500/25 blur-2xl rounded-full pointer-events-none" />
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-44 h-6 bg-[#6BE8B9]/30 blur-2xl rounded-full pointer-events-none" />
           </div>
 
-          {/* Stage info */}
-          <div className="text-center space-y-1">
-            <p className="text-emerald-300 font-bold tracking-widest uppercase text-xs">{stage.label}</p>
-            <p className="text-white/40 text-[11px] italic">{stage.desc}</p>
+          {/* Stage info card */}
+          <div className="bg-white/95 border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-2xl px-5 py-4 w-72 text-center">
+            <p className="font-pixel-title text-[11px] text-[#131126] uppercase mb-1">{stage.label}</p>
+            <p className="font-retro-mono text-[11px] text-[#383452] mb-3">{stage.desc}</p>
+
+            {/* Growth bar */}
+            <div className="w-full bg-[#E2F4EC] rounded-full h-3.5 overflow-hidden border-2 border-[#131126] mb-1.5">
+              <div className="growth-fill h-full" style={{ width: `${treeState.tree_growth || 0}%` }} />
+            </div>
+            <p className="font-retro-mono font-bold text-[11px] text-[#131126]">{treeState.tree_growth || 0}% grown</p>
           </div>
 
-          {/* Growth bar */}
-          <div className="w-56 bg-white/10 backdrop-blur-sm rounded-full h-2.5 overflow-hidden border border-white/10">
-            <div className="growth-fill h-full rounded-full" style={{ width: `${treeState.tree_growth || 0}%` }} />
-          </div>
-          <p className="text-white/40 text-[11px]">{treeState.tree_growth || 0}% grown</p>
-
-          <p className="text-center text-white/30 text-[10px] italic max-w-xs leading-relaxed">
-            "Every small step is a leaf. If today is hard, your tree just waits."
+          <p className="text-center text-white font-retro-mono text-[11px] drop-shadow max-w-xs leading-relaxed">
+            &ldquo;Every small step is a leaf. If today is hard, your tree just waits.&rdquo;
           </p>
 
-          {/* Replant button — proper button */}
+          {/* New Thread button */}
           <button
+            type="button"
             onClick={() => {
-              // Start a fresh concern thread without resetting the growth progress
               setTreeState(prev => ({ ...prev, tasks: [] }));
               setIsNewThreadMode(true);
               setStatementInput("");
             }}
             disabled={resetting}
-            className="mt-2 flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 hover:border-amber-400/60 text-amber-300 hover:text-amber-200 font-semibold text-sm transition-all duration-200 group"
+            className="mt-1 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D5C7FF] hover:bg-[#c6b5fc] border-2 border-[#131126] shadow-[3px_3px_0_#131126] text-[#131126] font-retro-mono font-bold text-xs transition"
           >
-            <span className="text-base group-hover:rotate-12 transition-transform inline-block">🌱</span>
-            {resetting ? "Replanting…" : "Something else bothering you?"}
+            <Leaf size={15} />
+            <span>{resetting ? "Replanting..." : "Something else bothering you?"}</span>
           </button>
         </section>
 
@@ -598,13 +591,17 @@ const GrowingTreeGame = ({ onExit }) => {
         <section className="flex flex-col gap-5 md:w-7/12 w-full">
 
           {treeState.needs_human_support ? (
-            <div className="bg-black/50 backdrop-blur-md rounded-2xl p-6 border border-red-500/30 text-white space-y-4">
-              <div className="flex items-center gap-2 text-red-400">
+            <div className="bg-[#FDD0DC] rounded-2xl p-6 border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] text-[#131126] space-y-4">
+              <div className="flex items-center gap-2 text-[#131126]">
                 <AlertCircle size={20} />
-                <span className="text-xs font-bold uppercase tracking-widest">You deserve real support</span>
+                <span className="font-pixel-title text-xs uppercase">You deserve real support</span>
               </div>
-              <p className="text-gray-200 text-sm leading-relaxed">{treeState.support_message}</p>
-              <button onClick={handleResetTasks} className="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition text-sm">
+              <p className="font-retro-mono text-xs sm:text-sm text-[#24213A] leading-relaxed">{treeState.support_message}</p>
+              <button
+                type="button"
+                onClick={handleResetTasks}
+                className="px-5 py-2.5 bg-white hover:bg-[#F4FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] text-[#131126] font-retro-mono font-bold rounded-xl transition text-xs"
+              >
                 Share something else
               </button>
             </div>
@@ -612,9 +609,12 @@ const GrowingTreeGame = ({ onExit }) => {
           ) : hasTasks ? (
             <div className="space-y-4">
               {treeState.acknowledgment && (
-                <p className="text-white/80 italic text-sm font-medium leading-relaxed drop-shadow px-1">
-                  <span className="text-emerald-300 font-bold not-italic">✦</span> "{treeState.acknowledgment}"
-                </p>
+                <div className="bg-white/95 border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-xl p-4">
+                  <p className="text-[#131126] font-retro-mono text-xs sm:text-sm leading-relaxed">
+                    <span className="text-[#6847FF] font-bold mr-1.5">*</span>
+                    &ldquo;{treeState.acknowledgment}&rdquo;
+                  </p>
+                </div>
               )}
 
               {/* Sticky note */}
@@ -629,8 +629,9 @@ const GrowingTreeGame = ({ onExit }) => {
                 <div className="absolute top-0 bottom-0 left-5 w-[2px] bg-red-400/25" />
 
                 <div className="pl-3 space-y-3">
-                  <h3 className="text-emerald-900 font-bold uppercase tracking-wide text-base border-b border-emerald-900/10 pb-2 mb-3 flex items-center gap-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                    <Leaf size={14} /> Today's Tasks
+                  <h3 className="text-[#131126] font-pixel-title uppercase text-xs border-b-2 border-[#131126]/15 pb-2.5 mb-3 flex items-center gap-2">
+                    <Leaf size={15} className="text-[#131126]" />
+                    <span>Today&apos;s Tasks</span>
                   </h3>
 
                   {treeState.tasks.map((task) => {
@@ -639,27 +640,27 @@ const GrowingTreeGame = ({ onExit }) => {
                     const isDone = task.completed;
 
                     return (
-                      <div key={task.id} className={`task-line pb-2.5 flex items-start justify-between gap-3 transition-all duration-500 ${isDone ? "opacity-35" : isCurrent ? "" : "opacity-35"}`}>
+                      <div key={task.id} className={`task-line pb-2.5 flex items-start justify-between gap-3 transition-all duration-500 ${isDone ? "opacity-40" : isCurrent ? "" : "opacity-45"}`}>
                         <div className="flex-1">
                           <div className="flex items-center gap-1.5 mb-1">
-                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${task.size === 3 ? "bg-purple-200 text-purple-900" : task.size === 2 ? "bg-sky-200 text-sky-900" : "bg-emerald-200 text-emerald-900"}`} style={{ fontFamily: "'Outfit', sans-serif" }}>
+                            <span className={`font-retro-mono text-[10px] font-bold px-2 py-0.5 rounded border border-[#131126] text-[#131126] ${task.size === 3 ? "bg-[#D5C7FF]" : task.size === 2 ? "bg-[#BCE0FD]" : "bg-[#6BE8B9]"}`}>
                               {task.size === 3 ? "big step" : task.size === 2 ? "medium" : "tiny"}
                             </span>
-                            {isDone && <span className="text-[10px] text-emerald-800 font-bold" style={{ fontFamily: "'Outfit', sans-serif" }}>✓ done</span>}
+                            {isDone && <span className="font-retro-mono text-[10px] text-[#131126] font-bold">Done</span>}
                           </div>
-                          <p className={`text-lg md:text-xl font-bold leading-tight text-stone-800 ${isDone ? "line-through text-stone-400" : ""}`}>{task.text}</p>
+                          <p className={`text-lg md:text-xl font-bold leading-tight text-[#131126] ${isDone ? "line-through text-stone-500" : ""}`}>{task.text}</p>
                         </div>
 
                         {isCurrent && !isDone && (
                           <button
+                            type="button"
                             onClick={() => handleCompleteTask(task.id)}
                             disabled={completingTaskId === task.id}
-                            className="shrink-0 px-3.5 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition hover:scale-105"
-                            style={{ fontFamily: "'Outfit', sans-serif" }}
+                            className="shrink-0 px-3.5 py-1.5 bg-[#6BE8B9] hover:bg-[#57dca9] border-2 border-[#131126] shadow-[2px_2px_0_#131126] text-[#131126] font-retro-mono font-bold rounded-lg text-xs transition"
                           >
                             {completingTaskId === task.id
-                              ? <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                              : "✓ Done"}
+                              ? <div className="w-3.5 h-3.5 border-2 border-[#131126] border-t-transparent rounded-full animate-spin" />
+                              : "Done"}
                           </button>
                         )}
                       </div>
@@ -670,72 +671,81 @@ const GrowingTreeGame = ({ onExit }) => {
 
               {allDone && (
                 <button
+                  type="button"
                   onClick={handleResetTasks}
-                  className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 hover:scale-[1.02] shadow-xl"
-                  style={{ fontFamily: "'Outfit', sans-serif" }}
+                  className="w-full py-3.5 bg-[#6BE8B9] hover:bg-[#57dca9] border-2 border-[#131126] shadow-[4px_4px_0_#131126] text-[#131126] font-retro-mono font-bold text-sm rounded-xl transition flex items-center justify-center gap-2"
                 >
-                  <RefreshCw size={16} /> Share how you're feeling now
+                  <RefreshCw size={16} />
+                  <span>Share how you&apos;re feeling now</span>
                 </button>
               )}
             </div>
 
           ) : (
-            /* Input form */
-            <div className="space-y-4">
-              <div className="text-white">
-                <h2 className="font-extrabold text-3xl mb-2 leading-tight">Grow with Small Steps</h2>
-                <p className="text-white/60 text-sm leading-relaxed">
-                  Share what's going on — you'll get a short list of tiny tasks matched to your energy today.
-                  No streaks. No pressure. Just you and your growing tree.
+            /* Input form card */
+            <div className="bg-white/95 border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-6 sm:p-8 space-y-5">
+              <div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#6BE8B9] border-2 border-[#131126] rounded-md font-retro-mono font-bold text-[11px] text-[#131126] mb-3">
+                  <Leaf size={13} />
+                  <span>Gentle Daily Progress</span>
+                </span>
+                <h2 className="font-pixel-title text-lg sm:text-xl text-[#131126] mb-2.5 leading-[1.45]">
+                  Grow with Small Steps
+                </h2>
+                <p className="font-retro-mono text-xs sm:text-sm text-[#24213A] leading-relaxed">
+                  Share what&apos;s going on — you&apos;ll get a short list of tiny tasks matched to your energy today.
+                  No pressure. Just you and your growing tree.
                 </p>
               </div>
               <form onSubmit={handleSubmitStatement} className="flex flex-col gap-4">
                 <div>
-                  <label className="text-emerald-300 text-[10px] font-bold tracking-widest uppercase block mb-2">What's going on today?</label>
+                  <label className="font-retro-mono text-[#131126] text-xs font-bold uppercase block mb-2">
+                    What&apos;s going on today?
+                  </label>
                   <div className="relative">
-                  <textarea
-                    value={statementInput}
-                    onChange={e => setStatementInput(e.target.value)}
-                    placeholder="E.g. My dog died, I'm devastated… or just feeling really low today…"
-                    className="w-full h-32 pl-5 pr-14 py-4 rounded-2xl bg-black/40 backdrop-blur-sm border border-white/15 text-white placeholder-white/30 focus:outline-none focus:border-emerald-400 transition resize-none text-sm leading-relaxed"
-                    required
-                  />
-                  <div className="absolute right-4 bottom-4 z-10 flex items-center gap-2">
-                    {isRecording ? (
-                      <button
-                        type="button"
-                        onClick={stopRecording}
-                        className="p-3 bg-red-500/25 hover:bg-red-500/40 text-red-300 border border-red-500/50 rounded-xl hover:scale-105 transition duration-200 flex items-center justify-center gap-1.5 animate-pulse"
-                      >
-                        <Square size={16} />
-                        <span className="text-[10px] font-bold font-mono">{recordingTime}s</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={startRecording}
-                        disabled={submitting || sttLoading}
-                        className="p-3 bg-white/10 hover:bg-white/20 border border-white/15 text-white/80 hover:text-white rounded-xl hover:scale-105 transition duration-200 flex items-center justify-center disabled:opacity-50"
-                        title="Record your voice"
-                      >
-                        {sttLoading ? (
-                          <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <Mic size={16} />
-                        )}
-                      </button>
-                    )}
+                    <textarea
+                      value={statementInput}
+                      onChange={e => setStatementInput(e.target.value)}
+                      placeholder="E.g. Feeling overwhelmed with coursework, or just really low on energy today..."
+                      className="w-full h-32 pl-4 pr-14 py-3.5 rounded-xl bg-[#F4FAF7] border-2 border-[#131126] text-[#131126] placeholder-[#383452]/55 focus:outline-none focus:bg-white transition resize-none font-retro-mono text-xs sm:text-sm leading-relaxed"
+                      required
+                    />
+                    <div className="absolute right-3 bottom-3 z-10 flex items-center gap-2">
+                      {isRecording ? (
+                        <button
+                          type="button"
+                          onClick={stopRecording}
+                          className="p-2.5 bg-[#FF85A6] hover:bg-[#f57396] text-[#131126] border-2 border-[#131126] shadow-[2px_2px_0_#131126] rounded-lg transition flex items-center justify-center gap-1.5 animate-pulse"
+                        >
+                          <Square size={15} />
+                          <span className="text-[10px] font-bold font-retro-mono">{recordingTime}s</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={startRecording}
+                          disabled={submitting || sttLoading}
+                          className="p-2.5 bg-white hover:bg-[#E2F4EC] border-2 border-[#131126] shadow-[2px_2px_0_#131126] text-[#131126] rounded-lg transition flex items-center justify-center disabled:opacity-50"
+                          title="Record your voice"
+                        >
+                          {sttLoading ? (
+                            <div className="w-4 h-4 border-2 border-[#6847FF] border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <Mic size={15} />
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
                 {submitting && (
-                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 font-mono text-[11px] leading-relaxed max-h-48 overflow-y-auto whitespace-pre-wrap">
-                    <span className="animate-pulse inline-block mr-1">✦</span>
-                    {streamingText ? "Generating tasks..." : "Connecting to Gemini..."}
+                  <div className="p-3.5 rounded-xl bg-[#E2F4EC] border-2 border-[#131126] text-[#131126] font-retro-mono text-xs leading-relaxed">
+                    <span className="animate-pulse inline-block mr-1.5 font-bold text-[#6847FF]">*</span>
+                    {streamingText ? "Generating gentle tasks..." : "Connecting to companion..."}
                   </div>
                 )}
                 {apiError && (
-                  <div className="flex items-center gap-2 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-semibold leading-relaxed">
+                  <div className="flex items-center gap-2 p-3.5 rounded-xl bg-[#FDD0DC] border-2 border-[#131126] text-[#131126] font-retro-mono text-xs font-bold leading-relaxed">
                     <AlertCircle size={16} className="shrink-0" />
                     <span>{apiError}</span>
                   </div>
@@ -743,11 +753,11 @@ const GrowingTreeGame = ({ onExit }) => {
                 <button
                   type="submit"
                   disabled={submitting || !statementInput.trim()}
-                  className="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold rounded-2xl shadow-xl transition-all duration-300 flex items-center justify-center gap-2 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-4 bg-[#6847FF] hover:bg-[#5837f0] border-2 border-[#131126] shadow-[4px_4px_0_#131126] text-white font-retro-mono font-bold text-sm rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126]"
                 >
                   {submitting
-                    ? <div className="w-5 h-5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                    : <><Send size={16} /> Generate Sized Tasks</>}
+                    ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    : <><Send size={16} /><span>Generate Sized Tasks</span></>}
                 </button>
               </form>
             </div>

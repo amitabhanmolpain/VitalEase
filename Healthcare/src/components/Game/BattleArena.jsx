@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Zap, Target, Award, Volume2, VolumeX, Sparkles, Music, Swords, AlertTriangle } from 'lucide-react';
 import useGameStore from '../../store/gameStore';
 import { statsAPI } from '../../services/statsApi';
@@ -15,9 +14,9 @@ import HopelessnessTroll from './Enemies/HopelessnessTroll';
 
 const renderBadgeIcon = (name) => {
   return (
-    <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-white border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] text-[#14120F]">
-      <div className="w-8 h-8 rounded-md bg-[#F5B700] border-2 border-[#14120F] flex items-center justify-center shrink-0">
-        <Award size={16} className="text-[#14120F]" />
+    <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#F4FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] text-[#131126]">
+      <div className="w-8 h-8 rounded-lg bg-[#D5C7FF] border-2 border-[#131126] flex items-center justify-center shrink-0">
+        <Award size={16} className="text-[#131126]" />
       </div>
       <span className="font-retro-mono font-bold text-xs whitespace-nowrap">{name}</span>
     </div>
@@ -289,17 +288,17 @@ const BattleArena = ({ onExit }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FBF0D1] flex items-center justify-center p-6">
-        <div className="bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-8 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#14120F] border-t-[#F5B700] mx-auto mb-4" />
-          <p className="font-retro-mono font-bold text-sm text-[#14120F]">Loading your progress...</p>
+      <div className="min-h-screen bg-[#E2F4EC] flex items-center justify-center p-6">
+        <div className="bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-2xl p-8 text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#131126] border-t-[#6847FF] mx-auto mb-4" />
+          <p className="font-retro-mono font-bold text-sm text-[#131126]">Loading your progress...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FBF0D1] relative overflow-hidden">
+    <div className="min-h-screen bg-[#E2F4EC] relative overflow-hidden">
       <div className="relative z-10 p-5 sm:p-8 max-w-7xl mx-auto">
         {/* Top Bar */}
         <div className="mb-6 flex items-center justify-between gap-4">
@@ -310,7 +309,7 @@ const BattleArena = ({ onExit }) => {
               onExit();
             }}
             onMouseEnter={() => import('../../components/EmotionQuest/soundManager').then(m => m.default.playHover())}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-[#F4FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-lg font-retro-mono font-bold text-xs text-[#131126] transition"
           >
             <ArrowLeft size={16} />
             <span>Exit Battle</span>
@@ -325,7 +324,7 @@ const BattleArena = ({ onExit }) => {
               }}
               onMouseEnter={() => import('../EmotionQuest/soundManager').then(m => m.default.playHover())}
               title="Play Battle Music"
-              className="p-2.5 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md text-[#14120F] transition"
+              className="p-2.5 bg-[#6BE8B9] hover:bg-[#57dca9] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-lg text-[#131126] transition"
             >
               <Music size={18} />
             </button>
@@ -338,7 +337,7 @@ const BattleArena = ({ onExit }) => {
               }}
               onMouseEnter={() => import('../EmotionQuest/soundManager').then(m => m.default.playHover())}
               title={soundEnabled ? "Mute Sound Effects" : "Unmute Sound Effects"}
-              className="p-2.5 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md text-[#14120F] transition"
+              className="p-2.5 bg-white hover:bg-[#F4FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-lg text-[#131126] transition"
             >
               {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
@@ -347,28 +346,24 @@ const BattleArena = ({ onExit }) => {
 
         {/* AI Fallback Notice */}
         {scenario?.isFallback && (
-          <div className="mb-6 p-4 rounded-xl bg-[#FDF5DC] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mb-6 p-4 rounded-2xl bg-[#BCE0FD] border-2 border-[#131126] shadow-[4px_4px_0_#131126] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <AlertTriangle size={20} className="text-[#9c6300] shrink-0" />
+              <AlertTriangle size={20} className="text-[#131126] shrink-0" />
               <div>
-                <p className="font-retro-mono font-bold text-xs text-[#14120F] uppercase">Offline Scenario Mode</p>
-                <p className="font-retro-mono text-xs text-[#2C261F]">
+                <p className="font-retro-mono font-bold text-xs text-[#131126] uppercase">Curated Scenario Mode</p>
+                <p className="font-retro-mono text-xs text-[#24213A]">
                   {scenario?.aiNotice || "Playing curated CBT battle scenario."}
                 </p>
               </div>
             </div>
-            <span className="px-3 py-1 bg-[#F5B700] border-2 border-[#14120F] font-retro-mono font-bold text-[11px] rounded text-[#14120F] self-start sm:self-center">
-              Offline Mode
+            <span className="px-3 py-1 bg-white border-2 border-[#131126] font-retro-mono font-bold text-[11px] rounded-md text-[#131126] self-start sm:self-center">
+              Curated Mode
             </span>
           </div>
         )}
 
         {/* Stats Header Bar */}
-        <motion.div
-          className="bg-white border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-5 sm:p-6 mb-6"
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-        >
+        <div className="bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-5 sm:p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-center">
             <div className="flex items-center justify-center">
               <LevelBadge level={level} />
@@ -379,59 +374,49 @@ const BattleArena = ({ onExit }) => {
             </div>
 
             <div className="grid grid-cols-3 gap-3 md:col-span-2">
-              <div className="bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
-                <Zap size={18} className="text-[#14120F] mx-auto mb-1" />
-                <p className="font-pixel-title text-base text-[#14120F]">{streak}</p>
-                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#453D32] mt-0.5">Streak</p>
+              <div className="bg-[#BCE0FD] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-xl p-3 text-center">
+                <Zap size={18} className="text-[#131126] mx-auto mb-1" />
+                <p className="font-pixel-title text-base text-[#131126]">{streak}</p>
+                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#24213A] mt-0.5">Streak</p>
               </div>
 
-              <div className="bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
-                <Target size={18} className="text-[#14120F] mx-auto mb-1" />
-                <p className="font-pixel-title text-base text-[#14120F]">{victories}</p>
-                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#242019] mt-0.5">Wins</p>
+              <div className="bg-[#6BE8B9] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-xl p-3 text-center">
+                <Target size={18} className="text-[#131126] mx-auto mb-1" />
+                <p className="font-pixel-title text-base text-[#131126]">{victories}</p>
+                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#24213A] mt-0.5">Wins</p>
               </div>
 
-              <div className="bg-[#FF7466] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
-                <Award size={18} className="text-[#14120F] mx-auto mb-1" />
-                <p className="font-pixel-title text-base text-[#14120F]">{badges.length}</p>
-                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#242019] mt-0.5">Badges</p>
+              <div className="bg-[#D5C7FF] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-xl p-3 text-center">
+                <Award size={18} className="text-[#131126] mx-auto mb-1" />
+                <p className="font-pixel-title text-base text-[#131126]">{badges.length}</p>
+                <p className="font-retro-mono text-[10px] font-bold uppercase text-[#24213A] mt-0.5">Badges</p>
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
 
         {/* Battle Arena Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {/* Enemy Stage */}
-          <motion.div
-            className="bg-[#1F1A29] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-7 min-h-[370px] flex flex-col items-center justify-center relative overflow-hidden"
-            initial={{ x: -20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ delay: 0.1 }}
-          >
+          <div className="bg-[#121024] border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-7 min-h-[370px] flex flex-col items-center justify-center relative overflow-hidden">
             <div className="mb-4 text-center">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 bg-[#FF7466] border-2 border-[#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] mb-3">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 bg-[#FF85A6] border-2 border-[#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] mb-3">
                 <Swords size={14} />
                 <span>ENEMY</span>
               </span>
-              <h2 className="font-pixel-title text-lg sm:text-xl text-[#FDF5DC]">{getEnemyName()}</h2>
+              <h2 className="font-pixel-title text-lg sm:text-xl text-white">{getEnemyName()}</h2>
             </div>
 
             <div>{getEnemyComponent()}</div>
-          </motion.div>
+          </div>
 
           {/* Situation & Negative Thought */}
-          <motion.div
-            className="bg-white border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-6 sm:p-7 flex flex-col justify-between gap-6"
-            initial={{ x: 20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ delay: 0.15 }}
-          >
+          <div className="bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <Sparkles size={18} className="text-[#14120F]" />
-                  <span className="font-retro-mono font-bold text-xs uppercase tracking-wider text-[#14120F]">
+                  <Sparkles size={18} className="text-[#6847FF]" />
+                  <span className="font-retro-mono font-bold text-xs uppercase tracking-wider text-[#131126]">
                     Situation
                   </span>
                 </div>
@@ -439,38 +424,33 @@ const BattleArena = ({ onExit }) => {
                   type="button"
                   onClick={() => speakSituation(scenario.situation)}
                   title="Read Aloud"
-                  className="p-2 bg-[#FDF5DC] hover:bg-[#F5B700] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F] rounded-md text-[#14120F] transition"
+                  className="p-2 bg-[#E2F4EC] hover:bg-[#6BE8B9] border-2 border-[#131126] shadow-[2px_2px_0_#131126] rounded-lg text-[#131126] transition"
                 >
                   <Volume2 size={15} />
                 </button>
               </div>
-              <p className="font-retro-mono text-sm sm:text-base leading-relaxed text-[#14120F] pl-4 border-l-4 border-[#F5B700]">
+              <p className="font-retro-mono text-sm sm:text-base leading-relaxed text-[#131126] pl-4 border-l-4 border-[#6847FF]">
                 {displayedText}
                 {isTyping && <span className="animate-pulse">|</span>}
               </p>
             </div>
 
-            <div className="bg-[#FF7466] border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-xl p-5">
-              <div className="flex items-center gap-2 mb-2.5 font-retro-mono font-bold text-xs uppercase text-[#14120F]">
+            <div className="bg-[#FDD0DC] border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-xl p-5">
+              <div className="flex items-center gap-2 mb-2.5 font-retro-mono font-bold text-xs uppercase text-[#131126]">
                 <AlertTriangle size={16} />
                 <span>Negative Thought Attack</span>
               </div>
-              <p className="font-retro-mono font-bold text-sm sm:text-base italic text-[#14120F] pl-3.5 border-l-4 border-[#14120F]">
+              <p className="font-retro-mono font-bold text-sm sm:text-base italic text-[#131126] pl-3.5 border-l-4 border-[#131126]">
                 &ldquo;{scenario.negativeThought}&rdquo;
               </p>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Choice Buttons */}
-        <motion.div
-          className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[6px_6px_0_#14120F] rounded-xl p-6 sm:p-7"
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.2 }}
-        >
-          <h3 className="font-pixel-title text-sm sm:text-base text-[#14120F] mb-5 flex items-center gap-2.5">
-            <Swords size={20} />
+        <div className="bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-6 sm:p-7">
+          <h3 className="font-pixel-title text-sm sm:text-base text-[#131126] mb-5 flex items-center gap-2.5">
+            <Swords size={20} className="text-[#6847FF]" />
             <span>Choose Your Response Weapon:</span>
           </h3>
           <div className="space-y-4">
@@ -484,13 +464,13 @@ const BattleArena = ({ onExit }) => {
               />
             ))}
           </div>
-        </motion.div>
+        </div>
 
         {/* Badges Display */}
         {badges.length > 0 && (
-          <div className="mt-6 bg-white border-[3px] border-[#14120F] shadow-[5px_5px_0_#14120F] rounded-xl p-6">
-            <h4 className="font-pixel-title text-xs sm:text-sm text-[#14120F] mb-4 flex items-center gap-2">
-              <Award size={18} />
+          <div className="mt-6 bg-white border-[3px] border-[#131126] shadow-[5px_5px_0_#131126] rounded-2xl p-6">
+            <h4 className="font-pixel-title text-xs sm:text-sm text-[#131126] mb-4 flex items-center gap-2">
+              <Award size={18} className="text-[#6847FF]" />
               <span>Your Badges</span>
             </h4>
             <div className="flex flex-wrap gap-3">
@@ -503,55 +483,39 @@ const BattleArena = ({ onExit }) => {
       </div>
 
       {/* Feedback Popup */}
-      <AnimatePresence>
-        {showResult && lastResult && (
-          <FeedbackPopup result={lastResult} onNext={handleNext} />
-        )}
-      </AnimatePresence>
+      {showResult && lastResult && (
+        <FeedbackPopup result={lastResult} onNext={handleNext} />
+      )}
 
       {/* Music Player Modal */}
-      <AnimatePresence>
-        {showMusicPlayer && <MusicPlayer onClose={() => setShowMusicPlayer(false)} />}
-      </AnimatePresence>
+      {showMusicPlayer && <MusicPlayer onClose={() => setShowMusicPlayer(false)} />}
 
       {/* Badge Unlock Popup */}
-      <AnimatePresence>
-        {unlockedBadge && (
-          <motion.div
-            className="fixed inset-0 bg-black/65 flex items-center justify-center z-[150] p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              className="bg-[#FDF5DC] border-[3px] border-[#14120F] shadow-[8px_8px_0_#14120F] p-8 rounded-xl max-w-sm w-full text-center text-[#14120F]"
-              initial={{ scale: 0.85 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.85 }}
+      {unlockedBadge && (
+        <div className="fixed inset-0 bg-[#131126]/65 flex items-center justify-center z-[150] p-4">
+          <div className="bg-white border-[3px] border-[#131126] shadow-[8px_8px_0_#131126] p-8 rounded-2xl max-w-sm w-full text-center text-[#131126]">
+            <div className="w-16 h-16 rounded-xl bg-[#D5C7FF] border-2 border-[#131126] shadow-[3px_3px_0_#131126] flex items-center justify-center mx-auto mb-4">
+              <Award size={32} className="text-[#131126]" />
+            </div>
+            <h3 className="font-pixel-title text-lg text-[#131126] mb-2">UNLOCKED!</h3>
+            <p className="font-retro-mono text-xs text-[#24213A] mb-5">
+              You earned a new Badge of Honor!
+            </p>
+
+            <div className="flex justify-center mb-6">
+              {renderBadgeIcon(unlockedBadge)}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setUnlockedBadge(null)}
+              className="w-full py-3 bg-[#6847FF] hover:bg-[#5837f0] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-xl font-retro-mono font-bold text-sm text-white transition"
             >
-              <div className="w-16 h-16 rounded-xl bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] flex items-center justify-center mx-auto mb-4">
-                <Award size={32} className="text-[#14120F]" />
-              </div>
-              <h3 className="font-pixel-title text-lg text-[#14120F] mb-2">UNLOCKED!</h3>
-              <p className="font-retro-mono text-xs text-[#2C261F] mb-5">
-                You earned a new Badge of Honor!
-              </p>
-
-              <div className="flex justify-center mb-6">
-                {renderBadgeIcon(unlockedBadge)}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setUnlockedBadge(null)}
-                className="w-full py-3 bg-[#F5B700] hover:bg-[#e8ae00] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-sm text-[#14120F]"
-              >
-                AWESOME!
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              AWESOME!
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

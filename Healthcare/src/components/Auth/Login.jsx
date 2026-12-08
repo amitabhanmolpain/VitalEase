@@ -76,16 +76,16 @@ const Login = ({ onLogin }) => {
   };
 
   const inputClass = (hasError) =>
-    `w-full px-4 py-3 rounded-lg bg-[#FDF6DE] focus:bg-white border-2 ${
-      hasError ? "border-[#c73c2e]" : "border-[#14120F]"
-    } font-retro-mono text-xs sm:text-sm text-[#14120F] placeholder:text-[#6B6153] focus:outline-none transition`;
+    `w-full px-4 py-3 rounded-lg bg-[#F4FAF7] focus:bg-white border-2 ${
+      hasError ? "border-[#D6336C]" : "border-[#131126]"
+    } font-retro-mono text-xs sm:text-sm text-[#131126] placeholder:text-[#696582] focus:outline-none focus:ring-2 focus:ring-[#6847FF]/30 transition`;
 
   return (
-    <div className="min-h-screen bg-[#FBF0D1] flex flex-col items-center justify-center p-4 sm:p-8 relative">
+    <div className="min-h-screen bg-[#E2F4EC] flex flex-col items-center justify-center p-4 sm:p-8 relative">
       {/* Back to Home */}
       <a
         href="/"
-        className="sm:absolute sm:top-6 sm:left-6 self-start mb-6 sm:mb-0 inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-md font-retro-mono font-bold text-xs text-[#14120F] transition"
+        className="sm:absolute sm:top-6 sm:left-6 self-start mb-6 sm:mb-0 inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-[#F3FAF7] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] transition"
       >
         <ArrowLeft size={15} />
         <span>Back to Home</span>
@@ -94,24 +94,24 @@ const Login = ({ onLogin }) => {
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="text-center mb-7">
-          <div className="inline-block bg-white border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] rounded-md px-5 py-2.5 font-pixel-title text-sm text-[#14120F] mb-3">
+          <div className="inline-block bg-white border-2 border-[#131126] shadow-[4px_4px_0_#131126] rounded-md px-5 py-2.5 font-pixel-title text-sm text-[#131126] mb-3">
             VitalEase
           </div>
-          <p className="font-retro-mono text-xs sm:text-sm text-[#2F2A22]">
+          <p className="font-retro-mono text-xs sm:text-sm text-[#24213A]">
             Your mind&apos;s safe place. Go at your own pace.
           </p>
         </div>
 
         {/* Auth Card */}
-        <div className="bg-white border-[3px] border-[#14120F] shadow-[7px_7px_0_#14120F] rounded-xl p-6 sm:p-8">
-          <h2 className="font-pixel-title text-base sm:text-lg text-[#14120F] text-center mb-6">
+        <div className="bg-white border-[3px] border-[#131126] shadow-[7px_7px_0_#131126] rounded-xl p-6 sm:p-8">
+          <h2 className="font-pixel-title text-base sm:text-lg text-[#131126] text-center mb-6">
             {isLogin ? "Welcome Back!" : "Create Account"}
           </h2>
 
           {/* Server Error Message */}
           {serverError && (
-            <div className="mb-5 p-3 rounded-lg bg-[#FF7466] border-2 border-[#14120F] shadow-[2px_2px_0_#14120F]">
-              <p className="font-retro-mono font-bold text-xs text-[#14120F] text-center">
+            <div className="mb-5 p-3 rounded-lg bg-[#FDD0DC] border-2 border-[#131126] shadow-[2px_2px_0_#131126]">
+              <p className="font-retro-mono font-bold text-xs text-[#131126] text-center">
                 {serverError}
               </p>
             </div>
@@ -121,7 +121,7 @@ const Login = ({ onLogin }) => {
             {/* Name Field (Register only) */}
             {!isLogin && (
               <div>
-                <label className="block font-retro-mono font-bold text-xs text-[#14120F] mb-1.5">
+                <label className="block font-retro-mono font-bold text-xs text-[#131126] mb-1.5">
                   Full Name
                 </label>
                 <input
@@ -132,7 +132,7 @@ const Login = ({ onLogin }) => {
                   className={inputClass(errors.name)}
                 />
                 {errors.name && (
-                  <p className="font-retro-mono font-bold text-[11px] text-[#c73c2e] mt-1">
+                  <p className="font-retro-mono font-bold text-[11px] text-[#D6336C] mt-1">
                     {errors.name}
                   </p>
                 )}
@@ -141,7 +141,7 @@ const Login = ({ onLogin }) => {
 
             {/* Email Field */}
             <div>
-              <label className="block font-retro-mono font-bold text-xs text-[#14120F] mb-1.5">
+              <label className="block font-retro-mono font-bold text-xs text-[#131126] mb-1.5">
                 Email
               </label>
               <input
@@ -152,7 +152,7 @@ const Login = ({ onLogin }) => {
                 className={inputClass(errors.email)}
               />
               {errors.email && (
-                <p className="font-retro-mono font-bold text-[11px] text-[#c73c2e] mt-1">
+                <p className="font-retro-mono font-bold text-[11px] text-[#D6336C] mt-1">
                   {errors.email}
                 </p>
               )}
@@ -160,7 +160,7 @@ const Login = ({ onLogin }) => {
 
             {/* Password Field */}
             <div>
-              <label className="block font-retro-mono font-bold text-xs text-[#14120F] mb-1.5">
+              <label className="block font-retro-mono font-bold text-xs text-[#131126] mb-1.5">
                 Password
               </label>
               <input
@@ -171,7 +171,7 @@ const Login = ({ onLogin }) => {
                 className={inputClass(errors.password)}
               />
               {errors.password && (
-                <p className="font-retro-mono font-bold text-[11px] text-[#c73c2e] mt-1">
+                <p className="font-retro-mono font-bold text-[11px] text-[#D6336C] mt-1">
                   {errors.password}
                 </p>
               )}
@@ -180,7 +180,7 @@ const Login = ({ onLogin }) => {
             {/* Confirm Password Field (Register only) */}
             {!isLogin && (
               <div>
-                <label className="block font-retro-mono font-bold text-xs text-[#14120F] mb-1.5">
+                <label className="block font-retro-mono font-bold text-xs text-[#131126] mb-1.5">
                   Confirm Password
                 </label>
                 <input
@@ -191,7 +191,7 @@ const Login = ({ onLogin }) => {
                   className={inputClass(errors.confirmPassword)}
                 />
                 {errors.confirmPassword && (
-                  <p className="font-retro-mono font-bold text-[11px] text-[#c73c2e] mt-1">
+                  <p className="font-retro-mono font-bold text-[11px] text-[#D6336C] mt-1">
                     {errors.confirmPassword}
                   </p>
                 )}
@@ -202,10 +202,10 @@ const Login = ({ onLogin }) => {
             <button
               type="submit"
               disabled={isLoading}
-              className={`w-full mt-2 py-3.5 rounded-lg border-2 border-[#14120F] shadow-[4px_4px_0_#14120F] font-retro-mono font-bold text-sm text-[#14120F] transition active:translate-x-[1px] active:translate-y-[1px] ${
+              className={`w-full mt-2 py-3.5 rounded-lg border-2 border-[#131126] shadow-[4px_4px_0_#131126] font-retro-mono font-bold text-sm transition active:translate-x-[1px] active:translate-y-[1px] ${
                 isLoading
-                  ? "bg-[#FDF5DC] opacity-60 cursor-not-allowed"
-                  : "bg-[#F5B700] hover:bg-[#e8ae00]"
+                  ? "bg-[#D5C7FF] text-[#131126] opacity-70 cursor-not-allowed"
+                  : "bg-[#6847FF] hover:bg-[#5837f0] text-white"
               }`}
             >
               {isLoading
@@ -219,8 +219,8 @@ const Login = ({ onLogin }) => {
           </form>
 
           {/* Toggle Login/Register */}
-          <div className="mt-6 pt-5 border-t-2 border-[#14120F]/15 text-center">
-            <p className="font-retro-mono text-xs text-[#2F2A22]">
+          <div className="mt-6 pt-5 border-t-2 border-[#131126]/10 text-center">
+            <p className="font-retro-mono text-xs text-[#24213A]">
               {isLogin ? "Don't have an account? " : "Already have an account? "}
               <button
                 type="button"
@@ -229,7 +229,7 @@ const Login = ({ onLogin }) => {
                   setErrors({});
                   setServerError("");
                 }}
-                className="font-bold text-[#14120F] underline decoration-2 hover:text-[#9c6300] transition"
+                className="font-bold text-[#6847FF] underline decoration-2 hover:text-[#5837f0] transition"
               >
                 {isLogin ? "Sign Up" : "Sign In"}
               </button>
@@ -239,17 +239,17 @@ const Login = ({ onLogin }) => {
 
         {/* Highlights Row */}
         <div className="mt-7 grid grid-cols-3 gap-3">
-          <div className="bg-[#FDF5DC] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
-            <Sparkles size={18} className="text-[#14120F] mx-auto mb-1.5" />
-            <p className="font-retro-mono font-bold text-[11px] text-[#14120F]">Quiet Rooms</p>
+          <div className="bg-[#D5C7FF] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-lg p-3 text-center">
+            <Sparkles size={18} className="text-[#131126] mx-auto mb-1.5" />
+            <p className="font-retro-mono font-bold text-[11px] text-[#131126]">Quiet Rooms</p>
           </div>
-          <div className="bg-white border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
-            <Heart size={18} className="text-[#c73c2e] mx-auto mb-1.5" />
-            <p className="font-retro-mono font-bold text-[11px] text-[#14120F]">Kind Guides</p>
+          <div className="bg-[#FDD0DC] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-lg p-3 text-center">
+            <Heart size={18} className="text-[#131126] mx-auto mb-1.5" />
+            <p className="font-retro-mono font-bold text-[11px] text-[#131126]">Kind Guides</p>
           </div>
-          <div className="bg-[#F5B700] border-2 border-[#14120F] shadow-[3px_3px_0_#14120F] rounded-lg p-3 text-center">
-            <Brain size={18} className="text-[#14120F] mx-auto mb-1.5" />
-            <p className="font-retro-mono font-bold text-[11px] text-[#14120F]">Calm Games</p>
+          <div className="bg-[#6BE8B9] border-2 border-[#131126] shadow-[3px_3px_0_#131126] rounded-lg p-3 text-center">
+            <Brain size={18} className="text-[#131126] mx-auto mb-1.5" />
+            <p className="font-retro-mono font-bold text-[11px] text-[#131126]">Calm Games</p>
           </div>
         </div>
 
@@ -257,7 +257,7 @@ const Login = ({ onLogin }) => {
         <div className="mt-6 text-center">
           <a
             href="/admin/login"
-            className="inline-flex items-center gap-1.5 font-retro-mono text-xs text-[#453D32] hover:text-[#14120F] transition"
+            className="inline-flex items-center gap-1.5 font-retro-mono text-xs text-[#383452] hover:text-[#131126] transition"
           >
             <Shield size={14} />
             <span>Admin Portal</span>

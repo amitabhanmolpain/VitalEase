@@ -19,17 +19,14 @@ const getSectionFromHash = () => {
 };
 
 const Dashboard = ({ user, onLogout, onBackToHome, onUserUpdate }) => {
-  // Initialise from URL hash so reload restores the same section
   const [activeSection, setActiveSectionState] = useState(getSectionFromHash);
   const [showGame, setShowGame] = useState(false);
 
-  // Keep URL hash in sync whenever section changes
   const setActiveSection = (section) => {
     setActiveSectionState(section);
     window.location.hash = section;
   };
 
-  // Also listen for browser back/forward hash changes
   useEffect(() => {
     const onHashChange = () => {
       const section = getSectionFromHash();
@@ -39,7 +36,6 @@ const Dashboard = ({ user, onLogout, onBackToHome, onUserUpdate }) => {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  // Connect to WebSocket for real-time updates
   useEffect(() => {
     socketService.connect();
     console.log('User Dashboard connected to WebSocket');
@@ -63,13 +59,13 @@ const Dashboard = ({ user, onLogout, onBackToHome, onUserUpdate }) => {
   };
 
   return (
-    <div className={`min-h-screen ${showGame ? 'bg-[#14120F]' : 'bg-[#FBF0D1]'}`}>
+    <div className={`min-h-screen ${showGame ? 'bg-[#121024]' : 'bg-[#E2F4EC]'}`}>
       <Toaster position="top-right" toastOptions={{
         style: {
-          background: '#FDF6DE',
-          color: '#14120F',
-          border: '2px solid #14120F',
-          boxShadow: '3px 3px 0 #14120F',
+          background: '#FFFFFF',
+          color: '#131126',
+          border: '2px solid #131126',
+          boxShadow: '3px 3px 0 #131126',
           fontFamily: "'Space Mono', monospace",
           fontSize: '12px',
           fontWeight: 'bold',
