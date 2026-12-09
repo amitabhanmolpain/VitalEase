@@ -12,7 +12,11 @@ import {
   Loader2,
   TrendingDown,
   Mic,
-  MicOff
+  MicOff,
+  Music,
+  Volume2,
+  VolumeX,
+  HelpCircle
 } from 'lucide-react';
 import { reframeAPI } from '../../services/reframeApi';
 import BreathingExercise from '../LifeQuest/Components/BreathingExercise';
@@ -190,9 +194,14 @@ const ReframeGame = ({ onExit }) => {
   const [error, setError] = useState(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
-  // Legend HUD box control
-  const [showLegend, setShowLegend] = useState(true);
-  const [showMap, setShowMap] = useState(false);
+  // HUD Controls: Help Legend, Music Toggle & Sound Toggle
+  const [showLegend, setShowLegend] = useState(false);
+  const [musicEnabled, setMusicEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   // Retro Sprite States
   const [processedSprites, setProcessedSprites] = useState({});
@@ -455,7 +464,7 @@ const ReframeGame = ({ onExit }) => {
   }, []);
 
   useEffect(() => {
-    if (currentRoom === 'lobby' && stage === 'select') {
+    if (currentRoom === 'lobby' && stage === 'select' && musicEnabled) {
       if (!lobbyMusicContainerRef.current) return;
       lobbyMusicContainerRef.current.innerHTML = '';
 
@@ -503,7 +512,7 @@ const ReframeGame = ({ onExit }) => {
         lobbyMusicContainerRef.current.innerHTML = '';
       }
     }
-  }, [currentRoom, stage]);
+  }, [currentRoom, stage, musicEnabled]);
 
   // Canvas movement references
   const canvasRef = useRef(null);
@@ -612,6 +621,7 @@ const ReframeGame = ({ onExit }) => {
 
   // Play real normalized MP3 thunder (thunder_crack.mp3 + rolling_thunder.mp3) synced to lightning blinks
   const triggerThunderAudio = () => {
+    if (!soundEnabledRef.current) return;
     try {
       if (!ensureStormAudioElements()) return;
       const crack = crackAudioRef.current;
@@ -657,6 +667,7 @@ const ReframeGame = ({ onExit }) => {
 
   // Start & keep continuous real rooftop rain looping while outdoors (rooftop / outside)
   const startRainAudio = (fromUserGesture = false) => {
+    if (!soundEnabledRef.current) return;
     if (currentRoom !== 'rooftop' && currentRoom !== 'outside') return; // Pause/mute indoors
     try {
       if (!ensureStormAudioElements()) return;
@@ -769,7 +780,7 @@ const ReframeGame = ({ onExit }) => {
       }
     };
 
-    if (currentRoom !== 'distortion_room' || stage !== 'select' || selectedType === 'black_and_white') {
+    if (currentRoom !== 'distortion_room' || stage !== 'select' || selectedType === 'black_and_white' || !musicEnabled) {
       cleanupReflectionPlayer();
       return;
     }
@@ -824,7 +835,7 @@ const ReframeGame = ({ onExit }) => {
     }
 
     return cleanupReflectionPlayer;
-  }, [currentRoom, stage, selectedType]);
+  }, [currentRoom, stage, selectedType, musicEnabled]);
 
   // Auto-scroll chat to bottom
   useEffect(() => {
@@ -6142,7 +6153,47 @@ const ReframeGame = ({ onExit }) => {
     setError(null);
   };
 
+  const handleToggleMusic = () => {
+    setMusicEnabled((prev) => {
+      const next = !prev;
+      if (!next) {
+        setActiveChannel(null);
+        setActiveLibraryTrackId(null);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      soundEnabledRef.current = next;
+      if (!next) {
+        stopRainAudio();
+        if (receptionistAudioRef.current) {
+          try {
+            receptionistAudioRef.current.pause();
+          } catch {
+            // ignore
+          }
+        }
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } else if (currentRoom === 'rooftop' || currentRoom === 'outside') {
+        startRainAudio(true);
+      }
+      return next;
+    });
+  };
+
   const handleBack = () => {
+    stopRainAudio();
+    setActiveChannel(null);
+    setActiveLibraryTrackId(null);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     if (onExit) {
       onExit();
     } else {
@@ -6150,30 +6201,35 @@ const ReframeGame = ({ onExit }) => {
     }
   };
 
-  // Selection Phase (Full-Screen Scaled Interactive Map)
+  // Selection Phase (Full-Screen Scaled Interactive Sanctuary)
   if (stage === 'select') {
     return (
       <div className="w-screen h-screen bg-slate-950 text-white font-poppins relative overflow-hidden select-none">
 
-        {/* HUD Absolute Nav Header */}
-        <div className="absolute top-6 left-6 z-10 flex items-center gap-4">
-          <button
-            onClick={handleBack}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-900/95 border-2 border-slate-700 hover:border-slate-500 rounded-none text-white font-pixel-body text-base transition backdrop-blur-sm shadow-md"
-          >
-            <ArrowLeft size={14} />
-            BACK
-          </button>
-          <div className="flex items-center gap-2 bg-slate-900/95 px-4 py-2 border-2 border-slate-700 backdrop-blur-sm shadow-md">
-            <Brain className="text-purple-400 w-5 h-5" />
-            <span className="font-pixel-title text-xs text-teal-400 tracking-wider">
+        {/* Top-Left Room Location Pill (Back card removed — use Leave world in top-right) */}
+        <div className="absolute top-5 left-5 z-20 flex items-center">
+          <div className="flex items-center gap-2.5 bg-[#E2F4EC] px-4 py-2.5 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126]">
+            <Brain className="text-[#6847FF] w-5 h-5" />
+            <span className="font-pixel-title text-[11px] text-[#131126] tracking-wider">
               {currentRoom === 'rooftop'
                 ? "ROOFTOP DECK"
                 : currentRoom === 'lobby'
                   ? "BUILDING LOBBY"
-                  : currentRoom === 'black_armory'
-                    ? "WAR ARMORY ARENA"
-                    : "REFLECTION ROOM"}
+                  : currentRoom === 'outside'
+                    ? "COURTYARD"
+                    : currentRoom === 'left_wing'
+                      ? "PALACE LOBBY"
+                      : currentRoom === 'left_wing_floor_2'
+                        ? "PALACE SUITE"
+                        : currentRoom === 'left_wing_floor_3'
+                          ? "ROYAL LIBRARY"
+                          : currentRoom === 'temple_floor_1'
+                            ? "TEMPLE FLOOR 1"
+                            : currentRoom === 'temple_floor_2'
+                              ? "TEMPLE FLOOR 2"
+                              : currentRoom === 'black_armory'
+                                ? "WAR ARMORY ARENA"
+                                : "REFLECTION ROOM"}
             </span>
           </div>
         </div>
@@ -6816,40 +6872,35 @@ const ReframeGame = ({ onExit }) => {
           />
         )}
 
-        {/* Closeable Legend & HUD Panel (Bottom-Left) */}
-        {showLegend ? (
-          <div className="absolute bottom-6 left-6 z-10 max-w-lg bg-slate-900/95 border-4 border-slate-700 rounded-none p-4 backdrop-blur-sm flex flex-col gap-3 shadow-lg animate-fade-in">
-
-            {/* Legend Header with Close Action */}
-            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-              <h3 className="font-pixel-body text-base text-teal-400 font-bold flex items-center gap-2">
-                <span>CONTROLS: WASD / ARROW KEYS</span>
+        {/* Closeable Help / Controls Panel (toggled by the top-right ? button) */}
+        {showLegend && (
+          <div className="absolute top-20 right-5 z-20 max-w-sm bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-4 flex flex-col gap-2.5 text-[#131126]">
+            <div className="flex justify-between items-center border-b-2 border-[#131126]/10 pb-2">
+              <h3 className="font-pixel-title text-[11px] text-[#131126]">
+                Controls &amp; Help
               </h3>
               <button
+                type="button"
                 onClick={() => setShowLegend(false)}
-                className="text-slate-400 hover:text-white font-pixel-body font-bold text-sm px-2 bg-slate-950 border border-slate-700 hover:border-slate-500 rounded-none ml-4 transition"
-                title="Close Info Panel"
+                className="px-2 py-0.5 bg-[#FDD0DC] hover:bg-[#FF85A6] border-2 border-[#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] transition"
+                title="Close Help"
               >
                 X
               </button>
             </div>
-
-            <p className="text-slate-300 text-xs leading-relaxed">
+            <p className="font-retro-mono font-bold text-[11px] text-[#6847FF]">
+              Move: WASD / Arrow Keys • Interact: E / F
+            </p>
+            <p className="font-retro-mono text-xs text-[#24213A] leading-relaxed">
               {currentRoom === 'rooftop'
-                ? "You are outside on the observation deck. Walk directly into the arched brick building doorway to enter the Lobby."
+                ? "Walk toward the brick staircase and press E to enter the Main Hotel Lobby."
                 : currentRoom === 'lobby'
-                  ? "You are in the ground floor lobby. Walk into the doorways (Room 101, 102, 103, Lounge, Admin) to enter dedicated rooms. Stepping onto the bottom doorway EXITS the building."
-                  : "You are inside a private room. Stepping onto the bottom-left door exits to the LOBBY. Stepping onto the top-left door transitions directly to the ROOFTOP."}
+                  ? "Speak with Mira at reception, enter the side doors for Reflection Suites, climb up to the Rooftop, or exit south to the Courtyard."
+                  : currentRoom === 'outside'
+                    ? "Explore the Courtyard! Enter the Palace Wing (left), Main Hotel (center), or Sacred Temple (right)."
+                    : "Walk up to guides to talk, or step onto the exit doorway / stairs to return to the hall."}
             </p>
           </div>
-        ) : (
-          /* Reopen panel floating help button */
-          <button
-            onClick={() => setShowLegend(true)}
-            className="absolute bottom-6 left-6 z-10 px-4 py-2 bg-slate-900/95 border-2 border-slate-700 hover:border-slate-500 text-teal-400 font-pixel-body text-xs rounded-none backdrop-blur-sm transition shadow-md"
-          >
-            HELP / LEGEND
-          </button>
         )}
 
         {/* Persistent container for Lobby music player to prevent React removeChild DOM mismatch */}
@@ -6859,7 +6910,7 @@ const ReframeGame = ({ onExit }) => {
         <div ref={reflectionMusicContainerRef} className="absolute pointer-events-none opacity-0 invisible" />
 
         {/* Hidden YouTube Iframe player for background music in Temple (Floor 1 & Floor 2) */}
-        {(currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2') && (
+        {musicEnabled && (currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2') && (
           <iframe
             width="1"
             height="1; autoplay"
@@ -6871,86 +6922,65 @@ const ReframeGame = ({ onExit }) => {
           />
         )}
 
-        {/* Toggle Map Button (Top-Right) */}
-        <button
-          onClick={() => setShowMap(!showMap)}
-          className="absolute top-6 right-6 z-10 px-4 py-2 bg-slate-900/95 border-2 border-slate-700 hover:border-slate-500 text-teal-400 font-pixel-body text-xs rounded-none backdrop-blur-sm transition shadow-md"
-        >
-          {showMap ? "CLOSE MAP" : "WORLD MAP"}
-        </button>
+        {/* Top-Right VitalEase Home-Palette HUD Cards: Help (?), Music, Sound, Leave world */}
+        <div className="absolute top-5 right-5 z-20 flex items-center gap-2.5">
+          {/* Help (?) Card */}
+          <button
+            type="button"
+            onClick={() => setShowLegend((prev) => !prev)}
+            title="Controls & Help"
+            aria-label="Toggle Help"
+            className={`w-12 h-12 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126] ${
+              showLegend
+                ? "bg-[#6847FF] text-white"
+                : "bg-[#D5C7FF] hover:bg-[#c6b5fc] text-[#131126]"
+            }`}
+          >
+            <HelpCircle size={22} strokeWidth={2.4} />
+          </button>
 
-        {/* World Map Overlay */}
-        {showMap && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-20 flex items-center justify-center p-6 animate-fade-in">
-            <div className="bg-slate-900 border-8 border-slate-700 rounded-none p-6 max-w-2xl w-full flex flex-col gap-4 shadow-2xl relative">
-              <button
-                onClick={() => setShowMap(false)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-white font-pixel-body font-bold text-sm px-2 bg-slate-950 border border-slate-700 hover:border-slate-500 rounded-none transition"
-              >
-                X
-              </button>
+          {/* Music Toggle Card */}
+          <button
+            type="button"
+            onClick={handleToggleMusic}
+            title={musicEnabled ? "Stop Background Music" : "Play Background Music"}
+            aria-label={musicEnabled ? "Stop Background Music" : "Play Background Music"}
+            className={`relative w-12 h-12 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126] ${
+              musicEnabled
+                ? "bg-[#6BE8B9] hover:bg-[#57dca9] text-[#131126]"
+                : "bg-[#FDD0DC] hover:bg-[#FF85A6] text-[#131126]"
+            }`}
+          >
+            <Music size={21} strokeWidth={2.4} />
+            {!musicEnabled && (
+              <span className="absolute w-7 h-[2.5px] bg-[#131126] -rotate-45 rounded-full pointer-events-none" />
+            )}
+          </button>
 
-              <h3 className="font-pixel-title text-teal-400 text-lg border-b border-slate-800 pb-2">
-                REFRAME CASTLE MAP
-              </h3>
+          {/* Sound Toggle Card */}
+          <button
+            type="button"
+            onClick={handleToggleSound}
+            title={soundEnabled ? "Mute Sound Effects & Voice" : "Unmute Sound Effects & Voice"}
+            aria-label={soundEnabled ? "Mute Sound" : "Unmute Sound"}
+            className={`w-12 h-12 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126] ${
+              soundEnabled
+                ? "bg-[#BCE0FD] hover:bg-[#a6d4fc] text-[#131126]"
+                : "bg-[#FDD0DC] hover:bg-[#FF85A6] text-[#131126]"
+            }`}
+          >
+            {soundEnabled ? <Volume2 size={21} strokeWidth={2.4} /> : <VolumeX size={21} strokeWidth={2.4} />}
+          </button>
 
-              <div className="grid grid-cols-3 gap-4 border-2 border-slate-800 p-4 bg-slate-950 font-pixel-body text-[10px] leading-relaxed">
-
-                {/* Column 1: Palace Wing */}
-                <div className="border border-slate-800 p-2 flex flex-col gap-2 rounded-none">
-                  <span className="text-purple-400 font-bold border-b border-slate-900 pb-1">PALACE WING</span>
-                  <div className={`p-1 border ${currentRoom === 'left_wing_floor_3' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                    • Royal Library
-                  </div>
-                  <div className={`p-1 border ${currentRoom === 'left_wing_floor_2' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                    • Palace Suite
-                  </div>
-                  <div className={`p-1 border ${currentRoom === 'left_wing' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                    • Palace Lobby
-                  </div>
-                </div>
-
-                {/* Column 2: Main Hotel */}
-                <div className="border border-slate-800 p-2 flex flex-col gap-2 rounded-none justify-between">
-                  <div>
-                    <span className="text-teal-400 font-bold border-b border-slate-900 pb-1">MAIN HOTEL</span>
-                    <div className={`p-1 border mt-1 ${currentRoom === 'rooftop' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                      • Rooftop Deck
-                    </div>
-                    <div className={`p-1 border ${currentRoom === 'lobby' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                      • Hotel Lobby
-                    </div>
-                    <div className={`p-1 border ${currentRoom === 'distortion_room' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                      • Reflection Suite
-                    </div>
-                  </div>
-                  <div className={`p-2 border text-center ${currentRoom === 'outside' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                    • Courtyard (Gates)
-                  </div>
-                </div>
-
-                {/* Column 3: Sacred Temple */}
-                <div className="border border-slate-800 p-2 flex flex-col gap-2 rounded-none">
-                  <span className="text-amber-400 font-bold border-b border-slate-900 pb-1">SACRED TEMPLE</span>
-                  <div className="p-1 border border-slate-900 text-slate-600">
-                    • Sanctuary (Locked)
-                  </div>
-                  <div className={`p-1 border ${currentRoom === 'temple_floor_2' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                    • Temple Floor 2
-                  </div>
-                  <div className={`p-1 border ${currentRoom === 'temple_floor_1' ? 'border-teal-500 bg-teal-950/40 text-teal-200' : 'border-slate-900 text-slate-400'}`}>
-                    • Temple Floor 1
-                  </div>
-                </div>
-
-              </div>
-
-              <div className="text-[9px] font-pixel-body text-slate-400 leading-normal">
-                <span className="text-teal-400 font-bold">LEGEND:</span> Highlighted rooms indicate your current location. Walk to stairs or doorways to navigate between zones.
-              </div>
-            </div>
-          </div>
-        )}
+          {/* Leave World Card */}
+          <button
+            type="button"
+            onClick={handleBack}
+            className="h-12 px-5 rounded-xl bg-white hover:bg-[#FDD0DC] border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] font-retro-mono font-bold text-sm text-[#131126] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126]"
+          >
+            Leave world
+          </button>
+        </div>
 
       </div>
     );
