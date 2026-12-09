@@ -1,8 +1,6 @@
 import os
 import json
 import uuid
-from google import genai
-from google.genai import types
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
@@ -205,23 +203,6 @@ def generate_task_list(player_statement: str, previous_task_context: str = "", m
             return _normalize_result(json.loads(raw_res), player_statement)
         except Exception as groq_err:
             print(f"[Groq API Exception in Growing Tree] Error: {groq_err}")
-
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if api_key:
-        try:
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=TaskListGeneration,
-                    temperature=0.75,
-                )
-            )
-            return _normalize_result(json.loads(response.text), player_statement)
-        except Exception as e:
-            print(f"[Gemini API Exception in Growing Tree] Error: {e}")
 
     return get_fallback_tasks(player_statement)
 

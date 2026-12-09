@@ -352,7 +352,9 @@ const BattleArena = ({ onExit }) => {
               <div>
                 <p className="font-retro-mono font-bold text-xs text-[#131126] uppercase">Curated Scenario Mode</p>
                 <p className="font-retro-mono text-xs text-[#24213A]">
-                  {scenario?.aiNotice || "Playing curated CBT battle scenario."}
+                  {scenario?.aiNotice && !String(scenario.aiNotice).includes('429') && !String(scenario.aiNotice).includes("{'error'")
+                    ? scenario.aiNotice
+                    : "Playing a curated CBT battle scenario."}
                 </p>
               </div>
             </div>

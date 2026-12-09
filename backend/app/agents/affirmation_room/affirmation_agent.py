@@ -209,45 +209,13 @@ Respond strictly in valid JSON:
 def generate_affirmation(player_statement: str) -> dict:
     """
     Fast, simple-word Positive Affirmation Agent (Saint):
-    Single-pass Groq (openai/gpt-oss-20b) with fallback to Gemini and simple offline affirmations.
+    Single-pass Groq (openai/gpt-oss-20b) with simple offline affirmations fallback.
     """
     if os.environ.get("GROQ_API_KEY"):
         try:
             return _single_pass_saint_agent(player_statement)
         except Exception as groq_err:
             print(f"[Groq API Exception in Affirmation Agent] Error: {groq_err}")
-
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if api_key:
-        try:
-            fallback_prompt = f"""
-You are a kind Indian Saint. Speak in VERY SIMPLE everyday words (no big or fancy words).
-The person shared: "{player_statement}"
-- First check for self-harm, suicide, or abuse. If crisis, set needs_human_support=true and give a warm message with Tele-MANAS (14416) / 988.
-- Otherwise, give short, warm, easy-to-read replies:
-  * acknowledgment: 1 short warm sentence (8-13 words).
-  * validation: 1 short gentle sentence (9-15 words).
-  * grounded_hope: 1 simple "I ..." positive affirmation (7-13 words).
-  * affirmations: 3 short, simple "I ..." affirmations (7-12 words each).
-  * breath_cue: 5-7 simple words.
-  * full_response: 2-3 short spoken sentences (25-40 words total) ending with the main affirmation.
-"""
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=fallback_prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=GroundedAffirmationResponse,
-                    temperature=0.62,
-                ),
-            )
-            parsed = json.loads(response.text)
-            if not parsed.get("needs_human_support"):
-                parsed["positive_affirmation"] = parsed.get("grounded_hope")
-            return parsed
-        except Exception as e:
-            print(f"[Gemini API Exception in Affirmation Agent] Error: {e}")
 
     return get_fallback_affirmation(player_statement)
 

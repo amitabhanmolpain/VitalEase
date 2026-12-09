@@ -143,12 +143,10 @@ def _parse_duration_seconds(dur_text: str) -> int:
 
 def _resolve_provider():
     explicit = (os.environ.get("RADIO_LLM_PROVIDER") or "").strip().lower()
-    if explicit in ("groq", "gemini", "openai"):
+    if explicit in ("groq", "openai"):
         return explicit
     if os.environ.get("GROQ_API_KEY"):
         return "groq"
-    if os.environ.get("GEMINI_API_KEY"):
-        return "gemini"
     if os.environ.get("OPENAI_API_KEY"):
         return "openai"
     return None
@@ -168,19 +166,11 @@ def _invoke_env_llm(system_prompt: str, user_prompt: str, timeout_s: float = 4.0
             user_prompt,
             timeout_s,
         )
-    if provider == "openai":
-        return _call_openai_compatible(
-            "api.openai.com",
-            "/v1/chat/completions",
-            os.environ.get("OPENAI_API_KEY", ""),
-            os.environ.get("RADIO_LLM_MODEL", "gpt-4o-mini"),
-            system_prompt,
-            user_prompt,
-            timeout_s,
-        )
-    return _call_gemini(
-        os.environ.get("GEMINI_API_KEY", ""),
-        os.environ.get("RADIO_LLM_MODEL", "gemini-2.5-flash"),
+    return _call_openai_compatible(
+        "api.openai.com",
+        "/v1/chat/completions",
+        os.environ.get("OPENAI_API_KEY", ""),
+        os.environ.get("RADIO_LLM_MODEL", "gpt-4o-mini"),
         system_prompt,
         user_prompt,
         timeout_s,
@@ -226,23 +216,6 @@ def _call_openai_compatible(
         return data["choices"][0]["message"]["content"]
     finally:
         conn.close()
-
-
-def _call_gemini(api_key: str, model: str, system_prompt: str, user_prompt: str, timeout_s: float) -> str:
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=int(timeout_s * 1000)))
-    resp = client.models.generate_content(
-        model=model,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            temperature=0.45,
-            response_mime_type="application/json",
-        ),
-    )
-    return resp.text or ""
 
 
 def _default_queries_for_mood(safe_text: str, chosen_mood: str) -> list:
