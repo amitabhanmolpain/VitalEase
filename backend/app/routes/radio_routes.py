@@ -9,20 +9,22 @@ from flask import Blueprint, jsonify, request
 
 radio_bp = Blueprint("radio", __name__, url_prefix="/api/radio")
 
-QUERY_SYSTEM_PROMPT = """You are a discerning music curator for a quiet, atmospheric palace radio.
-Given the player's mood, detect if there is a crisis, OR craft 2 specific YouTube search queries for genuinely soulful, artistic, calming ROYALTY-FREE music.
+QUERY_SYSTEM_PROMPT = """You are a discerning music curator for a quiet, atmospheric palace radio in an open-source wellness app.
+Given the player's mood, detect if there is a crisis, OR craft 2 specific YouTube search queries for genuinely soulful, artistic, calming 100% NON-COPYRIGHTED / CREATIVE COMMONS (CC0 / CC-BY) / ROYALTY-FREE music.
 Rules:
 - If the player mentions self-harm, suicide, wanting to die, abuse, or being in danger, return {"crisis": true} and nothing else.
+- STRICTLY non-copyrighted music only: ALWAYS include "royalty free" or "no copyright" or "creative commons" in every query (e.g., Kevin MacLeod, Audio Library, FreePD, Pixabay Music, Chosic).
+- NEVER search for commercial artists, film scores, movie soundtracks, anime OSTs, or copyrighted channels (like Hans Zimmer, Lofi Girl, Soothing Relaxation, Meditative Mind, or airline themes).
 - Avoid generic frequency/meditation clickbait (NEVER include words like 432hz, 528hz, binaural, solfeggio, chakra, white noise, frequency, loop, 10 hours).
-- Favor rich acoustic, ambient, neoclassical piano, warm strings, mellow lofi guitar, oud, duduk, bansuri flute, or expressive instrumental music that feels authentic and soothing.
-- Include royalty-free / no-copyright keywords so playable non-copyrighted performances appear.
+- Favor rich acoustic, ambient, neoclassical piano, warm strings, mellow lofi guitar, oud, duduk, or bansuri flute that is free to use.
 Respond ONLY with valid JSON:
 {"crisis": false, "queries": ["query 1", "query 2"]}"""
 
-PICKER_SYSTEM_PROMPT = """You are the quiet keeper of a magical radio in a calm palace.
-Choose ONE live embeddable YouTube track from the candidates that fits the player's mood best and avoids cheap generic stock clickbait.
+PICKER_SYSTEM_PROMPT = """You are the quiet keeper of a magical radio in a calm open-source palace.
+Choose ONE live embeddable YouTube track from the candidates that fits the player's mood best and is strictly NON-COPYRIGHTED / ROYALTY-FREE / CREATIVE COMMONS.
 Rules:
 - Only return a videoId that exists in the provided candidates list.
+- NEVER pick any commercial/copyrighted artist, film score, soundtrack, or label channel. Prefer tracks explicitly marked Royalty-Free, No Copyright, Creative Commons, CC-BY, Kevin MacLeod, or Audio Library.
 - Match their emotional mood deeply with soothing, soulful, non-jarring music (avoid upbeat party or aggressive tracks unless requested).
 - Do not choose any of the recent videoIds provided.
 - Write one short, warm, authentic message (max 18 words). No advice, no diagnosis, no therapy language, no emojis.
@@ -55,6 +57,17 @@ LAME_SLOP_RE = re.compile(
 
 DISALLOWED_INTENSE_RE = re.compile(
     r"\b(remix|gym|workout|phonk|bass boost|dubstep|metal|hardstyle|club|party|screaming)\b",
+    re.I,
+)
+
+# Reject commercial / copyrighted label channels, film scores, and known non-CC channels
+COPYRIGHTED_RISK_RE = re.compile(
+    r"(vevo|official\s+(?:music\s+)?video|official\s+audio|soundtrack|\bost\b|hans\s+zimmer|etihad|desert\s+caravan|gladiator|inception|lofi\s+girl|lofi\s+records|soothing\s+relaxation|peder\s+b\.?\s*helland|meditative\s+mind|universal\s+music|sony\s+music|warner\s+music|umg|\-\s*topic$)",
+    re.I,
+)
+
+NON_COPYRIGHT_HINT_RE = re.compile(
+    r"\b(no\s*copyright|royalty[\s\-]*free|copyright[\s\-]*free|creative\s+commons|cc[\-\s]?by|cc0|public\s+domain|kevin\s+macleod|audio\s+library|freepd|chosic|ncs)\b",
     re.I,
 )
 
@@ -265,7 +278,7 @@ def _check_oembed(candidate: dict) -> dict | None:
             meta = json.loads(body)
             clean_title = _clean_text(meta.get("title") or candidate.get("title"))[:90]
             clean_artist = _clean_text(meta.get("author_name") or candidate.get("artist"))[:50]
-            if LAME_SLOP_RE.search(clean_title):
+            if LAME_SLOP_RE.search(clean_title) or COPYRIGHTED_RISK_RE.search(clean_title) or COPYRIGHTED_RISK_RE.search(clean_artist):
                 return None
             return {
                 **candidate,
@@ -327,9 +340,12 @@ def _search_youtube_single(query: str, blocked_ids: set, allow_intense: bool) ->
                 continue
             if vid in blocked_ids or f"yt_{vid}" in blocked_ids:
                 continue
-            if LAME_SLOP_RE.search(title):
+            if LAME_SLOP_RE.search(title) or COPYRIGHTED_RISK_RE.search(title) or COPYRIGHTED_RISK_RE.search(artist):
                 continue
             if not allow_intense and DISALLOWED_INTENSE_RE.search(title):
+                continue
+            # Strictly enforce non-copyrighted / royalty-free / Creative Commons signals
+            if not (NON_COPYRIGHT_HINT_RE.search(title) or NON_COPYRIGHT_HINT_RE.search(artist)):
                 continue
             found.append({
                 "videoId": vid,
@@ -345,10 +361,20 @@ def _search_youtube_single(query: str, blocked_ids: set, allow_intense: bool) ->
 
 
 def search_live_royalty_free_youtube(queries: list, blocked_ids: set, allow_intense: bool = False) -> list:
-    """Runs live YouTube queries in parallel, removes slop, and verifies embeddability via oEmbed."""
+    """Runs live YouTube queries in parallel, removes slop & copyrighted tracks, and verifies embeddability via oEmbed."""
+    normalized_queries = []
+    for q in queries[:2]:
+        q_str = (q or "").strip()
+        if q_str and not NON_COPYRIGHT_HINT_RE.search(q_str):
+            q_str = f"{q_str} royalty free no copyright"
+        if q_str:
+            normalized_queries.append(q_str)
+    if not normalized_queries:
+        normalized_queries = ["royalty free calm ambient instrumental no copyright"]
+
     dedup = {}
     with ThreadPoolExecutor(max_workers=2) as pool:
-        for batch in pool.map(lambda q: _search_youtube_single(q, blocked_ids, allow_intense), queries[:2]):
+        for batch in pool.map(lambda q: _search_youtube_single(q, blocked_ids, allow_intense), normalized_queries):
             for item in batch:
                 if item["videoId"] not in dedup:
                     dedup[item["videoId"]] = item
