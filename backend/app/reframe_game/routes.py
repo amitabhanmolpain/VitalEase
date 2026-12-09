@@ -400,6 +400,13 @@ def load_model_background():
         model_loading = False
 
 SAINT_GREETING_TEXT = "Whatever you carry, you can set it down here. Shall we look at it together?"
+MONK_PREWARM_LINES = [
+    "Sit with me a while. There is no hurry.",
+    "Breathe in slowly.",
+    "Hold gently.",
+    "Breathe out slowly.",
+    "Well done, peace is within you.",
+]
 
 def _prewarm_saint_greeting():
     try:
@@ -412,6 +419,12 @@ def _prewarm_saint_greeting():
         print("[TTS] Pre-warmed Indian King greeting in edge-tts cache!")
     except Exception as e:
         print(f"[TTS Warm Warning] Could not pre-warm King greeting: {e}")
+    for line in MONK_PREWARM_LINES:
+        try:
+            _synthesize_edge_tts_mp3_bytes(line, voice="en-IN-PrabhatNeural", rate="-11%", pitch="-8Hz", volume="+0%")
+        except Exception as e:
+            print(f"[TTS Warm Warning] Could not pre-warm Monk line: {e}")
+    print("[TTS] Pre-warmed Temple Monk & Floor 2 breathing cues in edge-tts cache!")
 
 # Proactively trigger background pre-warm for Saint edge-tts greeting & Parler-TTS
 threading.Thread(target=_prewarm_saint_greeting, daemon=True).start()
@@ -452,8 +465,9 @@ def speak():
 
     # 2. Fast, free Indian English male voices via edge-tts (en-IN-PrabhatNeural):
     #    - 'king': Deep, masculine, commanding Indian royal baritone (-12Hz pitch preserves crisp Indian accent)
+    #    - 'monk': Serene, unhurried, deeply meditative Temple Monk (-8Hz pitch, -11% rate)
     #    - 'saint': Calm, warm, wise Indian sage (-4Hz pitch, -5% rate)
-    if persona in ("saint", "king"):
+    if persona in ("saint", "king", "monk"):
         try:
             if persona == "king":
                 edge_mp3 = _synthesize_edge_tts_mp3_bytes(
@@ -462,6 +476,14 @@ def speak():
                     rate="-6%",
                     pitch="-12Hz",
                     volume="+10%",
+                )
+            elif persona == "monk":
+                edge_mp3 = _synthesize_edge_tts_mp3_bytes(
+                    text=text,
+                    voice="en-IN-PrabhatNeural",
+                    rate="-11%",
+                    pitch="-8Hz",
+                    volume="+0%",
                 )
             else:
                 edge_mp3 = _synthesize_edge_tts_mp3_bytes(

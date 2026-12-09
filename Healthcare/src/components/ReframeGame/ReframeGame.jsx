@@ -371,12 +371,17 @@ const ReframeGame = ({ onExit }) => {
   // Monk NPC States
   const [monkDialogueOpen, setMonkDialogueOpen] = useState(false);
   const [monkSpeaking, setMonkSpeaking] = useState(false);
+  const [monkThinking, setMonkThinking] = useState(false);
+  const [monkCalmingTip, setMonkCalmingTip] = useState("");
+  const [monkGuardrailTriggered, setMonkGuardrailTriggered] = useState(false);
   const monkSpeakingRef = useRef(false);
   useEffect(() => {
     monkSpeakingRef.current = monkSpeaking;
   }, [monkSpeaking]);
   const [monkSubtitle, setMonkSubtitle] = useState("");
   const hasTriggeredMonkSpeech = useRef(false);
+  const monkHistoryRef = useRef([]);
+  const monkRequestIdRef = useRef(0);
 
   // Distortion Room Dialogue States
   const [distortionDialogueOpen, setDistortionDialogueOpen] = useState(false);
@@ -1851,6 +1856,7 @@ const ReframeGame = ({ onExit }) => {
         playEscCloseSound();
         receptionistRequestIdRef.current += 1;
         saintRequestIdRef.current += 1;
+        monkRequestIdRef.current += 1;
         if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
         if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
@@ -1863,6 +1869,7 @@ const ReframeGame = ({ onExit }) => {
         setReceptionistSpeaking(false);
         setPlayerSpeaking(false);
         setMonkSpeaking(false);
+        setMonkThinking(false);
         setDistortionIsLoading(false);
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         setDistortionDialogueOpen(false);
@@ -2360,9 +2367,59 @@ const ReframeGame = ({ onExit }) => {
     }
   };
 
-  const triggerMonkSpeech = async (textToSpeak = "Sit with me a while. There is no hurry.") => {
-    setMonkSubtitle(textToSpeak);
-    fallbackMonkWebSpeech(textToSpeak);
+  const triggerMonkSpeech = async (
+    textToSpeak = "Sit with me a while. There is no hurry.",
+    prefetchedBlobPromise = null,
+    options = {}
+  ) => {
+    const { updateSubtitle = true } = options;
+    if (updateSubtitle) {
+      setMonkSubtitle(textToSpeak);
+    }
+    stopParlerAudio();
+    if (!soundEnabledRef.current) {
+      setMonkSpeaking(false);
+      return;
+    }
+
+    const token = ++parlerTokenRef.current;
+    const description =
+      "A calm, serene, wise Indian temple monk speaks slowly and gently in a warm, grounded Indian English male voice with peaceful stillness and zero background noise.";
+
+    setMonkSpeaking(true);
+    try {
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('edge-tts monk wait exceeded')), 14000)
+      );
+      const blobPromise = prefetchedBlobPromise || reframeAPI.speak(textToSpeak, description, {
+        persona: 'monk',
+        voice: 'Arjun',
+        language: 'en',
+      });
+      const audioBlob = await Promise.race([blobPromise, timeoutPromise]);
+      if (parlerTokenRef.current !== token) return;
+
+      const audioUrl = URL.createObjectURL(audioBlob);
+      const audio = new Audio(audioUrl);
+      audio.volume = 0.95;
+      parlerAudioRef.current = audio;
+
+      const cleanup = () => {
+        URL.revokeObjectURL(audioUrl);
+        if (parlerAudioRef.current === audio) {
+          parlerAudioRef.current = null;
+        }
+        if (parlerTokenRef.current === token) {
+          setMonkSpeaking(false);
+        }
+      };
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
+      await audio.play();
+    } catch {
+      if (parlerTokenRef.current !== token) return;
+      fallbackMonkWebSpeech(textToSpeak, false);
+    }
   };
 
   // --- Magical Radio NPC speech ---
@@ -2424,26 +2481,67 @@ const ReframeGame = ({ onExit }) => {
   };
 
   const handleMonkChoice = (choiceText) => {
-    console.log("Selected monk choice:", choiceText);
-    const lower = choiceText.toLowerCase();
-    let reply = "I understand. Take your time—how else can I support you?";
-    if (lower.includes("anxious") || lower.includes("anxiety")) {
-      reply = "Go to the 2nd floor and do breathing exercise.";
-    } else if (
-      lower.includes("here to rest") ||
-      lower.includes("just rest") ||
-      lower.includes("i'm okay") ||
-      lower.includes("im okay") ||
-      lower.includes("im fine") ||
-      lower.includes("i'm fine") ||
-      lower.includes("fine")
-    ) {
-      reply = "Then rest easy here. Take a quiet breath, and whenever you feel ready, you can also head upstairs to the 2nd floor for calm breathing.";
-    }
+    const cleaned = (choiceText || "").trim();
+    if (!cleaned) return;
+    console.log("Selected monk choice:", cleaned);
 
+    const requestId = ++monkRequestIdRef.current;
+    stopParlerAudio();
     setMonkSpeaking(false);
-    triggerPlayerSpeech(choiceText, () => {
-      triggerMonkSpeech(reply);
+    setMonkThinking(true);
+    setMonkGuardrailTriggered(false);
+    setMonkSubtitle(cleaned);
+
+    // Fetch dynamic Monk AI response in parallel while player speaks their sentence
+    const monkResponsePromise = reframeAPI
+      .respondMonk(cleaned, monkHistoryRef.current)
+      .then((res) => {
+        const replyText =
+          (res?.reply || "").trim() ||
+          "Take one slow breath with me. You are safe in this quiet hall.";
+        const audioPromise = soundEnabledRef.current
+          ? reframeAPI
+              .speak(replyText, "", {
+                persona: 'monk',
+                voice: 'Arjun',
+                language: 'en',
+              })
+              .catch(() => null)
+          : null;
+        return { res, replyText, audioPromise };
+      })
+      .catch(() => {
+        const lower = cleaned.toLowerCase();
+        const fallbackReply =
+          lower.includes("anxious") || lower.includes("anxiety")
+            ? "Breathe slowly, my friend. You can also climb to the second floor for guided breathing."
+            : "Sit quietly for a moment and let your shoulders drop. Peace is already within you.";
+        return {
+          res: {
+            reply: fallbackReply,
+            calming_tip: "Inhale for 4 seconds, hold for 4, and exhale slowly.",
+            guardrail_triggered: false,
+          },
+          replyText: fallbackReply,
+          audioPromise: null,
+        };
+      });
+
+    triggerPlayerSpeech(cleaned, async () => {
+      const { res, replyText, audioPromise } = await monkResponsePromise;
+      if (monkRequestIdRef.current !== requestId) return;
+
+      setMonkThinking(false);
+      setMonkCalmingTip((res?.calming_tip || "").trim());
+      setMonkGuardrailTriggered(Boolean(res?.guardrail_triggered));
+
+      monkHistoryRef.current = [
+        ...monkHistoryRef.current.slice(-4),
+        { role: "user", text: cleaned },
+        { role: "monk", text: replyText },
+      ];
+
+      triggerMonkSpeech(replyText, audioPromise);
     });
   };
 
@@ -3322,7 +3420,7 @@ const ReframeGame = ({ onExit }) => {
         if (isNearBalcony) {
           if (!hasTriggeredFloor2Breathing.current) {
             setMonkDialogueOpen(true);
-            triggerMonkSpeech("Breathe in and breathe out for 20 seconds.");
+            setMonkSubtitle("Sit in stillness and press Begin Meditation. My voice will guide each breath.");
             setBreathingExerciseActive(true);
             hasTriggeredFloor2Breathing.current = true;
           }
@@ -6932,6 +7030,9 @@ const ReframeGame = ({ onExit }) => {
                 <button
                   onClick={() => {
                     playEscCloseSound();
+                    monkRequestIdRef.current += 1;
+                    stopParlerAudio();
+                    setMonkThinking(false);
                     setMonkDialogueOpen(false);
                   }}
                   className="px-3 py-1 bg-slate-950 text-white border-2 border-amber-500 font-pixel-body text-[10px] hover:bg-slate-800 transition rounded-none"
@@ -6943,9 +7044,25 @@ const ReframeGame = ({ onExit }) => {
 
             {/* Main dialogue speech text */}
             <div className="py-1">
+              {monkGuardrailTriggered && (
+                <div className="mb-2 px-2.5 py-1 bg-rose-950/80 border border-rose-400/60 text-rose-200 text-[10px] font-bold uppercase tracking-wider font-pixel-body">
+                  Temple Etiquette · Speak with peace &amp; respect
+                </div>
+              )}
               <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
                 "{monkSubtitle || "Sit with me a while. There is no hurry."}"
               </p>
+              {monkCalmingTip && !monkThinking && !playerSpeaking && (
+                <div className="mt-2 px-2.5 py-1.5 bg-[#1e0a0a]/90 border border-amber-500/35 text-[11px] text-amber-200/90 font-pixel-body leading-snug">
+                  <span className="text-amber-400 font-bold uppercase mr-1.5">Calm Practice:</span>
+                  {monkCalmingTip}
+                </div>
+              )}
+              {monkThinking && !playerSpeaking && (
+                <span className="text-[9px] text-amber-300 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
+                  &gt; MONK IS REFLECTING...
+                </span>
+              )}
               {(monkSpeaking || playerSpeaking) && (
                 <span className="text-[9px] text-teal-400 font-bold uppercase tracking-wider animate-pulse mt-2 block font-pixel-body">
                   &gt; SPEAKING...
@@ -7401,11 +7518,16 @@ const ReframeGame = ({ onExit }) => {
         {/* Breathing Exercise Modal Overlay */}
         {breathingExerciseActive && (
           <BreathingExercise
+            onPhaseSpeak={(cue) => {
+              triggerMonkSpeech(cue, null, { updateSubtitle: true });
+            }}
+            onStopAudio={stopParlerAudio}
             onComplete={() => {
               setBreathingExerciseActive(false);
               triggerMonkSpeech("Well done, peace is within you.");
             }}
             onClose={() => {
+              stopParlerAudio();
               setBreathingExerciseActive(false);
             }}
           />

@@ -34,6 +34,11 @@ export const reframeAPI = {
     return response.data;
   },
 
+  respondMonk: async (player_statement, history = []) => {
+    const response = await apiClient.post('/temple-monk/respond', { player_statement, history });
+    return response.data;
+  },
+
   respondReceptionist: async (player_statement) => {
     const response = await apiClient.post('/reframe-game/receptionist-respond', { player_statement });
     return response.data;
