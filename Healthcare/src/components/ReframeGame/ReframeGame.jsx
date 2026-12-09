@@ -5731,9 +5731,8 @@ const ReframeGame = ({ onExit }) => {
       } else {
         VISUAL_PLAYER_SIZE = 96;
       }
-      const actuallyMoved =
-        Math.abs(player.current.x - prevX) > 0.01 ||
-        Math.abs(player.current.y - prevY) > 0.01;
+      const stepDistance = Math.hypot(player.current.x - prevX, player.current.y - prevY);
+      const actuallyMoved = stepDistance > 0.01;
       const isBarefootTemple =
         currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2';
       const isOnStairs =
@@ -5742,10 +5741,28 @@ const ReframeGame = ({ onExit }) => {
         (currentRoom === 'outside' &&
           ((player.current.x >= 36 && player.current.x <= 110 && player.current.y <= 432) ||
             (player.current.y <= 406 && player.current.x >= 526 && player.current.x <= 596)));
+
+      // Spawn subtle wet-stone footstep ripples on Rooftop / Courtyard so boots visibly plant on the ground
+      if (actuallyMoved && !prefersReducedMotion && (currentRoom === 'rooftop' || currentRoom === 'outside')) {
+        if (!player.current._stepAccum) player.current._stepAccum = 0;
+        player.current._stepAccum += stepDistance;
+        if (player.current._stepAccum >= 22) {
+          player.current._stepAccum = 0;
+          rainSplashes.current.push({
+            x: player.current.x + (Math.random() - 0.5) * 10,
+            y: player.current.y + VISUAL_PLAYER_SIZE * 0.34,
+            r: 2.5,
+            maxR: 11,
+            alpha: 0.55,
+          });
+        }
+      }
+
       const canvas3D = player3DRef.current?.updateAndRender({
         dx,
         dy,
         dt,
+        stepDistance,
         isMoving: actuallyMoved,
         isSpeaking: playerSpeakingRef.current,
         barefoot: isBarefootTemple,

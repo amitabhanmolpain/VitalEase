@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
 function lerpAngle(current, target, t) {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (diff < -Math.PI) diff += Math.PI * 2;
@@ -41,13 +37,13 @@ const SPRITE_KEYS = [
 
 const SECTORS = [
   { angle: 0, walk: ['front_walk1', 'front_idle', 'front_walk2', 'front_idle'], stairsWalk: ['front_walk1', 'front_idle', 'front_walk2', 'front_idle'], idle: 'front_idle' },
-  { angle: Math.PI / 4, walk: ['front_right_walk1', 'front_right_idle'], stairsWalk: ['stairs_front_right_1', 'front_right_idle', 'stairs_front_right_2', 'front_right_idle'], idle: 'front_right_idle' },
-  { angle: Math.PI / 2, walk: ['right_walk1', 'right_idle'], stairsWalk: ['stairs_back_right_1', 'stairs_back_right_2', 'right_idle'], idle: 'right_idle' },
-  { angle: (3 * Math.PI) / 4, walk: ['back_right_walk1', 'back_right_idle'], stairsWalk: ['stairs_back_right_1', 'stairs_back_right_2', 'back_right_idle'], idle: 'back_right_idle' },
+  { angle: Math.PI / 4, walk: ['stairs_front_right_2', 'front_right_idle', 'front_right_walk1', 'front_right_idle'], stairsWalk: ['stairs_front_right_1', 'front_right_idle', 'stairs_front_right_2', 'front_right_idle'], idle: 'front_right_idle' },
+  { angle: Math.PI / 2, walk: ['right_walk1', 'right_idle', 'right_walk1', 'right_idle'], stairsWalk: ['stairs_back_right_1', 'stairs_back_right_2', 'right_idle'], idle: 'right_idle' },
+  { angle: (3 * Math.PI) / 4, walk: ['stairs_back_right_2', 'back_right_idle', 'back_right_walk1', 'back_right_idle'], stairsWalk: ['stairs_back_right_1', 'back_right_idle', 'stairs_back_right_2', 'back_right_idle'], idle: 'back_right_idle' },
   { angle: Math.PI, walk: ['back_walk1', 'back_idle', 'back_walk2', 'back_idle'], stairsWalk: ['back_walk1', 'back_idle', 'back_walk2', 'back_idle'], idle: 'back_idle' },
-  { angle: (-3 * Math.PI) / 4, walk: ['back_left_walk1', 'back_left_idle'], stairsWalk: ['stairs_back_left_1', 'stairs_back_left_2', 'back_left_idle'], idle: 'back_left_idle' },
-  { angle: -Math.PI / 2, walk: ['left_walk1', 'left_idle'], stairsWalk: ['stairs_back_left_1', 'stairs_back_left_2', 'left_idle'], idle: 'left_idle' },
-  { angle: -Math.PI / 4, walk: ['front_left_walk1', 'front_left_idle'], stairsWalk: ['stairs_front_left_1', 'front_left_idle', 'stairs_front_left_2', 'front_left_idle'], idle: 'front_left_idle' },
+  { angle: (-3 * Math.PI) / 4, walk: ['stairs_back_left_2', 'back_left_idle', 'back_left_walk1', 'back_left_idle'], stairsWalk: ['stairs_back_left_1', 'back_left_idle', 'stairs_back_left_2', 'back_left_idle'], idle: 'back_left_idle' },
+  { angle: -Math.PI / 2, walk: ['left_walk1', 'left_idle', 'left_walk1', 'left_idle'], stairsWalk: ['stairs_back_left_1', 'stairs_back_left_2', 'left_idle'], idle: 'left_idle' },
+  { angle: -Math.PI / 4, walk: ['stairs_front_left_2', 'front_left_idle', 'front_left_walk1', 'front_left_idle'], stairsWalk: ['stairs_front_left_1', 'front_left_idle', 'stairs_front_left_2', 'front_left_idle'], idle: 'front_left_idle' },
 ];
 
 /**
@@ -56,7 +52,8 @@ const SECTORS = [
  * step bounce, and idle/speaking animation) matched directly to the original character.
  */
 export class Player3DCharacter {
-  constructor(_modelUrl = null, size = 512) {
+  constructor(_modelUrl, size = 512) {
+    void _modelUrl;
     this.size = size;
     this.ready = false;
     this.disposed = false;
@@ -195,6 +192,7 @@ export class Player3DCharacter {
     dx = 0,
     dy = 0,
     dt = 0.016,
+    stepDistance = 0,
     isMoving = false,
     isSpeaking = false,
     barefoot = false,
@@ -215,29 +213,37 @@ export class Player3DCharacter {
     let frameKey = sector.idle;
     let bounceY = 0;
     let scaleYMod = 1.0;
+    let scaleXMod = 1.0;
     let strideTiltZ = 0;
     let leanX = 0;
 
     if (!reducedMotion) {
       if (isMoving) {
-        const pace = onStairs ? 6.2 : 7.5;
-        this.walkTime += clampedDt * pace;
+        // Distance-synchronized stride so boots plant cleanly without sliding
+        const distAdvance = stepDistance > 0 ? stepDistance / 18.5 : clampedDt * (onStairs ? 6.8 : 8.2);
+        this.walkTime += Math.max(clampedDt * 5.2, distAdvance);
         const cycle = onStairs && sector.stairsWalk ? sector.stairsWalk : sector.walk;
         const idx = Math.floor(this.walkTime) % cycle.length;
         frameKey = cycle[idx];
-        bounceY = Math.abs(Math.sin(this.walkTime * Math.PI)) * (onStairs ? 0.032 : 0.028);
-        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * (onStairs ? 0.024 : 0.022);
-        leanX = onStairs ? (dy <= 0 ? -0.045 : 0.045) : 0;
-        if (onStairs) {
-          scaleYMod = 1.0 - Math.abs(Math.sin(this.walkTime * Math.PI)) * 0.02;
-        }
+
+        // Crisp double-peaked footstep bob + volume-preserving heel-strike squash & stretch
+        const stepSin = Math.abs(Math.sin(this.walkTime * Math.PI));
+        const strikeCompression = Math.pow(1 - stepSin, 2.2);
+        bounceY = stepSin * (onStairs ? 0.075 : 0.062);
+        scaleYMod = 1.0 + stepSin * 0.028 - strikeCompression * 0.042;
+        scaleXMod = 1.0 - stepSin * 0.016 + strikeCompression * 0.032;
+
+        // Visible alternating weight transfer sway & forward walking lean
+        strideTiltZ = Math.sin(this.walkTime * (Math.PI / 2)) * (onStairs ? 0.062 : 0.052);
+        leanX = onStairs ? (dy <= 0 ? -0.075 : 0.065) : (dy < 0 ? -0.04 : dy > 0 ? 0.04 : 0.02);
       } else {
+        // Smoothly settle back to neutral stance
         this.walkTime = 0;
         this.idleTime += clampedDt * 2.4;
-        scaleYMod = 1.0 + Math.sin(this.idleTime) * 0.008;
+        scaleYMod = 1.0 + Math.sin(this.idleTime) * 0.01;
         if (isSpeaking) {
           this.speakTime += clampedDt * 8.0;
-          bounceY = Math.abs(Math.sin(this.speakTime)) * 0.018;
+          bounceY = Math.abs(Math.sin(this.speakTime)) * 0.022;
         }
       }
     }
@@ -256,16 +262,17 @@ export class Player3DCharacter {
       this.currentBarefoot = barefoot;
     }
 
-    // Subtle 3D residual turn tilt, stair lean & stride weight shift
+    // Grounded 3D stride tilt, forward lean, vertical lift & heel-strike squash
     this.spriteMesh.rotation.y = THREE.MathUtils.clamp(residual * 0.45, -0.22, 0.22);
     this.spriteMesh.rotation.x = leanX;
     this.spriteMesh.rotation.z = strideTiltZ;
     this.spriteMesh.position.y = 0.04 + bounceY;
-    this.spriteMesh.scale.set(1.0, scaleYMod, 1.0);
+    this.spriteMesh.scale.set(scaleXMod, scaleYMod, 1.0);
 
     if (this.shadowMesh) {
-      const shadowScale = 1.0 - bounceY * 1.8;
+      const shadowScale = 1.04 - bounceY * 2.4;
       this.shadowMesh.scale.set(shadowScale, 1, shadowScale);
+      this.shadowMesh.material.opacity = isMoving ? 0.42 - bounceY * 1.9 : 0.36;
     }
 
     this.renderer.render(this.scene, this.camera);
