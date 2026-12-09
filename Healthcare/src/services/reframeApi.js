@@ -15,8 +15,12 @@ export const reframeAPI = {
     return response.data;
   },
 
-  speak: async (text, description = "") => {
-    const response = await apiClient.post('/reframe-game/speak', { text, description }, { responseType: 'blob' });
+  speak: async (text, description = "", options = {}) => {
+    const response = await apiClient.post(
+      '/reframe-game/speak',
+      { text, description, ...options },
+      { responseType: 'blob' }
+    );
     return response.data;
   },
 

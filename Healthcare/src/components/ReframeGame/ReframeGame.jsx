@@ -388,6 +388,8 @@ const ReframeGame = ({ onExit }) => {
   const [distortionAcknowledgment, setDistortionAcknowledgment] = useState("");
   const [distortionValidation, setDistortionValidation] = useState("");
   const [distortionGroundedHope, setDistortionGroundedHope] = useState("");
+  const [distortionAffirmations, setDistortionAffirmations] = useState([]);
+  const [distortionBreathCue, setDistortionBreathCue] = useState("");
   const [distortionIsCrisis, setDistortionIsCrisis] = useState(false);
   const [distortionIsListening, setDistortionIsListening] = useState(false);
   const saintRequestIdRef = useRef(0);
@@ -2069,18 +2071,20 @@ const ReframeGame = ({ onExit }) => {
 
       const getIndianMaleVoice = () => {
         const voices = window.speechSynthesis.getVoices();
-        return voices.find(v => v.name.toLowerCase().includes('google') && v.name.toLowerCase().includes('english') && v.name.toLowerCase().includes('male'))
-          || voices.find(v => v.name.toLowerCase().includes('natural') && v.name.toLowerCase().includes('male'))
-          || voices.find(v => v.lang === 'en-IN' && v.name.toLowerCase().includes('google') && v.name.toLowerCase().includes('male'))
-          || voices.find(v => (v.lang === 'en-IN' || v.lang === 'hi-IN') && v.name.toLowerCase().includes('male'))
-          || voices.find(v => v.lang.startsWith('en') && v.name.toLowerCase().includes('male'))
-          || voices.find(v => v.name.toLowerCase().includes('male'))
+        const lower = (v) => (v?.name || '').toLowerCase();
+        const isFemale = (v) => /female|neerja|heera|swara|zira|samantha|victoria|karen|moira|tessa|fiona|veena/.test(lower(v));
+        return voices.find(v => lower(v).includes('prabhat') || lower(v).includes('rishi'))
+          || voices.find(v => v.lang === 'en-IN' && lower(v).includes('male') && !isFemale(v))
+          || voices.find(v => (v.lang === 'en-IN' || v.lang === 'hi-IN') && !isFemale(v))
+          || voices.find(v => lower(v).includes('david') || lower(v).includes('mark') || lower(v).includes('daniel') || lower(v).includes('alex'))
+          || voices.find(v => v.lang.startsWith('en') && lower(v).includes('male') && !isFemale(v))
+          || voices.find(v => v.lang.startsWith('en') && !isFemale(v))
           || voices[0];
       };
 
       utterance.voice = getIndianMaleVoice();
-      utterance.rate = isKingOfAnger ? 0.88 : 0.78;
-      utterance.pitch = isKingOfAnger ? 0.62 : 0.85;
+      utterance.rate = isKingOfAnger ? 0.88 : 0.84;
+      utterance.pitch = isKingOfAnger ? 0.62 : 0.80;
 
       utterance.onend = () => {
         if (monkTimeoutRef.current) clearTimeout(monkTimeoutRef.current);
@@ -2128,20 +2132,24 @@ const ReframeGame = ({ onExit }) => {
     setMonkSpeaking(false);
   };
 
-  const speakWithParlerTTS = async (textToSpeak = "I am the King of Anger. What is bothering you?", isKingOfAnger = false) => {
+  const speakWithParlerTTS = async (textToSpeak = "Whatever you carry, you can set it down here. Shall we look at it together?", isKingOfAnger = false) => {
     stopParlerAudio();
     const token = ++parlerTokenRef.current;
     const description = isKingOfAnger
       ? "A proud, arrogant, commanding Indian male king speaks loudly and imperiously with a deep resonant voice, sharp confident cadence, very clear audio, and zero background noise."
-      : "A calm, gentle Indian male sage speaks warmly and softly with high studio audio quality and no background noise.";
+      : "A wise, calm, elderly Indian man sage speaks warmly and slowly with a deep, reassuring Indian English accent, gentle compassion, very clear studio audio, and zero background noise.";
 
     setMonkSpeaking(true);
     try {
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Parler-TTS CPU wait exceeded')), 6500)
+        setTimeout(() => reject(new Error('Maya/Parler TTS wait exceeded')), 8500)
       );
       const audioBlob = await Promise.race([
-        reframeAPI.speak(textToSpeak, description),
+        reframeAPI.speak(textToSpeak, description, {
+          persona: isKingOfAnger ? 'king' : 'saint',
+          voice: 'Arjun',
+          language: 'en',
+        }),
         timeoutPromise,
       ]);
       if (parlerTokenRef.current !== token) return;
@@ -2709,6 +2717,12 @@ const ReframeGame = ({ onExit }) => {
             player.current.y = 175;
           }
           if (enteredRoomType === 'overgeneralization') {
+            // Stop any lingering Mira / lobby speech before the Saint greets the player
+            if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+            setReceptionistSpeaking(false);
+            setReceptionistDialogueOpen(false);
+            stopParlerAudio();
+
             hasTriggeredKingDialogueRef.current = false;
             setDistortionDialogueOpen(true);
             setDistortionSubtitle("Whatever you carry, you can set it down here. Shall we look at it together?");
@@ -2719,12 +2733,16 @@ const ReframeGame = ({ onExit }) => {
             setDistortionAcknowledgment("");
             setDistortionValidation("");
             setDistortionGroundedHope("");
+            setDistortionAffirmations([]);
+            setDistortionBreathCue("");
             setDistortionIsCrisis(false);
             setDistortionIsListening(false);
-            setTimeout(() => {
-              fallbackMonkWebSpeech("Whatever you carry, you can set it down here. Shall we look at it together?");
-            }, 300);
+            speakWithParlerTTS("Whatever you carry, you can set it down here. Shall we look at it together?", false);
           } else if (enteredRoomType === 'black_and_white') {
+            if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
+            setReceptionistSpeaking(false);
+            setReceptionistDialogueOpen(false);
+            stopParlerAudio();
             // Keep King dialogue closed & silent until player stands directly in front of the throne
             hasTriggeredKingDialogueRef.current = false;
             setDistortionDialogueOpen(false);
@@ -2861,7 +2879,7 @@ const ReframeGame = ({ onExit }) => {
             if (selectedType === 'overgeneralization') {
               setDistortionDialogueOpen(true);
               if (!monkSpeakingRef.current) {
-                fallbackMonkWebSpeech("Whatever you carry, you can set it down here. Shall we look at it together?");
+                speakWithParlerTTS("Whatever you carry, you can set it down here. Shall we look at it together?", false);
               }
               animationFrameId.current = requestAnimationFrame(gameLoop);
             } else {
@@ -6010,16 +6028,15 @@ const ReframeGame = ({ onExit }) => {
         };
       });
 
-    // 3. Play Seeker's voice first, then switch to King/Saint Thinking -> speak positive affirmation via Parler-TTS
     const isKingRoom = selectedType === 'black_and_white';
     const guideName = isKingRoom ? "King of Anger" : "Saint";
-    fallbackPlayerWebSpeech(typedText, async () => {
+
+    const deliverGuideReply = async () => {
       if (saintRequestIdRef.current !== reqId) return;
       setDistortionSpeaker(guideName);
       setDistortionIsLoading(true);
 
-      const minThinkDelay = new Promise((resolve) => setTimeout(resolve, 400));
-      const [{ data: response }] = await Promise.all([aiPromise, minThinkDelay]);
+      const { data: response } = await aiPromise;
       if (saintRequestIdRef.current !== reqId) return;
 
       setDistortionIsLoading(false);
@@ -6027,26 +6044,28 @@ const ReframeGame = ({ onExit }) => {
       if (response.needs_human_support) {
         setDistortionSubtitle(response.message);
         setDistortionIsCrisis(true);
-        if (isKingRoom) {
-          speakWithParlerTTS(response.message, true);
-        } else {
-          fallbackMonkWebSpeech(response.message);
-        }
+        speakWithParlerTTS(response.message, isKingRoom);
       } else {
         const spokenText = response.full_response || response.grounded_hope;
         setDistortionSubtitle(spokenText);
         setDistortionAcknowledgment(response.acknowledgment);
         setDistortionValidation(response.validation);
         setDistortionGroundedHope(response.grounded_hope || response.positive_affirmation);
+        setDistortionAffirmations(Array.isArray(response.affirmations) ? response.affirmations.slice(0, 3) : []);
+        setDistortionBreathCue(response.breath_cue || "");
         setDistortionSessionActive(true);
         setDistortionInputPlaceholder("Share another thought if you'd like...");
-        if (isKingRoom) {
-          speakWithParlerTTS(spokenText, true);
-        } else {
-          fallbackMonkWebSpeech(spokenText);
-        }
+        speakWithParlerTTS(spokenText, isKingRoom);
       }
-    });
+    };
+
+    if (isKingRoom) {
+      fallbackPlayerWebSpeech(typedText, deliverGuideReply);
+    } else {
+      // Respond immediately in the Saint's room without waiting for browser TTS to read back the user's own text
+      stopParlerAudio();
+      deliverGuideReply();
+    }
   };
 
   const submitSaintMessage = () => {
@@ -6595,14 +6614,10 @@ const ReframeGame = ({ onExit }) => {
                     const line = distortionSubtitle || (selectedType === 'black_and_white'
                       ? "I am the King of Anger. What is bothering you?"
                       : "Whatever you carry, you can set it down here. Shall we look at it together?");
-                    if (selectedType === 'black_and_white') {
-                      speakWithParlerTTS(line, true);
-                    } else {
-                      fallbackMonkWebSpeech(line);
-                    }
+                    speakWithParlerTTS(line, selectedType === 'black_and_white');
                   }}
                   className="px-2 py-1 bg-[#451414] border-2 border-amber-500 hover:bg-[#5c1a1a] text-amber-200 transition rounded-none font-bold text-sm"
-                  title="Play/Replay Parler-TTS audio"
+                  title="Play/Replay Maya TTS voice"
                 >
                   🔊
                 </button>
@@ -6623,6 +6638,8 @@ const ReframeGame = ({ onExit }) => {
                     setDistortionAcknowledgment("");
                     setDistortionValidation("");
                     setDistortionGroundedHope("");
+                    setDistortionAffirmations([]);
+                    setDistortionBreathCue("");
                     setDistortionIsCrisis(false);
                     setDistortionIsListening(false);
                   }}
@@ -6667,18 +6684,57 @@ const ReframeGame = ({ onExit }) => {
 
               {/* Styled Grounded Affirmation Details Panel */}
               {!distortionIsLoading && !distortionIsCrisis && distortionAcknowledgment && (distortionSpeaker === 'Saint' || distortionSpeaker === 'King of Anger') && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3 pt-3 border-t border-amber-500/20 text-[10px] font-pixel-body">
-                  <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-amber-400 font-bold uppercase tracking-wider">1. Heard &amp; Understood</span>
-                    <span className="text-amber-200/90 leading-normal">{distortionAcknowledgment}</span>
+                <div className="mt-3 pt-3 border-t border-amber-500/20 text-[10px] font-pixel-body space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
+                      <span className="text-amber-400 font-bold uppercase tracking-wider">1. Heard &amp; Understood</span>
+                      <span className="text-amber-200/90 leading-normal">{distortionAcknowledgment}</span>
+                    </div>
+                    <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
+                      <span className="text-teal-400 font-bold uppercase tracking-wider">2. Gentle Reframe</span>
+                      <span className="text-teal-200/90 leading-normal">{distortionValidation}</span>
+                    </div>
                   </div>
-                  <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-teal-400 font-bold uppercase tracking-wider">2. Gentle Reframe</span>
-                    <span className="text-teal-200/90 leading-normal">{distortionValidation}</span>
-                  </div>
-                  <div className="bg-[#451414]/30 border border-emerald-500/40 p-2 flex flex-col gap-1 rounded-none">
-                    <span className="text-emerald-400 font-bold uppercase tracking-wider">3. Positive Affirmation</span>
-                    <span className="text-emerald-200 font-semibold leading-normal">{distortionGroundedHope}</span>
+
+                  {/* Personal Positive Affirmations (click any to hear the Saint speak it aloud) */}
+                  <div className="bg-[#1b2e24]/50 border border-emerald-500/40 p-2.5 flex flex-col gap-1.5 rounded-none">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-emerald-400 font-bold uppercase tracking-wider">
+                        3. Your Positive Affirmations
+                      </span>
+                      {distortionBreathCue && (
+                        <span className="text-[9px] text-amber-300/90 italic">
+                          {distortionBreathCue}
+                        </span>
+                      )}
+                    </div>
+                    {distortionAffirmations.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                        {distortionAffirmations.map((aff, idx) => {
+                          const pillLabels = ['Self-Compassion', 'Inner Strength', 'Forward Courage'];
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                playRetroClickSound();
+                                speakWithParlerTTS(aff, selectedType === 'black_and_white');
+                              }}
+                              title="Click to hear this affirmation spoken aloud"
+                              className="text-left bg-[#0f1f18]/80 hover:bg-[#163326] border border-emerald-500/35 hover:border-emerald-400 p-2 flex flex-col gap-1 transition cursor-pointer"
+                            >
+                              <span className="flex items-center justify-between text-[9px] text-emerald-300/90 font-bold uppercase tracking-wider">
+                                <span>{pillLabels[idx] || `Affirmation ${idx + 1}`}</span>
+                                <span aria-hidden="true">🔊</span>
+                              </span>
+                              <span className="text-emerald-100 font-semibold leading-snug">"{aff}"</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="text-emerald-200 font-semibold leading-normal">"{distortionGroundedHope}"</span>
+                    )}
                   </div>
                 </div>
               )}
@@ -6720,7 +6776,7 @@ const ReframeGame = ({ onExit }) => {
                       setDistortionSubtitle(restReply);
                       setDistortionSessionActive(true);
                       setDistortionInputPlaceholder("Share whatever you are carrying...");
-                      fallbackMonkWebSpeech(restReply);
+                      speakWithParlerTTS(restReply, false);
                     }
                   }}
                   className="px-3 py-1.5 bg-slate-950 border-2 border-amber-500 hover:bg-slate-800 text-xs font-bold font-pixel-body text-amber-200 rounded-none transition"
@@ -6744,6 +6800,8 @@ const ReframeGame = ({ onExit }) => {
                     setDistortionAcknowledgment("");
                     setDistortionValidation("");
                     setDistortionGroundedHope("");
+                    setDistortionAffirmations([]);
+                    setDistortionBreathCue("");
                     setDistortionIsCrisis(false);
                     setDistortionIsListening(false);
                   }}
@@ -6819,6 +6877,8 @@ const ReframeGame = ({ onExit }) => {
                       setDistortionAcknowledgment("");
                       setDistortionValidation("");
                       setDistortionGroundedHope("");
+                    setDistortionAffirmations([]);
+                    setDistortionBreathCue("");
                       setDistortionIsCrisis(false);
                       setDistortionIsListening(false);
                     }}
