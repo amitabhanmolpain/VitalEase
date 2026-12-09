@@ -6152,25 +6152,41 @@ const ReframeGame = ({ onExit }) => {
     setDistortionValidation("");
     setDistortionGroundedHope("");
 
-    // 2. Kick off the 2-agent therapist affirmation API immediately in parallel
+    // 2. Kick off the fast Saint affirmation API immediately in parallel while the player speaks
+    const isKingRoom = selectedType === 'black_and_white';
+    const guideName = isKingRoom ? "King of Anger" : "Saint";
     const aiPromise = reframeAPI.respondAffirmation(typedText)
-      .then((res) => ({ ok: true, data: res }))
+      .then((res) => {
+        // Pre-warm Saint's edge-tts audio in backend cache while the player is still speaking!
+        if (!isKingRoom && res) {
+          const prewarmLine = res.needs_human_support
+            ? res.message
+            : (res.full_response || res.grounded_hope);
+          if (prewarmLine) {
+            reframeAPI.speak(prewarmLine, "", { persona: 'saint', voice: 'Arjun', language: 'en' }).catch(() => {});
+          }
+        }
+        return { ok: true, data: res };
+      })
       .catch((err) => {
         console.error("API Error in Saint Grounded Affirmation:", err);
         return {
           ok: false,
           data: {
             needs_human_support: false,
-            acknowledgment: "It is completely understandable to feel weighed down when thoughts like this show up.",
-            validation: "A hard thought is just a feeling passing through—it does not define who you are.",
-            grounded_hope: "I am doing my best right now, and I can take this one small step at a time.",
-            full_response: "It is completely understandable to feel weighed down when thoughts like this show up. A hard thought does not define you. Say this softly to yourself: I am doing my best right now, and I can take this one small step at a time."
+            acknowledgment: "Thank you for sharing what has been heavy on your heart.",
+            validation: "Hard feelings pass with time, and you do not have to carry them alone.",
+            grounded_hope: "I am doing my best today, and that is enough.",
+            affirmations: [
+              "I am doing my best today, and that is enough.",
+              "I have made it through hard days before, and I am strong.",
+              "I can take one calm, small step forward right now."
+            ],
+            breath_cue: "Breathe in peace, and breathe out your worries.",
+            full_response: "Thank you for sharing what has been heavy on your heart. Hard feelings pass with time, and you do not have to carry them alone. I am doing my best today, and that is enough."
           }
         };
       });
-
-    const isKingRoom = selectedType === 'black_and_white';
-    const guideName = isKingRoom ? "King of Anger" : "Saint";
 
     const deliverGuideReply = async () => {
       if (saintRequestIdRef.current !== reqId) return;
@@ -6200,13 +6216,9 @@ const ReframeGame = ({ onExit }) => {
       }
     };
 
-    if (isKingRoom) {
-      fallbackPlayerWebSpeech(typedText, deliverGuideReply);
-    } else {
-      // Respond immediately in the Saint's room without waiting for browser TTS to read back the user's own text
-      stopParlerAudio();
-      deliverGuideReply();
-    }
+    // Stop any previous guide audio, speak the player's typed sentence first, then play the Saint/King reply immediately
+    stopParlerAudio();
+    fallbackPlayerWebSpeech(typedText, deliverGuideReply);
   };
 
   const submitSaintMessage = () => {
