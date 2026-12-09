@@ -167,15 +167,26 @@ export class BWPalace3DManager {
     }
   }
 
-  _deformMesh({ walkTime = 0, idleTime = 0, isMoving = false, facingHorizontal = false, speakAmt = 0 }) {
+  _deformMesh({ walkTime = 0, idleTime = 0, isMoving = false, facingHorizontal = false, speakAmt = 0, isGuard = false }) {
     const pos = this.charGeo.attributes.position;
     const base = this.basePositions;
+    const marchSin = Math.sin(walkTime);
+    const spearBob = isMoving ? Math.abs(marchSin) * 0.022 : Math.sin(idleTime * 2.0) * 0.006;
+
     for (let i = 0; i < pos.count; i++) {
       const i3 = i * 3;
       const bx = base[i3];
       const by = base[i3 + 1];
       const nx = bx / 0.89;
       const ny = by / 0.89;
+
+      // Keep the vertical spear shaft column strictly rigid on guards so it never bends like rubber
+      if (isGuard && facingHorizontal && nx > 0.28) {
+        pos.array[i3] = bx;
+        pos.array[i3 + 1] = by + spearBob;
+        pos.array[i3 + 2] = 0.08;
+        continue;
+      }
 
       // Smooth cylindrical 3D depth across torso, shoulders & turban
       let z = Math.cos(Math.min(1.35, Math.abs(nx)) * 1.1) * 0.16;
@@ -189,7 +200,16 @@ export class BWPalace3DManager {
         x *= 1 + breath * 0.4;
       }
 
-      // Expressive conversational head nod & raised gesturing arm swell
+      // Guard free-arm counter-phase marching swing (back/trailing clenched fist)
+      if (isGuard && isMoving && facingHorizontal && nx < -0.14 && ny > -0.34 && ny < 0.22) {
+        const armWeight = Math.min(1, (-0.14 - nx) / 0.32);
+        const armSwing = -marchSin * armWeight;
+        x += armSwing * 0.068;
+        y += Math.abs(armSwing) * 0.026;
+        z += armSwing * 0.05;
+      }
+
+      // Expressive conversational head nod & raised gesturing arm swell (for guests)
       if (speakAmt > 0 && ny > 0.36) {
         const nod = Math.sin(idleTime * 5.4) * 0.024 * speakAmt;
         y += nod;
@@ -200,17 +220,17 @@ export class BWPalace3DManager {
         z += Math.max(0, gesture) * 1.2;
       }
 
-      // 3D articulated leg swing while marching
-      if (isMoving && ny < -0.42) {
-        const legWeight = Math.min(1, (-0.42 - ny) / 0.48);
-        const sideSign = bx >= 0 ? 1 : -1;
-        const swing = Math.sin(walkTime) * sideSign * legWeight;
+      // 3D articulated leg swing while marching (strictly isolated to legs, away from spear)
+      if (isMoving && ny < -0.44 && (!facingHorizontal || nx < 0.24)) {
+        const legWeight = Math.min(1, (-0.44 - ny) / 0.46);
+        const sideSign = facingHorizontal ? (nx >= -0.05 ? 1 : -1) : (bx >= 0 ? 1 : -1);
+        const swing = marchSin * sideSign * legWeight;
         if (facingHorizontal) {
-          x += swing * 0.065;
-          y += Math.max(0, swing) * 0.04;
-          z += swing * 0.10;
+          x += swing * 0.085;
+          y += Math.max(0, swing) * 0.055;
+          z += swing * 0.09;
         } else {
-          y += Math.max(0, swing) * 0.065;
+          y += Math.max(0, swing) * 0.072;
           z += swing * 0.16;
         }
       }
@@ -252,13 +272,14 @@ export class BWPalace3DManager {
     const clampedDt = Math.min(dt, 0.05);
     if (!reducedMotion) {
       st.idleTime += clampedDt;
-      if (isMoving) st.walkTime += clampedDt * 8.4;
+      // Disciplined military march cadence (~1.85 strides/sec instead of jittery buzzing)
+      if (isMoving) st.walkTime += clampedDt * 5.8;
     }
 
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
     const facingHorizontal = isMoving && absX >= absY * 0.55;
-    const stepIdx = Math.floor((st.walkTime / Math.PI) * 2) % 2;
+    const stepIdx = Math.floor(st.walkTime / Math.PI) % 2;
 
     let spriteKey = 'front';
     let flipX = facing >= 0 ? 1 : -1;
@@ -266,11 +287,13 @@ export class BWPalace3DManager {
 
     if (!isMoving) {
       spriteKey = 'front';
-      targetYaw = reducedMotion ? 0 : Math.sin(st.idleTime * 1.15) * 0.22;
+      // Vigilant sentry lookout scan (smoothly looks left, pauses, looks right)
+      const scanWave = Math.sin(st.idleTime * 0.72 + index * 1.4);
+      targetYaw = reducedMotion ? 0 : Math.sign(scanWave) * Math.pow(Math.abs(scanWave), 0.7) * 0.24;
     } else if (facingHorizontal) {
       flipX = dx >= 0 ? 1 : -1;
       spriteKey = stepIdx === 0 ? 'right_1' : 'right_2';
-      targetYaw = dx >= 0 ? 0.22 : -0.22;
+      targetYaw = dx >= 0 ? 0.16 : -0.16;
     } else if (dy < 0) {
       spriteKey = stepIdx === 0 ? 'back' : 'back_w2';
       flipX = 1;
@@ -295,23 +318,30 @@ export class BWPalace3DManager {
       this.rootGroup.rotation.y = st.yaw;
       this.rootGroup.scale.set(flipX, 1, 1);
 
-      const stepLift = isMoving && !reducedMotion ? Math.abs(Math.sin(st.walkTime)) * 0.065 : 0;
-      const breathBob = !isMoving && !reducedMotion ? Math.sin(st.idleTime * 2.1) * 0.014 : 0;
-      const stepTilt = isMoving && !reducedMotion ? Math.sin(st.walkTime) * 0.05 : 0;
+      const strideSin = Math.abs(Math.sin(st.walkTime));
+      const heelStrike = Math.pow(1 - strideSin, 2.2);
+      const stepLift = isMoving && !reducedMotion ? strideSin * 0.072 : 0;
+      const breathBob = !isMoving && !reducedMotion ? Math.sin(st.idleTime * 2.1) * 0.015 : 0;
+      const stepTilt = isMoving && !reducedMotion ? Math.sin(st.walkTime) * 0.048 : 0;
+      const scaleYMod = isMoving && !reducedMotion ? 1.0 + strideSin * 0.025 - heelStrike * 0.04 : 1.0;
+      const scaleXMod = isMoving && !reducedMotion ? 1.0 - strideSin * 0.014 + heelStrike * 0.03 : 1.0;
+
       this.charMesh.position.y = 0.03 + stepLift + breathBob;
       this.charMesh.rotation.z = stepTilt;
+      this.charMesh.scale.set(scaleXMod, scaleYMod, 1.0);
       this.spearGlintMesh.visible = true;
       this.shadowMesh.visible = true;
-      this.spearGlintMesh.position.y = 0.72 + stepLift + breathBob;
-      this.spearGlintMesh.material.opacity = isMoving ? 0.25 + 0.25 * Math.abs(Math.sin(st.walkTime)) : 0.2;
-      this.shadowMesh.scale.set(1 - stepLift * 1.2, 1, (1 - stepLift * 1.2) * 0.45);
-      this.shadowMat.opacity = 0.36 - stepLift * 1.0;
+      this.spearGlintMesh.position.y = 0.72 + stepLift * 0.65 + breathBob;
+      this.spearGlintMesh.material.opacity = isMoving ? 0.25 + 0.3 * strideSin : 0.22 + 0.1 * Math.sin(st.idleTime * 2.4);
+      this.shadowMesh.scale.set(1.04 - stepLift * 1.6, 1, (1.04 - stepLift * 1.6) * 0.45);
+      this.shadowMat.opacity = isMoving ? 0.42 - stepLift * 1.4 : 0.36;
 
       this._deformMesh({
         walkTime: st.walkTime,
         idleTime: st.idleTime,
         isMoving: isMoving && !reducedMotion,
         facingHorizontal,
+        isGuard: true,
       });
 
       this.renderer.setViewport(0, 0, this.charSize, this.charSize);
@@ -383,6 +413,7 @@ export class BWPalace3DManager {
       this.rootGroup.rotation.y = reducedMotion ? flipX * 0.16 : (0.18 + Math.sin(t * 0.9) * 0.07) * flipX;
       this.charMesh.position.y = 0.03 + (reducedMotion ? 0 : Math.sin(t * 1.9) * 0.011 + speakAmt * 0.008);
       this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 2.4) * 0.018 * speakAmt;
+      this.charMesh.scale.set(1, 1, 1);
       this.shadowMesh.scale.set(1.0, 1, 0.45);
       this.shadowMat.opacity = 0.34;
 
@@ -445,6 +476,7 @@ export class BWPalace3DManager {
       this.rootGroup.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.65) * 0.045;
       this.charMesh.position.y = 0.01 + (reducedMotion ? 0 : Math.sin(t * 1.55) * 0.008);
       this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 0.85) * 0.01;
+      this.charMesh.scale.set(1, 1, 1);
 
       this._deformMesh({
         idleTime: t * 0.75,
