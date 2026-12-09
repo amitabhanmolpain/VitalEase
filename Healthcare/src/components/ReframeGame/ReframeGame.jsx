@@ -199,6 +199,9 @@ const ReframeGame = ({ onExit }) => {
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
+  const [bgMusicToast, setBgMusicToast] = useState({ visible: false, title: "" });
+  const bgMusicToastTimerRef = useRef(null);
+  const lastBgTrackRef = useRef("");
   const roomTransitioningRef = useRef(false);
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -838,6 +841,49 @@ const ReframeGame = ({ onExit }) => {
     }
 
     return cleanupReflectionPlayer;
+  }, [currentRoom, stage, selectedType, musicEnabled]);
+
+  // Show a compact 3-second dark pill ONLY when a room's background music starts/changes
+  useEffect(() => {
+    if (bgMusicToastTimerRef.current) {
+      clearTimeout(bgMusicToastTimerRef.current);
+      bgMusicToastTimerRef.current = null;
+    }
+
+    let activeTrackTitle = "";
+    if (stage === 'select' && musicEnabled) {
+      if (currentRoom === 'lobby') {
+        activeTrackTitle = "Lobby Jazz Swing";
+      } else if (currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2') {
+        activeTrackTitle = "Sacred OM Chanting (417 Hz)";
+      } else if (currentRoom === 'distortion_room' && selectedType !== 'black_and_white') {
+        activeTrackTitle = selectedType === 'overgeneralization'
+          ? "Inner Peace Meditation"
+          : "Indian Flute Serenity";
+      }
+    }
+
+    if (!activeTrackTitle) {
+      lastBgTrackRef.current = "";
+      setBgMusicToast((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+
+    if (lastBgTrackRef.current !== activeTrackTitle) {
+      lastBgTrackRef.current = activeTrackTitle;
+      setBgMusicToast({ visible: true, title: activeTrackTitle });
+      bgMusicToastTimerRef.current = setTimeout(() => {
+        setBgMusicToast((prev) => ({ ...prev, visible: false }));
+        bgMusicToastTimerRef.current = null;
+      }, 3000);
+    }
+
+    return () => {
+      if (bgMusicToastTimerRef.current) {
+        clearTimeout(bgMusicToastTimerRef.current);
+        bgMusicToastTimerRef.current = null;
+      }
+    };
   }, [currentRoom, stage, selectedType, musicEnabled]);
 
   // Auto-scroll chat to bottom
@@ -1763,7 +1809,7 @@ const ReframeGame = ({ onExit }) => {
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        playRetroClickSound();
+        playEscCloseSound();
         receptionistRequestIdRef.current += 1;
         saintRequestIdRef.current += 1;
         if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
@@ -1904,10 +1950,105 @@ const ReframeGame = ({ onExit }) => {
     fallbackWebSpeech(textToSpeak);
   };
 
-  const playRetroClickSound = () => {
+  const getAudioCtx = () => {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtxRef.current) {
+      audioCtxRef.current = new AudioContext();
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  };
+
+  // Tactile mechanical keycap light hover tick for HUD cards
+  const playHudHoverKeySound = () => {
+    if (!soundEnabledRef.current) return;
     try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      const ctx = audioCtxRef.current || new AudioContext();
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1480, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.024);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.028);
+    } catch {}
+  };
+
+  // Crisp deeper mechanical key-press click/thock for HUD card clicks
+  const playHudClickKeySound = () => {
+    if (!soundEnabledRef.current) return;
+    try {
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const snap = ctx.createOscillator();
+      const snapGain = ctx.createGain();
+      snap.type = 'square';
+      snap.frequency.setValueAtTime(860, now);
+      snap.frequency.exponentialRampToValueAtTime(240, now + 0.032);
+      snapGain.gain.setValueAtTime(0.055, now);
+      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+      snap.connect(snapGain);
+      snapGain.connect(ctx.destination);
+      snap.start(now);
+      snap.stop(now + 0.038);
+
+      const thock = ctx.createOscillator();
+      const thockGain = ctx.createGain();
+      thock.type = 'sine';
+      thock.frequency.setValueAtTime(210, now + 0.008);
+      thock.frequency.exponentialRampToValueAtTime(88, now + 0.062);
+      thockGain.gain.setValueAtTime(0.095, now + 0.008);
+      thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      thock.connect(thockGain);
+      thockGain.connect(ctx.destination);
+      thock.start(now + 0.008);
+      thock.stop(now + 0.068);
+    } catch {}
+  };
+
+  // Distinct descending Escape-key release sound when closing any TTS / dialogue card
+  const playEscCloseSound = () => {
+    if (!soundEnabledRef.current) return;
+    try {
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime;
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(520, now);
+      osc1.frequency.exponentialRampToValueAtTime(270, now + 0.055);
+      gain1.gain.setValueAtTime(0.085, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.062);
+
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(290, now + 0.045);
+      osc2.frequency.exponentialRampToValueAtTime(145, now + 0.125);
+      gain2.gain.setValueAtTime(0.075, now + 0.045);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.045);
+      osc2.stop(now + 0.135);
+    } catch {}
+  };
+
+  const playRetroClickSound = () => {
+    if (!soundEnabledRef.current) return;
+    try {
+      const ctx = getAudioCtx();
 
       const osc = ctx.createOscillator();
       const gainNode = ctx.createGain();
@@ -6300,7 +6441,7 @@ const ReframeGame = ({ onExit }) => {
                 </button>
                 <button
                   onClick={() => {
-                    playRetroClickSound();
+                    playEscCloseSound();
                     receptionistRequestIdRef.current += 1;
                     if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
                     if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
@@ -6462,7 +6603,7 @@ const ReframeGame = ({ onExit }) => {
                 </button>
                 <button
                   onClick={() => {
-                    playRetroClickSound();
+                    playEscCloseSound();
                     setMonkDialogueOpen(false);
                   }}
                   className="px-3 py-1 bg-slate-950 text-white border-2 border-amber-500 font-pixel-body text-[10px] hover:bg-slate-800 transition rounded-none"
@@ -6623,7 +6764,7 @@ const ReframeGame = ({ onExit }) => {
                 </button>
                 <button
                   onClick={() => {
-                    playRetroClickSound();
+                    playEscCloseSound();
                     saintRequestIdRef.current += 1;
                     if (playerTimeoutRef.current) clearTimeout(playerTimeoutRef.current);
                     stopParlerAudio();
@@ -6981,12 +7122,31 @@ const ReframeGame = ({ onExit }) => {
           />
         )}
 
+        {/* Compact 3-Second Background Music Pill (shown ONLY when BG music plays) */}
+        <div
+          aria-live="polite"
+          className={`pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-30 transition-all duration-300 ${
+            bgMusicToast.visible && bgMusicToast.title
+              ? "opacity-100 translate-y-0"
+              : "opacity-0 translate-y-2"
+          }`}
+        >
+          <div className="px-3.5 py-1.5 rounded-full bg-[#181412]/88 backdrop-blur-sm border border-white/10 shadow-[0_6px_18px_rgba(0,0,0,0.45)] text-white text-xs font-semibold tracking-wide flex items-center gap-1.5 whitespace-nowrap">
+            <span aria-hidden="true" className="text-sm leading-none">♪</span>
+            <span>{bgMusicToast.title}</span>
+          </div>
+        </div>
+
         {/* Top-Right VitalEase Home-Palette HUD Cards: Help (?), Music, Sound, Leave world */}
         <div className="absolute top-5 right-5 z-20 flex items-center gap-2.5">
           {/* Help (?) Card */}
           <button
             type="button"
-            onClick={() => setShowLegend((prev) => !prev)}
+            onMouseEnter={playHudHoverKeySound}
+            onClick={() => {
+              playHudClickKeySound();
+              setShowLegend((prev) => !prev);
+            }}
             title="Controls & Help"
             aria-label="Toggle Help"
             className={`w-12 h-12 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126] ${
@@ -7001,7 +7161,11 @@ const ReframeGame = ({ onExit }) => {
           {/* Music Toggle Card */}
           <button
             type="button"
-            onClick={handleToggleMusic}
+            onMouseEnter={playHudHoverKeySound}
+            onClick={() => {
+              playHudClickKeySound();
+              handleToggleMusic();
+            }}
             title={musicEnabled ? "Stop Background Music" : "Play Background Music"}
             aria-label={musicEnabled ? "Stop Background Music" : "Play Background Music"}
             className={`relative w-12 h-12 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126] ${
@@ -7019,7 +7183,11 @@ const ReframeGame = ({ onExit }) => {
           {/* Sound Toggle Card */}
           <button
             type="button"
-            onClick={handleToggleSound}
+            onMouseEnter={playHudHoverKeySound}
+            onClick={() => {
+              playHudClickKeySound();
+              handleToggleSound();
+            }}
             title={soundEnabled ? "Mute Sound Effects & Voice" : "Unmute Sound Effects & Voice"}
             aria-label={soundEnabled ? "Mute Sound" : "Unmute Sound"}
             className={`w-12 h-12 rounded-xl border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] flex items-center justify-center transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126] ${
@@ -7034,7 +7202,11 @@ const ReframeGame = ({ onExit }) => {
           {/* Leave World Card */}
           <button
             type="button"
-            onClick={handleBack}
+            onMouseEnter={playHudHoverKeySound}
+            onClick={() => {
+              playHudClickKeySound();
+              handleBack();
+            }}
             className="h-12 px-5 rounded-xl bg-white hover:bg-[#FDD0DC] border-[3px] border-[#131126] shadow-[4px_4px_0_#131126] font-retro-mono font-bold text-sm text-[#131126] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#131126]"
           >
             Leave world
