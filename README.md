@@ -1,86 +1,174 @@
-# Vital Ease a  Gamified Mental Health Platform & Hospital  Management website  
+# VitalEase
 
-scalable mental health platform to support users dealing with depression, anxiety, and PTSD through interactive therapeutic games  & a  hospital Management website  
-
-## Features
-
-- **Real-time Communication:** WebSocket support for live updates and smooth Flow of Data.
-- **Cloud Storage:** Integration with Cloudinary for secure media uploads.
-- **Modern Frontend:** Built with React and styled using Tailwind CSS.
-- **Robust Backend:** Python (Flask) API with MongoDB for data storage and Redis for caching/session management.
-- **Admin Dashboard:** Manage doctors, medicines, appointments, users and RESTAPI being used for connecting  the user panel and admin panel .
-- **Mental Health Games:** Interactive games to support mental well-being.
-
-
-## Tools & Technologies Used
-
-- **Frontend:** React, Tailwind CSS, Vite
-- **Backend:** Python (Flask)
-- **Database:** MongoDB
-- **Cache/Session:** Redis for storing  the  Realtime scores of the games  and leaderboard  data  of the therapeutic games 
-- **WebSockets:** For real-time features
-- **Cloud Storage:** Cloudinary
-
-## Getting Started
-
-### Prerequisites
-- Node.js (for frontend)
-- Python 3.8+
-- MongoDB
-- Redis
-- Cloudinary account (for media uploads)
-
-### Backend Setup
-1. Clone the repository.
-2. Navigate to the `backend/` directory.
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Copy `.env.example` to `.env` and fill in required environment variables (MongoDB URI, Redis URL, Cloudinary credentials, etc).
-5. **Seed the database:**
-   - To add initial doctors and medicines, run:
-     ```bash
-     python seed.py
-     ```
-6. Start the backend server:
-   ```bash
-   python run.py
-   ```
-
-### Frontend Setup
-1. Navigate to the `Healthcare/` directory.
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Start the frontend:
-   ```bash
-   npm run dev
-   ```
-
-### WebSocket Usage
-- . WebSocket support for live updates and smooth Flow of Data
-
-### Cloudinary Integration
-- Media uploads (e.g., doctor profile images, reports) are stored securely in Cloudinary. Configure your Cloudinary credentials in the backend `.env` file.
-
-## Folder Structure
-- `backend/` — Python Flask API, models, controllers, routes, and database seeders.
-- `Healthcare/` — React frontend, components, assets, and styles.
-
-## Required Environment Variables
-- MongoDB URI
-- Redis URL
-- Cloudinary API Key, Secret, and Cloud Name
-- (See `.env.example` in `backend/` for all required variables)
-
-## Seeding Doctors and Medicines
-- Use `backend/seed.py` to populate the database with initial doctor and medicine data.
-
-## License
-MIT
+**VitalEase** is an  gamified mental-wellness platform built with **React + Vite** and **Flask + MongoDB**. It combines calm interactive 2D/3D therapeutic worlds, AI-guided reflection rooms, and a patient/admin healthcare portal.
 
 ---
 
-**Contributions are welcome!**
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 18, Vite 6, Tailwind CSS 3, Three.js, Framer Motion, Zustand, Axios, Socket.IO Client |
+| **Backend** | Python, Flask 3, Flask-RESTful, Flask-JWT-Extended, Flask-SocketIO, MongoEngine, PyMongo |
+| **AI & Voice** | Groq API (`openai/gpt-oss-20b`), Google Gemini (`gemini-2.5-flash` fallback), `edge-tts` (Indian English neural voices) |
+| **Storage & Cache** | MongoDB, Redis (optional — falls back to in-memory cache), Cloudinary |
+
+---
+
+## Project Structure
+
+```text
+Health-Care-App/
+├── Healthcare/                 # React + Vite frontend (port 5173)
+│   ├── public/                 # Static sprites, 3D room assets, & landing images
+│   └── src/
+│       ├── components/
+│       │   ├── Auth/           # Login, Signup, & post-login Check-In form
+│       │   ├── Dashboard/      # User dashboard, Mental Health, Games, Leaderboard, Profile
+│       │   ├── Admin/          # Admin login & management dashboard
+│       │   ├── ReframeGame/    # Reframe Castle 2D/3D world, NPCs, Horse/Bazaar, Magical Radio
+│       │   ├── GrowingTree/    # 3D Growing Tree wellness game
+│       │   ├── ThoughtBattleGame.jsx / Game/
+│       │   ├── EmotionQuest/
+│       │   └── LifeQuest/      # Includes animated Meditative Breathing modal
+│       ├── services/           # Axios client (`api.js`, `reframeApi.js`, `socket.js`)
+│       ├── store/              # Zustand game & quest stores
+│       └── App.jsx             # Router & protected route wrappers
+│
+└── backend/                    # Flask API server (port 5000)
+    ├── run.py                  # App entrypoint (Socket.IO + Flask)
+    ├── seed.py                 # Seeds initial doctors & medicines
+    ├── create_admin.py         # Creates an admin account
+    ├── requirements.txt        # Python dependencies
+    └── app/
+        ├── __init__.py         # Flask app factory, DB/CORS/JWT init, blueprint registration
+        ├── models/             # MongoEngine schemas (User, Doctor, Medicine, Appointment, Order, etc.)
+        ├── controllers/        # Business logic for auth, profile, doctors, medicines, orders, stats
+        ├── routes/             # REST & Socket.IO blueprints (`/api/*`)
+        ├── reframe_game/       # Reframe Castle endpoints, Mira (receptionist), & `edge-tts` `/speak`
+        ├── agents/             # Standalone NPC AI agents (`affirmation_room`, `king_of_anger`, `temple_monk`)
+        └── services/           # Tree task generator, Gemini helper, & Faster-Whisper transcription
+```
+
+---
+
+## Quick Start
+
+### 1. Prerequisites
+- **Node.js** 18+ and `npm`
+- **Python** 3.10+
+- **MongoDB** (local instance or MongoDB Atlas URI)
+- **Redis** *(optional — the backend automatically falls back to an in-memory cache if Redis is not running)*
+
+### 2. Backend Setup (`backend/`)
+
+```bash
+cd backend
+python -m venv venv
+
+# Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+Create `backend/.env` (use `backend/.env.example` as a reference):
+
+```env
+FLASK_APP=run.py
+FLASK_ENV=development
+DEBUG=True
+
+JWT_SECRET_KEY=your_jwt_secret_key_here
+MONGO_URI=mongodb://localhost:27017/health_care
+
+# Required for AI agents (Reframe Castle mentors, Radio, Growing Tree)
+GROQ_API_KEY=your_groq_api_key
+GEMINI_API_KEY=your_gemini_api_key
+
+# Optional (media uploads)
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+```
+
+Install `edge-tts` if not already present in your environment (used for fast Indian English voices without an extra API key):
+
+```bash
+pip install edge-tts
+```
+
+Seed initial data and start the API server:
+
+```bash
+python seed.py
+python run.py
+```
+
+The backend runs on `http://localhost:5000`.
+
+### 3. Frontend Setup (`Healthcare/`)
+
+```bash
+cd Healthcare
+npm install
+npm run dev
+```
+
+Vite runs on `http://localhost:5173` and automatically proxies `/api/*` requests to `http://localhost:5000` (configured in `Healthcare/vite.config.js`).
+
+For a production build:
+
+```bash
+# If Node hits heap limits during Vite bundling:
+NODE_OPTIONS="--max-old-space-size=4096" npm run build
+```
+
+---
+
+## Key Backend API Modules
+
+| Blueprint | Prefix | Purpose |
+| :--- | :--- | :--- |
+| `auth` | `/api/auth` | User registration & JWT login |
+| `profile` | `/api/profile` | Personal info, medical history, & password updates |
+| `doctors` / `appointments` | `/api/doctors`, `/api/appointments` | Doctor listings, slots, & booking |
+| `medicine` / `cart` / `order` | `/api/medicines`, `/api/cart`, `/api/orders` | Pharmacy catalog, cart, & orders |
+| `admin` | `/api/admin` | Admin login & management endpoints |
+| `game` / `player_stats` | `/api/game`, `/api/stats` | Scores, achievements, & leaderboard |
+| `growing_tree` | `/api/growing-tree` | Daily gentle tasks, watering, & Whisper voice transcription |
+| `reframe_game` | `/api/reframe-game` | CBT reframing, Mira receptionist, & `edge-tts` `/speak` synthesis |
+| `affirmation_room` | `/api/affirmation-room` | Room 103 Saint — positive affirmations |
+| `king_of_anger` | `/api/king-of-anger` | Royal Lounge King of Anger (BETA) — anger-control steps |
+| `temple_monk` | `/api/temple-monk` | Temple Monk — calming guidance & temple-etiquette guardrails |
+| `radio` | `/api/radio` | AI mood-to-music curator for the Palace Suite Magical Radio |
+
+---
+
+## Voice & AI Architecture Notes
+
+- **Text-to-Speech (`/api/reframe-game/speak`)**: Uses `edge-tts` with in-memory caching and startup pre-warming for Indian English voices:
+  - `narrator`: `en-IN-NeerjaExpressiveNeural`
+  - `saint`, `king`, `monk`: `en-IN-PrabhatNeural` (distinct pitch/rate per character)
+  - Falls back cleanly to browser `speechSynthesis` if the TTS endpoint is unreachable.
+- **Standalone NPC Agents**: Each major AI mentor (`affirmation_room`, `king_of_anger`, `temple_monk`) lives in its own package under `backend/app/agents/` with its own prompt, guardrails, offline fallback responses, and blueprint route so contributors can modify or test each agent independently.
+- **Crisis Safety**: User-facing AI agents and the Magical Radio check for crisis/self-harm keywords and route users to real 24/7 helplines (such as **Tele-MANAS: 14416** in India and **988** in the US/Canada).
+
+---
+
+## Contributing
+
+1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
+2. Keep frontend and backend changes modular (e.g., place new NPC agents in their own `backend/app/agents/<agent_name>/` package).
+3. Verify before opening a PR:
+   - Backend: `python -m compileall -q backend/app backend/run.py`
+   - Frontend: `npm run build` inside `Healthcare/`
+4. Never commit `.env` files, API keys, or database credentials.
+
+---
+
+## License
+
+MIT
