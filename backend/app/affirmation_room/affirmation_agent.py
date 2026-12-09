@@ -234,7 +234,7 @@ The person shared: "{player_statement}"
 """
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
-                model="gemini-2.0-flash",
+                model="gemini-2.5-flash",
                 contents=fallback_prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
