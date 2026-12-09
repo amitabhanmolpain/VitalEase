@@ -199,6 +199,7 @@ const ReframeGame = ({ onExit }) => {
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
+  const roomTransitioningRef = useRef(false);
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
@@ -2441,19 +2442,19 @@ const ReframeGame = ({ onExit }) => {
     return false;
   };
 
-  // Check if player entered a lobby room doorway (Room 101/102/103/Lounge/Admin)
+  // Check if player entered a lobby room doorway (exact non-overlapping archway hitboxes)
   const checkLobbyDoorEncounter = (x, y) => {
     if (currentRoom !== 'lobby') return null;
 
-    // Left side door triggers (when hitting the left boundary)
-    if (x <= 220) {
-      if (y < 380) return 'catastrophizing';
-      return 'black_and_white';
+    // Left hallway doors: ADMIN (upper left) and LOUNGE (lower left)
+    if (x <= 224) {
+      if (y >= 285 && y <= 415) return 'catastrophizing';
+      if (y >= 440 && y <= 540) return 'black_and_white';
     }
-    // Right side door triggers (when hitting the right boundary)
-    if (x >= 580) {
-      if (y < 380) return 'mind_reading';
-      return 'overgeneralization';
+    // Right hallway doors: ROOM 101 (upper right) and ROOM 103 (lower right)
+    if (x >= 576) {
+      if (y >= 285 && y <= 415) return 'mind_reading';
+      if (y >= 440 && y <= 540) return 'overgeneralization';
     }
 
     return null;
@@ -2462,11 +2463,13 @@ const ReframeGame = ({ onExit }) => {
   // Top-down World Render Game Loop
   useEffect(() => {
     if (stage !== 'select' || !canvasRef.current) return;
+    roomTransitioningRef.current = false;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     lastTime.current = 0;
 
     const gameLoop = (timestamp) => {
+      if (roomTransitioningRef.current) return;
       if (!lastTime.current) lastTime.current = timestamp;
       const dt = Math.min((timestamp - lastTime.current) / 1000, 0.1);
       lastTime.current = timestamp;
@@ -2656,12 +2659,12 @@ const ReframeGame = ({ onExit }) => {
             };
           } else if (player.current.x <= 78) {
             // Only enter inside AFTER completing the full stair & veranda walk to X <= 78
+            roomTransitioningRef.current = true;
+            cancelAnimationFrame(animationFrameId.current);
             outsideAutoWalkRef.current = null;
             setCurrentRoom('lobby');
             player.current.x = 420;
             player.current.y = 150;
-            cancelAnimationFrame(animationFrameId.current);
-            animationFrameId.current = requestAnimationFrame(gameLoop);
             return;
           }
         }
@@ -2692,6 +2695,8 @@ const ReframeGame = ({ onExit }) => {
         // Check if player entered one of the lobby doors (leads to a private themed room)
         const enteredRoomType = checkLobbyDoorEncounter(player.current.x, player.current.y);
         if (enteredRoomType) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setSelectedType(enteredRoomType);
           setCurrentRoom('distortion_room');
           if (enteredRoomType === 'catastrophizing') {
@@ -2734,14 +2739,14 @@ const ReframeGame = ({ onExit }) => {
             setDistortionIsCrisis(false);
             setDistortionIsListening(false);
           }
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
 
         // Stepped onto the Lobby exit back to Rooftop door (centered at X=420, Y=130)
         // Trigger transition if Y is inside the doorway (< 135) and X is within the door [380, 460]
         if (player.current.y <= 135 && player.current.x >= 380 && player.current.x <= 460) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('rooftop');
           player.current.x = 86;
           player.current.y = 368;
@@ -2754,8 +2759,6 @@ const ReframeGame = ({ onExit }) => {
               { x: 245, y: 462, stairs: true },
             ],
           };
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
 
@@ -2767,6 +2770,8 @@ const ReframeGame = ({ onExit }) => {
         if ((nearLobbyExit && consumeF) || (player.current.y >= 522 && player.current.x >= 360 && player.current.x <= 480)) {
           keysPressed.current['f'] = false;
           queuedActionKeyRef.current = null;
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('outside');
           player.current.x = 400;
           player.current.y = 368;
@@ -2775,8 +2780,6 @@ const ReframeGame = ({ onExit }) => {
             wpIndex: 0,
             waypoints: [{ x: 400, y: 422, stairs: true }],
           };
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'distortion_room') {
@@ -2787,17 +2790,17 @@ const ReframeGame = ({ onExit }) => {
           : (player.current.y <= 160 && player.current.x >= 140 && player.current.x <= 240);
 
         if (isExiting) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           stopParlerAudio();
           hasTriggeredKingDialogueRef.current = false;
           setDistortionDialogueOpen(false);
           setCurrentRoom('lobby');
-          // Spawn player right in front of the door they just came out of (safely inside walkable bounds)
-          if (selectedType === 'catastrophizing') { player.current.x = 240; player.current.y = 300; }
-          else if (selectedType === 'black_and_white') { player.current.x = 240; player.current.y = 470; }
-          else if (selectedType === 'mind_reading') { player.current.x = 560; player.current.y = 300; }
-          else if (selectedType === 'overgeneralization') { player.current.x = 560; player.current.y = 470; }
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
+          // Spawn player right in front of the exact door they just exited (safely away from trigger line)
+          if (selectedType === 'catastrophizing') { player.current.x = 250; player.current.y = 345; }
+          else if (selectedType === 'black_and_white') { player.current.x = 250; player.current.y = 490; }
+          else if (selectedType === 'mind_reading') { player.current.x = 550; player.current.y = 345; }
+          else if (selectedType === 'overgeneralization') { player.current.x = 550; player.current.y = 490; }
           return;
         }
 
@@ -2813,12 +2816,12 @@ const ReframeGame = ({ onExit }) => {
           if (nearArmoryDoor && consumeEArmory) {
             keysPressed.current['e'] = false;
             queuedActionKeyRef.current = null;
+            roomTransitioningRef.current = true;
+            cancelAnimationFrame(animationFrameId.current);
             setDistortionDialogueOpen(false);
             setCurrentRoom('black_armory');
             player.current.x = 400;
             player.current.y = 518;
-            cancelAnimationFrame(animationFrameId.current);
-            animationFrameId.current = requestAnimationFrame(gameLoop);
             return;
           }
         }
@@ -2875,12 +2878,12 @@ const ReframeGame = ({ onExit }) => {
         if ((nearArmoryExit && consumeFArmory) || (player.current.y >= 546 && player.current.x >= 345 && player.current.x <= 455)) {
           keysPressed.current['f'] = false;
           queuedActionKeyRef.current = null;
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setSelectedType('black_and_white');
           setCurrentRoom('distortion_room');
           player.current.x = 610;
           player.current.y = 192;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'outside') {
@@ -2935,35 +2938,35 @@ const ReframeGame = ({ onExit }) => {
 
         // Fallback direct walk-in for Hotel Lobby golden double doors (X: [345, 455], Y <= 385)
         if (!outsideAutoWalkRef.current && player.current.y <= 385 && player.current.x >= 345 && player.current.x <= 455) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           outsideAutoWalkRef.current = null;
           setCurrentRoom('lobby');
           player.current.x = 420;
           player.current.y = 480;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
 
         // Enters Left Wing palace building at the top of Left Wing stairs (X <= 54, Y: [370, 405])
         if (!outsideAutoWalkRef.current && player.current.x <= 54 && player.current.y >= 370 && player.current.y <= 405) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           outsideAutoWalkRef.current = null;
           setCurrentRoom('left_wing');
           player.current.x = 400;
           player.current.y = 480;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           triggerPlayerRoomSpeech("Looks like no one is here");
           return;
         }
 
         // Enters Temple cleanly via the raised mandapa porch doorway (X >= 624, Y: [325, 380])
         if (!outsideAutoWalkRef.current && player.current.x >= 624 && player.current.y >= 325 && player.current.y <= 380) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           outsideAutoWalkRef.current = null;
           setCurrentRoom('temple_floor_1');
           player.current.x = 400;
           player.current.y = 475;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
 
@@ -2977,11 +2980,11 @@ const ReframeGame = ({ onExit }) => {
       } else if (currentRoom === 'left_wing') {
         // Left Door to Palace Suite Bedroom (left wall X <= 175, Y: [430, 490])
         if (player.current.x <= 175 && player.current.y >= 430 && player.current.y <= 490) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('left_wing_floor_2');
           player.current.x = 400;
           player.current.y = 480;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           // Radio greets the player immediately on entering the Palace Suite
           hasTriggeredRadioSpeech.current = false;
           setActiveChannel(null);  // reset any prior channel (never autoplay)
@@ -2994,11 +2997,11 @@ const ReframeGame = ({ onExit }) => {
 
         // Right Door to Royal Library (right wall X >= 625, Y: [430, 490])
         if (player.current.x >= 625 && player.current.y >= 430 && player.current.y <= 490) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('left_wing_floor_3');
           player.current.x = 400;
           player.current.y = 480;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           triggerPlayerRoomSpeech("Looks like no one is here");
           return;
         }
@@ -3011,6 +3014,8 @@ const ReframeGame = ({ onExit }) => {
         if ((nearLeftWingExit && consumeFLeft) || (player.current.y >= 522 && player.current.x >= 340 && player.current.x <= 460)) {
           keysPressed.current['f'] = false;
           queuedActionKeyRef.current = null;
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('outside');
           player.current.x = 48;
           player.current.y = 382;
@@ -3022,8 +3027,6 @@ const ReframeGame = ({ onExit }) => {
               { x: 112, y: 454 },
             ],
           };
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'left_wing_floor_2') {
@@ -3041,6 +3044,8 @@ const ReframeGame = ({ onExit }) => {
 
         // Exit back to Left Wing Lobby (bottom center X: [350, 450], Y > 510)
         if (player.current.y > 510 && player.current.x >= 350 && player.current.x <= 450) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('left_wing');
           setRadioDialogueOpen(false);
           setActiveChannel(null);  // stop music when leaving
@@ -3049,19 +3054,17 @@ const ReframeGame = ({ onExit }) => {
           // Spawn in front of the Palace Suite door in Left Wing Lobby
           player.current.x = 200;
           player.current.y = 460;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'left_wing_floor_3') {
         // Exit back to Left Wing Lobby (bottom center X: [350, 450], Y > 510)
         if (player.current.y > 510 && player.current.x >= 350 && player.current.x <= 450) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('left_wing');
           // Spawn in front of the Library door in Left Wing Lobby (safely on the floor)
           player.current.x = 600;
           player.current.y = 460;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'temple_floor_1') {
@@ -3086,6 +3089,8 @@ const ReframeGame = ({ onExit }) => {
         if ((nearTempleExit && consumeFTemple) || (player.current.y >= 522 && player.current.x >= 340 && player.current.x <= 460)) {
           keysPressed.current['f'] = false;
           queuedActionKeyRef.current = null;
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setMonkDialogueOpen(false);
           setMonkSpeaking(false);
           hasTriggeredMonkSpeech.current = false;
@@ -3102,19 +3107,17 @@ const ReframeGame = ({ onExit }) => {
               { x: 495, y: 416 },
             ],
           };
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
 
         // Stepped onto stairs to Floor 2 (bottom left X: [100, 190], Y >= 502)
         if (player.current.y >= 502 && player.current.x >= 100 && player.current.x <= 190) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('temple_floor_2');
           // Spawn player on Floor 2 at the top of the stone stairs (safely on the walkway)
           player.current.x = 450;
           player.current.y = 472;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       } else if (currentRoom === 'temple_floor_2') {
@@ -3134,13 +3137,13 @@ const ReframeGame = ({ onExit }) => {
 
         // Stepped onto stairs to Floor 1 (bottom center X: [350, 550], Y >= 502)
         if (player.current.y >= 502 && player.current.x >= 350 && player.current.x <= 550) {
+          roomTransitioningRef.current = true;
+          cancelAnimationFrame(animationFrameId.current);
           setCurrentRoom('temple_floor_1');
           hasTriggeredFloor2Breathing.current = false; // Reset trigger on room change
           // Spawn player at bottom-left stairs landing on Floor 1
           player.current.x = 140;
           player.current.y = 470;
-          cancelAnimationFrame(animationFrameId.current);
-          animationFrameId.current = requestAnimationFrame(gameLoop);
           return;
         }
       }
@@ -5539,7 +5542,7 @@ const ReframeGame = ({ onExit }) => {
       } else if (currentRoom === 'distortion_room') {
         // Dedicated private themed room visualization from Nano Banana
         const themedRoomBg = roomBgImagesRef.current[selectedType];
-        if (themedRoomBg && roomBgsLoaded) {
+        if (themedRoomBg && themedRoomBg.complete && themedRoomBg.naturalWidth > 0) {
           // Draw crisp downsampled high-detail custom room background
           ctx.save();
           ctx.imageSmoothingEnabled = true;
@@ -6229,7 +6232,15 @@ const ReframeGame = ({ onExit }) => {
                               ? "TEMPLE FLOOR 2"
                               : currentRoom === 'black_armory'
                                 ? "WAR ARMORY ARENA"
-                                : "REFLECTION ROOM"}
+                                : selectedType === 'catastrophizing'
+                                  ? "ADMIN SUITE"
+                                  : selectedType === 'black_and_white'
+                                    ? "ROYAL LOUNGE"
+                                    : selectedType === 'mind_reading'
+                                      ? "ROOM 101"
+                                      : selectedType === 'overgeneralization'
+                                        ? "ROOM 103"
+                                        : "REFLECTION ROOM"}
             </span>
           </div>
         </div>
