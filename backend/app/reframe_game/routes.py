@@ -205,7 +205,7 @@ model_loading = False
 _TTS_CACHE = {}
 _TTS_GEN_LOCK = threading.Lock()
 
-KING_GREETING_TEXT = "I am the King of Anger. What is bothering you?"
+KING_GREETING_TEXT = "I am the King of Anger. What is bothering you, my child? I am currently in BETA and can share simple ways to control anger. In later development stages, I can help you even more."
 KING_GREETING_DESC = "A proud, arrogant, commanding Indian male king speaks loudly and imperiously with a deep resonant voice, sharp confident cadence, very clear audio, and zero background noise."
 SAINT_WISE_INDIAN_DESC = "A wise, calm, elderly Indian man sage speaks warmly and slowly with a deep, reassuring Indian English accent, gentle compassion, very clear studio audio, and zero background noise."
 

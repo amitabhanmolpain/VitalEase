@@ -2889,7 +2889,7 @@ const ReframeGame = ({ onExit }) => {
             setDistortionDialogueOpen(false);
             setDistortionSessionActive(false);
             setDistortionSpeaker("King of Anger");
-            setDistortionSubtitle("I am the King of Anger. What is bothering you?");
+            setDistortionSubtitle("I am the King of Anger. What is bothering you, my child? I am currently in BETA and can share simple ways to control anger. In later development stages, I can help you even more.");
             setDistortionInputPlaceholder("Tell the King what is bothering you...");
             setDistortionIsLoading(false);
             setDistortionAcknowledgment("");
@@ -2995,7 +2995,7 @@ const ReframeGame = ({ onExit }) => {
           if (inThroneAudienceSpot) {
             if (!hasTriggeredKingDialogueRef.current) {
               hasTriggeredKingDialogueRef.current = true;
-              const kingGreeting = "I am the King of Anger. What is bothering you?";
+              const kingGreeting = "I am the King of Anger. What is bothering you, my child? I am currently in BETA and can share simple ways to control anger. In later development stages, I can help you even more.";
               setDistortionSpeaker("King of Anger");
               setDistortionSubtitle(kingGreeting);
               setDistortionSessionActive(false);
@@ -6155,7 +6155,7 @@ const ReframeGame = ({ onExit }) => {
     // 2. Kick off the fast Saint affirmation API immediately in parallel while the player speaks
     const isKingRoom = selectedType === 'black_and_white';
     const guideName = isKingRoom ? "King of Anger" : "Saint";
-    const aiPromise = reframeAPI.respondAffirmation(typedText)
+    const aiPromise = reframeAPI.respondAffirmation(typedText, "", isKingRoom ? 'king' : 'saint')
       .then((res) => {
         // Pre-warm Saint or King edge-tts audio in backend cache while the player is still speaking!
         if (res) {
@@ -6753,8 +6753,13 @@ const ReframeGame = ({ onExit }) => {
             {/* Header with Name, Role, Speaker and Leave button */}
             <div className="flex justify-between items-start border-b-2 border-amber-500/20 pb-2">
               <div>
-                <h4 className="font-bold text-lg font-pixel-body text-amber-400">
-                  {distortionSpeaker}
+                <h4 className="font-bold text-lg font-pixel-body text-amber-400 flex items-center gap-2">
+                  <span>{distortionSpeaker}</span>
+                  {distortionSpeaker === 'King of Anger' && (
+                    <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-amber-500/20 border border-amber-400 text-amber-300">
+                      BETA
+                    </span>
+                  )}
                 </h4>
                 <span className="text-[10px] text-amber-300/80 font-pixel-body">
                   {distortionSpeaker === 'King of Anger'
@@ -6769,7 +6774,7 @@ const ReframeGame = ({ onExit }) => {
                   onClick={() => {
                     playRetroClickSound();
                     const line = distortionSubtitle || (selectedType === 'black_and_white'
-                      ? "I am the King of Anger. What is bothering you?"
+                      ? "I am the King of Anger. What is bothering you, my child? I am currently in BETA and can share simple ways to control anger. In later development stages, I can help you even more."
                       : "Whatever you carry, you can set it down here. Shall we look at it together?");
                     speakWithParlerTTS(line, selectedType === 'black_and_white');
                   }}
@@ -6828,7 +6833,7 @@ const ReframeGame = ({ onExit }) => {
                 <>
                   <p className="text-sm font-semibold leading-relaxed font-pixel-body text-amber-100">
                     "{distortionSubtitle || (selectedType === 'black_and_white'
-                      ? "I am the King of Anger. What is bothering you?"
+                      ? "I am the King of Anger. What is bothering you, my child? I am currently in BETA and can share simple ways to control anger. In later development stages, I can help you even more."
                       : "Whatever you carry, you can set it down here. Shall we look at it together?")}"
                   </p>
                   {(monkSpeaking || playerSpeaking) && (
@@ -6839,25 +6844,29 @@ const ReframeGame = ({ onExit }) => {
                 </>
               )}
 
-              {/* Styled Grounded Affirmation Details Panel */}
+              {/* Styled Grounded Affirmation / King Anger-Control Details Panel */}
               {!distortionIsLoading && !distortionIsCrisis && distortionAcknowledgment && (distortionSpeaker === 'Saint' || distortionSpeaker === 'King of Anger') && (
                 <div className="mt-3 pt-3 border-t border-amber-500/20 text-[10px] font-pixel-body space-y-2">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                      <span className="text-amber-400 font-bold uppercase tracking-wider">1. Heard &amp; Understood</span>
+                      <span className="text-amber-400 font-bold uppercase tracking-wider">
+                        {distortionSpeaker === 'King of Anger' ? '1. Your Anger, Heard' : '1. Heard & Understood'}
+                      </span>
                       <span className="text-amber-200/90 leading-normal">{distortionAcknowledgment}</span>
                     </div>
                     <div className="bg-[#451414]/30 border border-amber-500/20 p-2 flex flex-col gap-1 rounded-none">
-                      <span className="text-teal-400 font-bold uppercase tracking-wider">2. Gentle Reframe</span>
+                      <span className="text-teal-400 font-bold uppercase tracking-wider">
+                        {distortionSpeaker === 'King of Anger' ? '2. Royal Wisdom' : '2. Gentle Reframe'}
+                      </span>
                       <span className="text-teal-200/90 leading-normal">{distortionValidation}</span>
                     </div>
                   </div>
 
-                  {/* Personal Positive Affirmations (click any to hear the Saint speak it aloud) */}
+                  {/* Personal Positive Affirmations / Ways to Control Anger (click any to hear spoken aloud) */}
                   <div className="bg-[#1b2e24]/50 border border-emerald-500/40 p-2.5 flex flex-col gap-1.5 rounded-none">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-emerald-400 font-bold uppercase tracking-wider">
-                        3. Your Positive Affirmations
+                        {distortionSpeaker === 'King of Anger' ? '3. Ways to Control Your Anger (BETA)' : '3. Your Positive Affirmations'}
                       </span>
                       {distortionBreathCue && (
                         <span className="text-[9px] text-amber-300/90 italic">
@@ -6868,7 +6877,9 @@ const ReframeGame = ({ onExit }) => {
                     {distortionAffirmations.length > 0 ? (
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                         {distortionAffirmations.map((aff, idx) => {
-                          const pillLabels = ['Self-Compassion', 'Inner Strength', 'Forward Courage'];
+                          const pillLabels = distortionSpeaker === 'King of Anger'
+                            ? ['Cool the Fire', 'Pause the Mind', 'Wise Action']
+                            : ['Self-Compassion', 'Inner Strength', 'Forward Courage'];
                           return (
                             <button
                               key={idx}
@@ -6877,11 +6888,11 @@ const ReframeGame = ({ onExit }) => {
                                 playRetroClickSound();
                                 speakWithParlerTTS(aff, selectedType === 'black_and_white');
                               }}
-                              title="Click to hear this affirmation spoken aloud"
+                              title="Click to hear this spoken aloud"
                               className="text-left bg-[#0f1f18]/80 hover:bg-[#163326] border border-emerald-500/35 hover:border-emerald-400 p-2 flex flex-col gap-1 transition cursor-pointer"
                             >
                               <span className="flex items-center justify-between text-[9px] text-emerald-300/90 font-bold uppercase tracking-wider">
-                                <span>{pillLabels[idx] || `Affirmation ${idx + 1}`}</span>
+                                <span>{pillLabels[idx] || `Step ${idx + 1}`}</span>
                                 <span aria-hidden="true">🔊</span>
                               </span>
                               <span className="text-emerald-100 font-semibold leading-snug">"{aff}"</span>

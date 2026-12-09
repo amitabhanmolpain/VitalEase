@@ -24,8 +24,8 @@ export const reframeAPI = {
     return response.data;
   },
 
-  respondAffirmation: async (player_statement, session_id = "") => {
-    const response = await apiClient.post('/affirmation-room/respond', { player_statement, session_id });
+  respondAffirmation: async (player_statement, session_id = "", persona = "saint") => {
+    const response = await apiClient.post('/affirmation-room/respond', { player_statement, session_id, persona });
     return response.data;
   },
 
