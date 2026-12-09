@@ -43,7 +43,7 @@ const MAGICAL_RADIO_SPRITE = "/magical_radio.png";
 const ROOM_BACKGROUNDS = {
   catastrophizing: "/models/room_indian_catastrophizing.png",
   black_and_white: "/models/bw_room/bw_clean_bg.png?v=5",
-  mind_reading: "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784957896/reframe_game/reframe_game/room_indian_mind_reading.jpg",
+  mind_reading: "/models/mind_room/room_101_clean_bg.png?v=1",
   overgeneralization: "/models/overgen_room/room_103_clean_bg.png?v=2"
 };
 
@@ -235,6 +235,7 @@ const ReframeGame = ({ onExit }) => {
   const overgenFlamesRef = useRef([]);
   const overgenSmokeRef = useRef([]);
   const overgenScholarsRef = useRef({ left: [], right: [] });
+  const mindRoomEyesRef = useRef({});
 
   const outsideBgRef = useRef(null);
   const outsideSceneLayersRef = useRef(null);
@@ -1508,6 +1509,14 @@ const ReframeGame = ({ onExit }) => {
         return img;
       }),
     };
+    const eyeKeys = ['eye_left', 'eye_right', 'eye_half', 'eye_closed', 'eye_green_left', 'eye_green_right'];
+    const loadedEyes = {};
+    eyeKeys.forEach((k) => {
+      const img = new Image();
+      img.src = `/models/mind_room/${k}.png?v=1`;
+      loadedEyes[k] = img;
+    });
+    mindRoomEyesRef.current = loadedEyes;
 
     // Load Temple Floor 2 native clean background + swinging hanging brass lantern
     const temple2Img = new Image();
@@ -3038,20 +3047,16 @@ const ReframeGame = ({ onExit }) => {
             setDistortionDialogueOpen(false);
             stopParlerAudio();
           }
-        } else {
+        } else if (selectedType === 'overgeneralization') {
           const npcDist = Math.hypot(player.current.x - 400, player.current.y - 200);
           if (npcDist < 24) {
             cancelAnimationFrame(animationFrameId.current);
             keysPressed.current = {};
-            if (selectedType === 'overgeneralization') {
-              setDistortionDialogueOpen(true);
-              if (!monkSpeakingRef.current) {
-                speakWithParlerTTS("Whatever you carry, you can set it down here. Shall we look at it together?", false);
-              }
-              animationFrameId.current = requestAnimationFrame(gameLoop);
-            } else {
-              handleStartGame(selectedType);
+            setDistortionDialogueOpen(true);
+            if (!monkSpeakingRef.current) {
+              speakWithParlerTTS("Whatever you carry, you can set it down here. Shall we look at it together?", false);
             }
+            animationFrameId.current = requestAnimationFrame(gameLoop);
             return;
           }
         }
@@ -4739,18 +4744,48 @@ const ReframeGame = ({ onExit }) => {
             ctx.fill();
           });
 
-          // Delicate translucent incense wisps rising gently from center burner (fades cleanly below mantel clock)
+          // 2b. Calm, dreamy curling incense smoke ribbons & gentle aromatic puffs rising from center brass burner
           ctx.globalCompositeOperation = 'source-over';
-          for (let w = 0; w < 4; w++) {
-            const p = (t * 0.34 + w * 0.25) % 1;
-            const wx = 400 + Math.sin(t * 2.2 + w * 1.7 + p * 3.2) * (1.8 + p * 2.4);
-            const wy = 352 - p * 22;
-            const radius = 1.6 + p * 3.2;
-            const alpha = Math.sin(p * Math.PI) * 0.22;
-            ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
+          for (let ribbon = 0; ribbon < 2; ribbon++) {
+            ctx.save();
+            ctx.strokeStyle = ribbon === 0 ? 'rgba(241, 245, 249, 0.24)' : 'rgba(226, 232, 240, 0.16)';
+            ctx.lineWidth = ribbon === 0 ? 1.8 : 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            for (let s = 0; s <= 12; s++) {
+              const f = s / 12;
+              const rx = 400 + Math.sin(t * 1.45 + ribbon * 2.1 + f * 4.2) * (1.6 + f * 5.2);
+              const ry = 353 - f * 34;
+              if (s === 0) ctx.moveTo(rx, ry);
+              else ctx.lineTo(rx, ry);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+          for (let w = 0; w < 7; w++) {
+            const p = (t * 0.26 + w * (1 / 7)) % 1;
+            const wx = 400 + Math.sin(t * 1.6 + w * 1.3 + p * 3.8) * (2.0 + p * 7.5);
+            const wy = 352 - p * 36;
+            const radius = 2.0 + p * 5.6;
+            const alpha = Math.sin(p * Math.PI) * 0.20;
+            const puffGrad = ctx.createRadialGradient(wx, wy, 0.4, wx, wy, radius);
+            puffGrad.addColorStop(0, `rgba(248, 250, 252, ${alpha.toFixed(3)})`);
+            puffGrad.addColorStop(1, 'rgba(248, 250, 252, 0)');
+            ctx.fillStyle = puffGrad;
             ctx.beginPath();
             ctx.arc(wx, wy, radius, 0, Math.PI * 2);
             ctx.fill();
+          }
+
+          // 2d. Calm ambient sanctuary dust motes drifting softly across Room 103
+          ctx.globalCompositeOperation = 'lighter';
+          for (let dm = 0; dm < 10; dm++) {
+            const dp = (t * 0.09 + dm * 0.13) % 1;
+            const dmx = 190 + ((dm * 53) % 420) + Math.sin(t * 0.8 + dm) * 8;
+            const dmy = 445 - dp * 220;
+            const dmAlpha = Math.sin(dp * Math.PI) * 0.36;
+            ctx.fillStyle = `rgba(254, 243, 199, ${dmAlpha.toFixed(3)})`;
+            ctx.fillRect(Math.round(dmx), Math.round(dmy), 1.5, 1.5);
           }
           ctx.restore();
         }
@@ -4786,125 +4821,179 @@ const ReframeGame = ({ onExit }) => {
       };
 
       // Mystical living animations for Room 101 (Mind Reading Study):
-      // player-tracking & blinking wall eyes, breathing mandala aura, flickering violet oil lamps, enchanted scroll motes & starlit night window
+      // Nano Banana pixel-art player-tracking & blinking wall eyes, sacred rotating mandala rays,
+      // dancing violet oil-lamp flames, enchanted scroll quill & starlit night window
       const drawMindReadingRoomAnimations = (timeSec) => {
         const t = prefersReducedMotion ? 0 : timeSec;
         ctx.save();
 
-        // 1. Four painted mystical wall eyes subtly tracking the player & blinking periodically
+        // 1. Four authentic Nano Banana mystical wall eyes tracking the player (left/right) & blinking smoothly (half -> closed -> half)
+        const eyeImgs = mindRoomEyesRef.current || {};
         const wallEyes = [
-          { x: 288, y: 63, rx: 16, ry: 7.5, p: 0.0 },
-          { x: 288, y: 102, rx: 16, ry: 7.5, p: 0.12 },
-          { x: 512, y: 63, rx: 16, ry: 7.5, p: 0.05 },
-          { x: 512, y: 102, rx: 16, ry: 7.5, p: 0.18 },
+          { x: 288, y: 62, w: 56, h: 26, green: false, p: 0.0 },
+          { x: 288, y: 101, w: 56, h: 26, green: true, p: 0.14 },
+          { x: 512, y: 62, w: 56, h: 26, green: false, p: 0.06 },
+          { x: 512, y: 101, w: 56, h: 26, green: true, p: 0.20 },
         ];
         const px = player.current?.x ?? 400;
-        const py = player.current?.y ?? 350;
         wallEyes.forEach((eye) => {
-          const blinkCycle = (t + eye.p) % 4.8;
-          const isBlinking = !prefersReducedMotion && blinkCycle < 0.22;
-          if (isBlinking) {
-            const blinkAmt = Math.sin((blinkCycle / 0.22) * Math.PI);
+          const blinkCycle = (t + eye.p) % 4.6;
+          let key;
+          if (!prefersReducedMotion && blinkCycle < 0.08) {
+            key = 'eye_half';
+          } else if (!prefersReducedMotion && blinkCycle < 0.22) {
+            key = 'eye_closed';
+          } else if (!prefersReducedMotion && blinkCycle < 0.30) {
+            key = 'eye_half';
+          } else {
+            const lookLeft = px < eye.x;
+            if (eye.green) {
+              key = lookLeft ? 'eye_green_left' : 'eye_green_right';
+            } else {
+              key = lookLeft ? 'eye_left' : 'eye_right';
+            }
+          }
+          const img = eyeImgs[key];
+          if (img?.complete && img.naturalWidth > 0) {
             ctx.save();
-            ctx.fillStyle = `rgba(218, 185, 132, ${(0.88 * blinkAmt).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.ellipse(eye.x, eye.y, eye.rx, eye.ry * blinkAmt, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = `rgba(58, 38, 24, ${(0.75 * blinkAmt).toFixed(3)})`;
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.moveTo(eye.x - eye.rx + 2, eye.y);
-            ctx.lineTo(eye.x + eye.rx - 2, eye.y);
-            ctx.stroke();
-            ctx.restore();
-          } else if (!prefersReducedMotion) {
-            // Subtle mystical pupil gleam drifting gently toward player position
-            const dx = Math.max(-3.2, Math.min(3.2, (px - eye.x) * 0.01));
-            const dy = Math.max(-1.6, Math.min(1.6, (py - eye.y) * 0.008));
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            const glow = ctx.createRadialGradient(eye.x + dx, eye.y + dy, 0.5, eye.x + dx, eye.y + dy, 6.5);
-            glow.addColorStop(0, 'rgba(196, 181, 253, 0.34)');
-            glow.addColorStop(1, 'rgba(139, 92, 246, 0)');
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(eye.x + dx, eye.y + dy, 6.5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, Math.round(eye.x - eye.w / 2), Math.round(eye.y - eye.h / 2), eye.w, eye.h);
             ctx.restore();
           }
         });
 
-        // 2. Central ornate mandala soft sacred breathing aura
+        // 2. Central ornate mandala soft sacred breathing aura + slowly rotating subtle light rays
         ctx.globalCompositeOperation = 'lighter';
         const mandalaPulse = prefersReducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.4);
-        const mandalaHalo = ctx.createRadialGradient(400, 92, 4, 400, 92, 46 + mandalaPulse * 10);
-        mandalaHalo.addColorStop(0, `rgba(167, 243, 208, ${(0.12 + mandalaPulse * 0.08).toFixed(3)})`);
-        mandalaHalo.addColorStop(0.55, `rgba(168, 85, 247, ${(0.08 + mandalaPulse * 0.05).toFixed(3)})`);
+        const mandalaHalo = ctx.createRadialGradient(400, 92, 4, 400, 92, 48 + mandalaPulse * 11);
+        mandalaHalo.addColorStop(0, `rgba(167, 243, 208, ${(0.14 + mandalaPulse * 0.08).toFixed(3)})`);
+        mandalaHalo.addColorStop(0.55, `rgba(168, 85, 247, ${(0.09 + mandalaPulse * 0.06).toFixed(3)})`);
         mandalaHalo.addColorStop(1, 'rgba(168, 85, 247, 0)');
         ctx.fillStyle = mandalaHalo;
         ctx.beginPath();
-        ctx.arc(400, 92, 46 + mandalaPulse * 10, 0, Math.PI * 2);
+        ctx.arc(400, 92, 48 + mandalaPulse * 11, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3. Flickering violet mystical oil-lamp halos & rising purple ember sparks
+        if (!prefersReducedMotion) {
+          ctx.save();
+          ctx.translate(400, 92);
+          ctx.rotate(t * 0.14);
+          for (let r = 0; r < 8; r++) {
+            ctx.rotate(Math.PI / 4);
+            const rayGrad = ctx.createLinearGradient(8, 0, 52, 0);
+            rayGrad.addColorStop(0, `rgba(216, 180, 254, ${(0.09 + mandalaPulse * 0.05).toFixed(3)})`);
+            rayGrad.addColorStop(1, 'rgba(216, 180, 254, 0)');
+            ctx.fillStyle = rayGrad;
+            ctx.beginPath();
+            ctx.moveTo(8, -2);
+            ctx.lineTo(52, -5);
+            ctx.lineTo(52, 5);
+            ctx.lineTo(8, 2);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 3. Dancing violet mystical oil-lamp flames, purple halos & rising mystical ember sparks
         const violetLamps = [
-          { x: 108, y: 218, r: 22, p: 0.2 },
-          { x: 108, y: 338, r: 22, p: 1.4 },
-          { x: 325, y: 234, r: 20, p: 2.6 },
-          { x: 451, y: 232, r: 14, p: 0.9 },
-          { x: 567, y: 244, r: 22, p: 3.1 },
-          { x: 696, y: 170, r: 20, p: 1.8 },
-          { x: 696, y: 270, r: 22, p: 4.2 },
-          { x: 696, y: 348, r: 22, p: 2.1 },
-          { x: 279, y: 498, r: 22, p: 3.7 },
-          { x: 569, y: 498, r: 22, p: 0.6 },
-          { x: 696, y: 510, r: 20, p: 2.9 },
+          { x: 108, y: 218, r: 23, p: 0.2 },
+          { x: 108, y: 338, r: 23, p: 1.4 },
+          { x: 325, y: 234, r: 21, p: 2.6 },
+          { x: 451, y: 232, r: 15, p: 0.9 },
+          { x: 567, y: 244, r: 23, p: 3.1 },
+          { x: 696, y: 170, r: 21, p: 1.8 },
+          { x: 696, y: 270, r: 23, p: 4.2 },
+          { x: 696, y: 348, r: 23, p: 2.1 },
+          { x: 279, y: 498, r: 23, p: 3.7 },
+          { x: 569, y: 498, r: 23, p: 0.6 },
+          { x: 696, y: 510, r: 21, p: 2.9 },
         ];
         violetLamps.forEach((lp, idx) => {
-          const fl = prefersReducedMotion ? 1 : 0.86 + Math.sin(t * 7.4 + lp.p) * 0.14;
+          const fl = prefersReducedMotion ? 1 : 0.85 + Math.sin(t * 7.6 + lp.p) * 0.15;
+          const sway = prefersReducedMotion ? 0 : Math.sin(t * 8.4 + lp.p) * 1.1;
           const halo = ctx.createRadialGradient(lp.x, lp.y, 1.5, lp.x, lp.y, lp.r * fl);
-          halo.addColorStop(0, `rgba(232, 121, 249, ${(0.34 * fl).toFixed(3)})`);
-          halo.addColorStop(0.55, `rgba(168, 85, 247, ${(0.14 * fl).toFixed(3)})`);
+          halo.addColorStop(0, `rgba(232, 121, 249, ${(0.36 * fl).toFixed(3)})`);
+          halo.addColorStop(0.55, `rgba(168, 85, 247, ${(0.15 * fl).toFixed(3)})`);
           halo.addColorStop(1, 'rgba(139, 92, 246, 0)');
           ctx.fillStyle = halo;
           ctx.beginPath();
           ctx.arc(lp.x, lp.y, lp.r * fl, 0, Math.PI * 2);
           ctx.fill();
 
+          // Crisp dancing violet-white flame tip
+          drawFlameTeardrop(lp.x, lp.y + 2, 7.5 * fl, 2.5, sway, '#c026d3', 0.85);
+          drawFlameTeardrop(lp.x, lp.y + 1.4, 4.8 * fl, 1.4, sway * 0.7, '#fae8ff', 0.92);
+
           if (!prefersReducedMotion && idx % 2 === 0) {
             const sp = (t * 0.55 + lp.p * 0.35) % 1;
-            const sx = lp.x + Math.sin(t * 3.1 + lp.p) * 2.6;
-            const sy = lp.y - 4 - sp * 14;
-            ctx.fillStyle = `rgba(245, 208, 254, ${(Math.sin(sp * Math.PI) * 0.72).toFixed(3)})`;
+            const sx = lp.x + Math.sin(t * 3.1 + lp.p) * 2.8;
+            const sy = lp.y - 4 - sp * 16;
+            ctx.fillStyle = `rgba(245, 208, 254, ${(Math.sin(sp * Math.PI) * 0.75).toFixed(3)})`;
             ctx.fillRect(Math.round(sx), Math.round(sy), 1.5, 1.5);
           }
         });
 
-        // 4. Enchanted floating thought-motes rising gently above the central desk scroll & quill
+        // 4. Enchanted floating thought-motes & soft violet glow rising above the central desk scroll
         if (!prefersReducedMotion) {
-          for (let m = 0; m < 8; m++) {
-            const mp = (t * 0.24 + m * 0.125) % 1;
-            const mx = 365 + ((m * 17) % 75) + Math.sin(t * 1.6 + m) * 4;
-            const my = 248 - mp * 34;
-            const alpha = Math.sin(mp * Math.PI) * 0.55;
+          const scrollGlow = ctx.createRadialGradient(405, 232, 4, 405, 232, 34 + mandalaPulse * 6);
+          scrollGlow.addColorStop(0, `rgba(216, 180, 254, ${(0.12 + mandalaPulse * 0.06).toFixed(3)})`);
+          scrollGlow.addColorStop(1, 'rgba(216, 180, 254, 0)');
+          ctx.fillStyle = scrollGlow;
+          ctx.beginPath();
+          ctx.arc(405, 232, 34 + mandalaPulse * 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          for (let m = 0; m < 10; m++) {
+            const mp = (t * 0.24 + m * 0.1) % 1;
+            const mx = 362 + ((m * 19) % 82) + Math.sin(t * 1.6 + m) * 4.5;
+            const my = 248 - mp * 38;
+            const alpha = Math.sin(mp * Math.PI) * 0.6;
             ctx.fillStyle = m % 2 === 0
               ? `rgba(216, 180, 254, ${alpha.toFixed(3)})`
               : `rgba(254, 240, 138, ${alpha.toFixed(3)})`;
             ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
           }
 
-          // 5. Starlit right arched night window twinkling stars & soft moonlight sheen
+          // 5. Starlit right arched night window: twinkling stars, soft moonlight shaft & gentle shooting star
+          const moonBeam = ctx.createLinearGradient(652, 130, 610, 210);
+          moonBeam.addColorStop(0, 'rgba(186, 230, 253, 0.14)');
+          moonBeam.addColorStop(1, 'rgba(186, 230, 253, 0)');
+          ctx.fillStyle = moonBeam;
+          ctx.beginPath();
+          ctx.moveTo(626, 138);
+          ctx.lineTo(680, 138);
+          ctx.lineTo(652, 218);
+          ctx.lineTo(590, 218);
+          ctx.closePath();
+          ctx.fill();
+
           const windowStars = [
-            { x: 632, y: 88, p: 0.3 },
-            { x: 644, y: 108, p: 1.8 },
-            { x: 668, y: 94, p: 3.1 },
-            { x: 676, y: 118, p: 4.5 },
+            { x: 632, y: 86, p: 0.3 },
+            { x: 644, y: 106, p: 1.8 },
+            { x: 668, y: 92, p: 3.1 },
+            { x: 676, y: 116, p: 4.5 },
+            { x: 636, y: 122, p: 2.4 },
           ];
           windowStars.forEach((st) => {
-            const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.4 + st.p));
+            const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.6 + st.p));
             ctx.fillStyle = `rgba(224, 242, 254, ${tw.toFixed(3)})`;
             ctx.fillRect(st.x, st.y, 1.6, 1.6);
           });
+
+          // Occasional subtle shooting star across the night window pane
+          const shootPhase = t % 6.5;
+          if (shootPhase < 0.55) {
+            const sp = shootPhase / 0.55;
+            const sx = 674 - sp * 42;
+            const sy = 76 + sp * 28;
+            ctx.strokeStyle = `rgba(224, 242, 254, ${(Math.sin(sp * Math.PI) * 0.75).toFixed(3)})`;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + 8, sy - 5);
+            ctx.stroke();
+          }
         }
 
         ctx.restore();
@@ -7444,210 +7533,7 @@ const ReframeGame = ({ onExit }) => {
     );
   }
 
-  // Conversation/Battle Phase Render
-  return (
-    <div className="min-h-screen bg-slate-950 text-white font-poppins flex flex-col p-6 overflow-x-hidden relative">
-
-      {/* Dialogue Header */}
-      <div className="flex items-center justify-between mb-6 max-w-7xl mx-auto w-full z-10">
-        <button
-          onClick={handleReset}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-900 border-2 border-slate-700 hover:border-slate-500 rounded-none text-white font-pixel-body text-lg transition"
-        >
-          <ArrowLeft size={16} />
-          SELECT REFLECTION
-        </button>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 bg-slate-900 px-4 py-2 border-2 border-slate-700">
-            <span className="font-pixel-body text-xs text-slate-400 font-bold uppercase tracking-wider">
-              CHALLENGE INTENSITY:
-            </span>
-            <span className={`font-pixel-body text-sm font-bold ${intensity > 50 ? 'text-red-400' : 'text-teal-400'}`}>
-              {intensity}%
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch z-10 mb-6">
-
-        {/* Right Column (Expanded to Full Width): Chat Screen */}
-        <div className="lg:col-span-12 flex flex-col bg-slate-900 border-4 border-slate-700 rounded-none p-6 shadow-none h-[600px] lg:h-auto justify-between">
-
-          {/* Chat message feed */}
-          <div className="flex-1 overflow-y-auto space-y-4 p-4 mb-4 bg-slate-950 border-4 border-slate-800 rounded-none flex flex-col justify-start">
-            <AnimatePresence initial={false}>
-              {chatLog.map((msg, index) => {
-                if (msg.sender === 'monster') {
-                  return (
-                    <motion.div
-                      key={index}
-                      className="flex flex-col max-w-[85%] self-start"
-                      initial={prefersReducedMotion ? {} : { opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.4 }}
-                    >
-                      <span className="font-pixel-body text-xs text-purple-400 uppercase tracking-widest font-bold ml-1 mb-1">
-                        Negative Voice
-                      </span>
-                      <div className="bg-purple-950 border-2 border-purple-800 text-purple-100 rounded-none p-4 shadow-none leading-relaxed text-sm">
-                        {msg.text}
-                      </div>
-                    </motion.div>
-                  );
-                } else if (msg.sender === 'player') {
-                  return (
-                    <motion.div
-                      key={index}
-                      className="flex flex-col max-w-[85%] self-end"
-                      initial={prefersReducedMotion ? {} : { opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.4 }}
-                    >
-                      <span className="font-pixel-body text-xs text-teal-400 uppercase tracking-widest font-bold mr-1 mb-1 text-right">
-                        {index === 0 ? "Your Thought" : "Your Reframe"}
-                      </span>
-                      <div className="bg-indigo-950 border-2 border-indigo-700 text-white rounded-none p-4 shadow-none leading-relaxed text-sm">
-                        {msg.text}
-                      </div>
-                    </motion.div>
-                  );
-                } else {
-                  // Feedback from evaluation
-                  return (
-                    <motion.div
-                      key={index}
-                      className="w-full flex justify-center py-2"
-                      initial={prefersReducedMotion ? {} : { opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.4 }}
-                    >
-                      <div className={`flex items-start gap-3 rounded-none p-4 border max-w-[90%] text-sm leading-relaxed ${msg.isPositive
-                        ? 'bg-teal-950/40 border-teal-800/40 text-teal-200'
-                        : 'bg-amber-950/40 border-amber-800/40 text-amber-200'
-                        }`}>
-                        <div className="mt-[2px] flex-shrink-0">
-                          {msg.isPositive ? <CheckCircle size={18} className="text-teal-400" /> : <AlertCircle size={18} className="text-amber-400" />}
-                        </div>
-                        <div>
-                          <span className="font-pixel-body text-xs block uppercase font-bold tracking-wider text-slate-400 mb-1">
-                            CBT REFLECTION
-                          </span>
-                          {msg.text}
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                }
-              })}
-            </AnimatePresence>
-
-            {isLoading && (
-              <motion.div
-                className="flex items-center gap-2 self-start bg-slate-900 border-2 border-slate-800 rounded-none p-4 text-slate-400 text-sm font-pixel-body"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-              >
-                <Loader2 className="w-4 h-4 animate-spin text-teal-400" />
-                EVALUATING THOUGHT REFRAME...
-              </motion.div>
-            )}
-
-            <div ref={chatEndRef} />
-          </div>
-
-          {/* Form input panel */}
-          <form onSubmit={handleSubmitReframe} className="space-y-3">
-            {error && (
-              <div className="flex items-center gap-2 bg-red-950/40 border-2 border-red-800 rounded-none p-3 text-red-200 text-sm">
-                <AlertCircle size={16} className="text-red-400 flex-shrink-0" />
-                <p className="flex-1 font-pixel-body">{error}</p>
-              </div>
-            )}
-
-            <div className="relative flex flex-col md:flex-row items-stretch gap-3">
-              <textarea
-                value={userInput}
-                onChange={(e) => setUserInput(e.target.value)}
-                placeholder="Type your healthy reframe here..."
-                disabled={isLoading || stage === 'settled'}
-                maxLength={400}
-                className="flex-1 bg-slate-950 border-2 border-slate-700 rounded-none p-4 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 resize-none min-h-[80px] disabled:opacity-50 text-sm leading-relaxed"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSubmitReframe(e);
-                  }
-                }}
-              />
-              <button
-                type="submit"
-                disabled={!userInput.trim() || isLoading || stage === 'settled'}
-                className="px-6 py-3 bg-slate-800 hover:bg-slate-700 border-4 border-slate-600 disabled:border-slate-800 disabled:bg-slate-900 text-white font-pixel-body text-base font-bold rounded-none shadow-none transition duration-200 flex items-center justify-center gap-2 self-end md:self-stretch disabled:opacity-50"
-              >
-                <Send size={18} />
-                SEND
-              </button>
-            </div>
-
-            <div className="flex justify-between items-center text-xs text-slate-400 px-1 font-pixel-body">
-              <span>Press Enter to send</span>
-              <span>{userInput.length}/400 chars</span>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Settle Resolution Overlay Stage */}
-      <AnimatePresence>
-        {stage === 'settled' && (
-          <motion.div
-            className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-6"
-            initial={prefersReducedMotion ? {} : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              className="bg-slate-900 border-8 border-slate-700 rounded-none p-8 max-w-xl w-full text-center shadow-none relative overflow-hidden"
-              initial={prefersReducedMotion ? {} : { scale: 0.9, y: 50 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 50 }}
-              transition={{ duration: 0.5, type: 'spring' }}
-            >
-              <div className="w-20 h-20 bg-slate-950 border-4 border-teal-500 rounded-none flex items-center justify-center mx-auto mb-6 text-teal-400">
-                <CheckCircle size={40} className="animate-pulse" />
-              </div>
-
-              <h2 className="text-xl md:text-2xl font-pixel-title leading-relaxed mb-6 text-teal-400">
-                THE THOUGHT HAS SETTLED
-              </h2>
-
-              <p className="text-slate-300 text-base leading-relaxed mb-8">
-                Through mindful CBT reframing, you have successfully dismantled the negative voice and reduced its intensity down to <span className="text-teal-400 font-bold">{intensity}%</span>. The voice has lost its grip, and calm clarity is restored to your mind.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  onClick={handleReset}
-                  className="px-6 py-4 bg-slate-950 border-4 border-slate-700 hover:border-slate-500 rounded-none text-white font-pixel-body text-lg font-bold transition flex items-center justify-center gap-2"
-                >
-                  <RotateCcw size={18} />
-                  REFRAME ANOTHER
-                </button>
-                <button
-                  onClick={handleBack}
-                  className="px-6 py-4 bg-gradient-to-r from-teal-500 to-emerald-600 border-4 border-teal-400 text-slate-950 font-pixel-body text-lg font-bold rounded-none shadow-none transition flex items-center justify-center gap-2 hover:scale-[1.02]"
-                >
-                  <Award size={18} />
-                  COMPLETE SESSION
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+  return null;
 };
 
 export default ReframeGame;
