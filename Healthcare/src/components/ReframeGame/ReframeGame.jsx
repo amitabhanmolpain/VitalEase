@@ -44,7 +44,7 @@ const ROOM_BACKGROUNDS = {
   catastrophizing: "/models/room_indian_catastrophizing.png",
   black_and_white: "/models/bw_room/bw_clean_bg.png?v=5",
   mind_reading: "/models/mind_room/room_101_clean_bg.png?v=1",
-  overgeneralization: "/models/overgen_room/room_103_clean_bg.png?v=2"
+  overgeneralization: "/models/overgen_room/room_103_clean_bg.png?v=3"
 };
 
 // Hardcoded opening statements per distortion type
@@ -235,6 +235,7 @@ const ReframeGame = ({ onExit }) => {
   const overgenFlamesRef = useRef([]);
   const overgenSmokeRef = useRef([]);
   const overgenScholarsRef = useRef({ left: [], right: [] });
+  const overgenClocksRef = useRef([]);
   const mindRoomEyesRef = useRef({});
 
   const outsideBgRef = useRef(null);
@@ -1509,6 +1510,11 @@ const ReframeGame = ({ onExit }) => {
         return img;
       }),
     };
+    overgenClocksRef.current = Array.from({ length: 12 }, (_, idx) => {
+      const img = new Image();
+      img.src = `/models/overgen_room/wall_clock_${idx}.png?v=1`;
+      return img;
+    });
     const eyeKeys = ['eye_left', 'eye_right', 'eye_half', 'eye_closed', 'eye_green_left', 'eye_green_right'];
     const loadedEyes = {};
     eyeKeys.forEach((k) => {
@@ -4704,6 +4710,23 @@ const ReframeGame = ({ onExit }) => {
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(right3DCanvas, 474, 318, 90, 90);
           ctx.restore();
+        }
+
+        // 1b. Authentic 12-frame Nano Banana ornate antique wall clocks aligned 1-to-1 on the upper tapestry wall
+        const clockFrames = overgenClocksRef.current;
+        if (clockFrames?.length) {
+          const clockIdx = prefersReducedMotion ? 0 : (Math.floor(t) % clockFrames.length);
+          const clockImg = clockFrames[clockIdx] || clockFrames[0];
+          if (clockImg?.complete && clockImg.naturalWidth > 0) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            const cw = 45.24;
+            const ch = 44.44;
+            ctx.drawImage(clockImg, 304.9 - cw / 2, 129.9 - ch / 2, cw, ch);
+            ctx.drawImage(clockImg, 505.7 - cw / 2, 129.5 - ch / 2, cw, ch);
+            ctx.restore();
+          }
         }
 
         // 2. Subtle warm chandelier candle shimmer, shrine candle glows & peaceful Guru meditation halo
