@@ -28,6 +28,14 @@ const ProtectedRoute = ({ children }) => {
 };
 
 const App = () => {
+  useEffect(() => {
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.classList.remove('dark');
+    try {
+      localStorage.removeItem('vitalease_theme');
+    } catch {}
+  }, []);
+
   return (
     <Router>
       <Routes>

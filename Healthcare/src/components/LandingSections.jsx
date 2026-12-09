@@ -92,31 +92,31 @@ const SAFE_FEATURES = [
 const RADIO_PRESETS = [
   {
     mood: "Tired",
-    track: "Slow Rain & Warm Pads",
+    track: "Late Night Lo-Fi Rain",
+    subtitle: "Warm lo-fi chill & gentle rain ambiance",
+    videoId: "lTRiuFIWV54",
     chipBg: "bg-[#BCE0FD]",
-    notes: [220.0, 261.63, 329.63, 392.0],
-    wave: "sine",
   },
   {
     mood: "Anxious",
-    track: "Quiet Temple Drone",
+    track: "Peaceful Temple Bansuri Flute",
+    subtitle: "Calm sacred flute meditation",
+    videoId: "8sYK7lm3UKg",
     chipBg: "bg-[#D5C7FF]",
-    notes: [196.0, 246.94, 293.66, 392.0],
-    wave: "sine",
   },
   {
     mood: "Angry",
-    track: "Cool Night Wind",
+    track: "Gentle Piano & Soft Strings",
+    subtitle: "Deep soothing piano relaxation",
+    videoId: "77ZozI0rw7w",
     chipBg: "bg-[#FFC19E]",
-    notes: [174.61, 220.0, 261.63, 349.23],
-    wave: "triangle",
   },
   {
     mood: "Focus",
-    track: "Soft Lantern Chimes",
+    track: "Quiet Study Lo-Fi Beats",
+    subtitle: "Mellow instrumental beats to relax & focus",
+    videoId: "jfKfPfyJRdk",
     chipBg: "bg-[#6BE8B9]",
-    notes: [261.63, 293.66, 329.63, 440.0],
-    wave: "sine",
   },
 ];
 
@@ -249,81 +249,41 @@ export const WhyAndPalaceSection = () => (
 export const SafeAndRadioSection = () => {
   const [presetIdx, setPresetIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(34);
-  const audioCtxRef = useRef(null);
-  const intervalRef = useRef(null);
+  const [progress, setProgress] = useState(28);
   const progressRef = useRef(null);
 
   const activePreset = RADIO_PRESETS[presetIdx];
 
   const stopAudio = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
     if (progressRef.current) {
       clearInterval(progressRef.current);
       progressRef.current = null;
     }
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
-    }
     setIsPlaying(false);
   };
 
-  const startAudio = (preset) => {
-    stopAudio();
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      audioCtxRef.current = ctx;
-
-      const playChordNote = () => {
-        if (!audioCtxRef.current || audioCtxRef.current.state === "closed") return;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const filter = ctx.createBiquadFilter();
-
-        osc.type = preset.wave;
-        const note = preset.notes[Math.floor(Math.random() * preset.notes.length)];
-        osc.frequency.value = note;
-
-        filter.type = "lowpass";
-        filter.frequency.value = 560;
-
-        const now = ctx.currentTime;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.045, now + 0.9);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start(now);
-        osc.stop(now + 3.5);
-      };
-
-      playChordNote();
-      intervalRef.current = setInterval(playChordNote, 2400);
-      progressRef.current = setInterval(() => {
-        setProgress((prev) => (prev >= 96 ? 12 : prev + 3));
-      }, 600);
-      setIsPlaying(true);
-    } catch {
-      setIsPlaying(false);
+  const startAudio = () => {
+    if (progressRef.current) {
+      clearInterval(progressRef.current);
     }
+    setProgress(16);
+    progressRef.current = setInterval(() => {
+      setProgress((prev) => (prev >= 96 ? 12 : prev + 2));
+    }, 800);
+    setIsPlaying(true);
   };
 
   useEffect(() => {
-    return () => stopAudio();
+    return () => {
+      if (progressRef.current) clearInterval(progressRef.current);
+    };
   }, []);
 
   const handleSelectPreset = (idx) => {
     setPresetIdx(idx);
-    if (isPlaying) {
-      startAudio(RADIO_PRESETS[idx]);
+    setProgress(16);
+    if (!isPlaying) {
+      startAudio();
     }
   };
 
@@ -395,11 +355,28 @@ export const SafeAndRadioSection = () => {
           <div className="lg:col-span-6">
             <div className="bg-white border-[3px] border-[#131126] shadow-[7px_7px_0_#131126] rounded-xl p-6 sm:p-7">
               <p className="font-retro-mono font-bold text-[11px] uppercase tracking-wider text-[#5B5675]">
-                {isPlaying ? "Now Playing Preview" : "Tap Play for a Quiet Sample"}
+                {isPlaying ? "Now Playing · Magical Radio" : "Tap Play for Magical Radio Music"}
               </p>
-              <h3 className="font-retro-mono font-bold text-lg text-[#131126] mt-1 mb-4">
+              <h3 className="font-retro-mono font-bold text-lg text-[#131126] mt-1">
                 {activePreset.track}
               </h3>
+              <p className="font-retro-mono text-xs text-[#4C476B] mb-4">
+                {activePreset.subtitle}
+              </p>
+
+              {/* Real Curated Magical Radio Audio Player (YouTube stream from Palace Suite Radio) */}
+              {isPlaying && (
+                <iframe
+                  key={activePreset.videoId}
+                  width="1"
+                  height="1"
+                  src={`https://www.youtube.com/embed/${activePreset.videoId}?autoplay=1&loop=1&playlist=${activePreset.videoId}`}
+                  title={activePreset.track}
+                  frameBorder="0"
+                  allow="autoplay; encrypted-media"
+                  className="absolute pointer-events-none opacity-0 invisible"
+                />
+              )}
 
               {/* Progress Track */}
               <div className="w-full h-3.5 bg-[#EFF4FA] border-2 border-[#131126] rounded-full overflow-hidden mb-5">
