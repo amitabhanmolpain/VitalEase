@@ -2,20 +2,25 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Security fixes and updates are applied directly to the latest `main` branch:
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Version / Branch | Supported |
+| :--- | :--- |
+| `main` (Latest) | :white_check_mark: |
+| Older commits / forks | :x: |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+**Please do not open a public GitHub issue for security vulnerabilities, exposed secrets, or malware.**
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Report any security issue privately to: **amitabhanmolpain@gmail.com**
+
+Please include:
+- A clear description of the vulnerability or suspicious code
+- Affected file paths or API endpoints
+- Steps to reproduce (or a proof-of-concept / screenshot)
+
+### What to Expect
+- **Acknowledgment:** Within **48 hours** of your report.
+- **Assessment & Fix:** Confirmed vulnerabilities are patched privately on `main` as quickly as possible.
+- **Zero Tolerance for Malware:** Any pull request or commit containing malware, backdoors, obfuscated payloads, or malicious dependencies will be rejected, reported to GitHub, and permanently banned.

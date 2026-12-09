@@ -2,8 +2,6 @@ import os
 import json
 import socket
 import http.client
-from google import genai
-from google.genai import types
 from pydantic import BaseModel, Field
 
 class _IPv4HTTPSConnection(http.client.HTTPSConnection):
@@ -101,7 +99,7 @@ Respond strictly in valid JSON with this exact structure:
   "monster_response": "one short in-character reaction line from the thought monster"
 }}
 """
-    # Primary: Try Groq API
+    # Primary: Groq API (openai/gpt-oss-20b)
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         try:
@@ -109,25 +107,7 @@ Respond strictly in valid JSON with this exact structure:
             raw_res = call_groq_api(prompt, json_schema=True)
             return json.loads(raw_res)
         except Exception as groq_err:
-            print(f"[Groq API Exception] Trying Gemini fallback... Error: {groq_err}")
-
-    # Fallback to Gemini API
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if api_key:
-        try:
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=ReframeEvaluation,
-                    temperature=0.0,
-                )
-            )
-            return json.loads(response.text)
-        except Exception as e:
-            print(f"[Gemini API Failure] Error: {e}")
+            print(f"[Groq API Exception] Error: {groq_err}")
 
     return get_fallback_evaluation(player_reframe)
 
@@ -152,7 +132,7 @@ Instructions:
 - Do not be clinical, diagnostic, or preachy.
 - If they ask where to go or share an emotional struggle where one of the castle spaces would genuinely help, briefly mention the most fitting space; otherwise just answer their question or respond warmly to what they said.
 """
-    # Primary: Try Groq API
+    # Primary: Groq API (openai/gpt-oss-20b)
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         try:
@@ -162,20 +142,6 @@ Instructions:
                 return reply
         except Exception as groq_err:
             print(f"[Groq API Exception in Mira Response] Error: {groq_err}")
-
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if api_key:
-        try:
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt,
-            )
-            reply = response.text.strip().strip('"').strip("'")
-            if reply:
-                return reply
-        except Exception as e:
-            print(f"[Gemini API Failure in Mira Response] Error: {e}")
 
     return "I hear you. Take a gentle breath—we can take things one step at a time, and if you'd like, you can explore the reflection suites here in the lobby or visit the temple monk."
 
@@ -239,7 +205,7 @@ Respond strictly in valid JSON matching this exact structure:
 }}
 """
 
-    # Primary: Try Groq API
+    # Primary: Groq API (openai/gpt-oss-20b)
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         try:
@@ -251,29 +217,10 @@ Respond strictly in valid JSON matching this exact structure:
         except Exception as groq_err:
             print(f"[Groq Scenario Exception] Error: {groq_err}")
 
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if api_key:
-        try:
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=BattleScenario,
-                    temperature=0.9,
-                )
-            )
-            res_data = json.loads(response.text)
-            res_data["isFallback"] = False
-            return res_data
-        except Exception as e:
-            print(f"[Gemini Scenario Exception] Error: {e}")
-
-    # Local fallback
+    # Local curated fallback
     sc = get_fallback_scenario(level)
     sc["isFallback"] = True
-    sc["aiNotice"] = "AI APIs offline or quota exceeded. Playing offline scenario."
+    sc["aiNotice"] = "Playing a curated offline CBT scenario."
     return sc
 
 def get_fallback_scenario(level: int) -> dict:
