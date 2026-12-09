@@ -10,7 +10,7 @@
 | :--- | :--- |
 | **Frontend** | React 18, Vite 6, Tailwind CSS 3, Three.js, Framer Motion, Zustand, Axios, Socket.IO Client |
 | **Backend** | Python, Flask 3, Flask-RESTful, Flask-JWT-Extended, Flask-SocketIO, MongoEngine, PyMongo |
-| **AI & Voice** | Groq API (`openai/gpt-oss-20b`), Google Gemini (`gemini-2.5-flash` fallback), `edge-tts` (Indian English neural voices) |
+| **AI & Voice** | Groq API (`openai/gpt-oss-20b`), `edge-tts` (Narrator, Saint, King, Monk), Parler-TTS (Mira), Faster-Whisper (STT) |
 | **Storage & Cache** | MongoDB, Redis (optional — falls back to in-memory cache), Cloudinary |
 
 ---
@@ -47,7 +47,7 @@ Health-Care-App/
         ├── routes/             # REST & Socket.IO blueprints (`/api/*`)
         ├── reframe_game/       # Reframe Castle endpoints, Mira (receptionist), & `edge-tts` `/speak`
         ├── agents/             # Standalone NPC AI agents (`affirmation_room`, `king_of_anger`, `temple_monk`)
-        └── services/           # Tree task generator, Gemini helper, & Faster-Whisper transcription
+        └── services/           # Tree task generator, Groq/LLM helpers, & Faster-Whisper transcription
 ```
 
 ---
@@ -84,9 +84,8 @@ DEBUG=True
 JWT_SECRET_KEY=your_jwt_secret_key_here
 MONGO_URI=mongodb://localhost:27017/health_care
 
-# Required for AI agents (Reframe Castle mentors, Radio, Growing Tree)
+# Required for AI agents (Reframe Castle mentors, Radio, Growing Tree — uses Groq openai/gpt-oss-20b)
 GROQ_API_KEY=your_groq_api_key
-GEMINI_API_KEY=your_gemini_api_key
 
 # Optional (media uploads)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -149,9 +148,12 @@ NODE_OPTIONS="--max-old-space-size=4096" npm run build
 
 ## Voice & AI Architecture Notes
 
-- **Text-to-Speech (`/api/reframe-game/speak`)**: Uses `edge-tts` with in-memory caching and startup pre-warming for Indian English voices:
-  - `narrator`: `en-IN-NeerjaExpressiveNeural`
-  - `saint`, `king`, `monk`: `en-IN-PrabhatNeural` (distinct pitch/rate per character)
+- **LLM Engine**: All AI agents (Mira, Room 103 Saint, King of Anger, Temple Monk, Magical Radio, & Growing Tree) run on **Groq** using the **`openai/gpt-oss-20b`** model (configured via `GROQ_API_KEY`).
+- **Text-to-Speech (`/api/reframe-game/speak`)**:
+  - **Mira (Lobby Receptionist)**: **Parler-TTS** (with clean browser voice fallback when offline/CPU warming).
+  - **Narrator, Saint, King of Anger, & Temple Monk**: **`edge-tts`** with in-memory caching and startup pre-warming for Indian English voices:
+    - `narrator`: `en-IN-NeerjaExpressiveNeural`
+    - `saint`, `king`, `monk`: `en-IN-PrabhatNeural` (distinct pitch/rate per character)
   - Falls back cleanly to browser `speechSynthesis` if the TTS endpoint is unreachable.
 - **Standalone NPC Agents**: Each major AI mentor (`affirmation_room`, `king_of_anger`, `temple_monk`) lives in its own package under `backend/app/agents/` with its own prompt, guardrails, offline fallback responses, and blueprint route so contributors can modify or test each agent independently.
 - **Crisis Safety**: User-facing AI agents and the Magical Radio check for crisis/self-harm keywords and route users to real 24/7 helplines (such as **Tele-MANAS: 14416** in India and **988** in the US/Canada).
