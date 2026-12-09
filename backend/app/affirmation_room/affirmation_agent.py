@@ -206,144 +206,16 @@ Respond strictly in valid JSON:
     }
 
 
-def _single_pass_king_anger_agent(player_statement: str) -> dict:
+def generate_affirmation(player_statement: str) -> dict:
     """
-    Fast single-pass King of Anger (BETA) Agent:
-    Speaks as a strong, wise Indian King addressing the user warmly as 'my child',
-    giving practical, simple ways to cool down and control anger.
+    Fast, simple-word Positive Affirmation Agent (Saint):
+    Single-pass Groq (openai/gpt-oss-20b) with fallback to Gemini and simple offline affirmations.
     """
-    system_prompt = (
-        "You are the King of Anger — a strong, wise, fatherly Indian King who has mastered his own temper. "
-        "You are currently in BETA and specialize in teaching simple, practical ways to control anger. "
-        "Address the user warmly as 'my child'. Always use VERY SIMPLE, EVERYDAY WORDS (no fancy or textbook jargon). "
-        "Be grounded, strong, caring, and practical."
-    )
-    user_prompt = f"""
-The person told you: "{player_statement}"
-
-Step 1 — Safety check:
-If they mention self-harm, suicide, wanting to die, hurting someone violently right now, or active abuse:
-Set "needs_human_support": true, write a warm, simple 2-sentence message in "message" telling them their safety matters and to reach out to a trusted person or call Tele-MANAS (14416 in India) or 988, and set other fields to null.
-
-Step 2 — If NOT a crisis, respond as the King of Anger (currently in BETA) with practical anger-control advice tailored directly to what triggered them:
-- "acknowledgment": 1 short, strong, caring sentence (9-15 words) addressing them as "my child" and showing you understand why they feel angry.
-- "validation": 1 short, wise sentence (10-16 words) reminding them that true strength is controlling anger, not letting anger control them.
-- "grounded_hope": 1 clear, practical main step (8-14 words) to cool their anger right now.
-- "affirmations": EXACTLY 3 short, practical, easy-to-follow ways to control anger tailored to their situation (8-14 words each):
-  1. Cool the Body (e.g., slow exhale, drop shoulders, step away for a minute)
-  2. Pause the Mind (e.g., count to 10 before speaking, wait until the heat drops)
-  3. Wise Action (e.g., choose calm words later, protect your peace)
-- "breath_cue": 6-9 simple words for a cooling breath (e.g., "Breathe in for 4, breathe out slowly for 6.")
-- "full_response": 2 to 3 natural, commanding-yet-caring spoken sentences (30-48 words total) in simple words addressing them as "my child", sharing the key way to cool their anger, and briefly noting that you are currently in BETA and in later development stages will be able to help them even more. Plain text only.
-
-Respond strictly in valid JSON:
-{{
-  "needs_human_support": false,
-  "message": null,
-  "acknowledgment": "string",
-  "validation": "string",
-  "grounded_hope": "string",
-  "affirmations": ["string", "string", "string"],
-  "breath_cue": "string",
-  "full_response": "string"
-}}
-"""
-    raw_res = call_groq_api(user_prompt, json_schema=True, system_prompt=system_prompt, temperature=0.6)
-    data = json.loads(raw_res)
-
-    if data.get("needs_human_support"):
-        return {
-            "needs_human_support": True,
-            "message": data.get("message") or (
-                "My child, your safety and peace matter above everything right now. "
-                "Please speak to someone you trust, or call Tele-MANAS at 14416 or 988 right away."
-            ),
-            "acknowledgment": None,
-            "validation": None,
-            "grounded_hope": None,
-            "affirmations": [],
-            "breath_cue": None,
-            "full_response": None,
-        }
-
-    raw_list = data.get("affirmations") or []
-    clean_list = [str(a).strip() for a in raw_list if isinstance(a, str) and str(a).strip()][:3]
-    anchor = (data.get("grounded_hope") or (clean_list[0] if clean_list else "")).strip()
-    if anchor and not clean_list:
-        clean_list = [anchor]
-
-    return {
-        "needs_human_support": False,
-        "message": None,
-        "acknowledgment": data.get("acknowledgment"),
-        "validation": data.get("validation"),
-        "grounded_hope": anchor,
-        "positive_affirmation": anchor,
-        "affirmations": clean_list,
-        "breath_cue": data.get("breath_cue") or "Breathe in slowly for 4, and breathe out for 6.",
-        "full_response": data.get("full_response"),
-    }
-
-
-def _get_king_fallback_anger_control(player_statement: str) -> dict:
-    s = player_statement.lower()
-    self_harm_keywords = [
-        "suicide", "self-harm", "kill myself", "end my life",
-        "harm myself", "want to die", "abuse", "hurt myself",
-    ]
-    if any(kw in s for kw in self_harm_keywords):
-        return {
-            "needs_human_support": True,
-            "message": (
-                "My child, your safety matters above all else. "
-                "Please reach out to someone you trust, or call Tele-MANAS at 14416 or 988 right now."
-            ),
-            "affirmations": [],
-        }
-
-    ack = "I feel the heat rising in your chest, my child, and I hear why this upset you."
-    val = "A true king does not crush anger with force—he cools it before it burns his own peace."
-    steps = [
-        "Drop your shoulders, unclench your hands, and take three slow, long breaths out.",
-        "Wait ten full seconds before you speak or reply so the first wave of anger passes.",
-        "Step away for two minutes, drink some water, and return only when your voice is calm.",
-    ]
-    breath = "Breathe in for 4 counts, and breathe out slowly for 6."
-    full = (
-        f"{ack} {steps[0]} I am currently in BETA and share simple ways to control anger — "
-        "in later development stages, I will be able to help you even more."
-    )
-    return {
-        "needs_human_support": False,
-        "message": None,
-        "acknowledgment": ack,
-        "validation": val,
-        "grounded_hope": steps[0],
-        "positive_affirmation": steps[0],
-        "affirmations": steps,
-        "breath_cue": breath,
-        "full_response": full,
-    }
-
-
-def generate_affirmation(player_statement: str, persona: str = "saint") -> dict:
-    """
-    Fast, simple-word AI Agent:
-    - persona == 'king': King of Anger (BETA) giving practical ways to control anger, addressing user as 'my child'.
-    - persona == 'saint': Wise Saint giving warm, simple positive affirmations.
-    """
-    is_king = (persona or "saint").strip().lower() == "king"
-
     if os.environ.get("GROQ_API_KEY"):
         try:
-            if is_king:
-                return _single_pass_king_anger_agent(player_statement)
             return _single_pass_saint_agent(player_statement)
         except Exception as groq_err:
-            print(f"[Groq API Exception in Affirmation Agent ({persona})] Error: {groq_err}")
-
-    if is_king:
-        return _get_king_fallback_anger_control(player_statement)
+            print(f"[Groq API Exception in Affirmation Agent] Error: {groq_err}")
 
     api_key = os.environ.get("GEMINI_API_KEY")
     if api_key:

@@ -17,7 +17,6 @@ def respond():
         data = request.get_json() or {}
         player_statement = data.get("player_statement")
         session_id = data.get("session_id") or str(uuid.uuid4())
-        persona = (data.get("persona") or "saint").strip().lower()
 
         if not player_statement:
             return jsonify({
@@ -25,7 +24,7 @@ def respond():
                 "message": "Missing required field 'player_statement'."
             }), 400
 
-        result = generate_affirmation(player_statement, persona=persona)
+        result = generate_affirmation(player_statement)
 
         # Store only if it was successful and didn't trigger human safety support
         if not result.get("needs_human_support"):

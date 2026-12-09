@@ -315,15 +315,22 @@ def _synthesize_edge_tts_mp3_bytes(
                 chunks.append(chunk["data"])
         return b"".join(chunks)
 
-    # Run safely on its own event loop inside Flask worker threads
-    loop = asyncio.new_event_loop()
-    try:
-        mp3_bytes = loop.run_until_complete(_run())
-    finally:
-        loop.close()
+    # Run safely on its own event loop inside Flask worker threads (with 1 quick retry on transient network hiccup)
+    mp3_bytes = b""
+    last_err = None
+    for _ in range(2):
+        loop = asyncio.new_event_loop()
+        try:
+            mp3_bytes = loop.run_until_complete(_run())
+            if mp3_bytes:
+                break
+        except Exception as err:
+            last_err = err
+        finally:
+            loop.close()
 
     if not mp3_bytes:
-        raise ValueError("edge-tts returned empty audio payload")
+        raise last_err or ValueError("edge-tts returned empty audio payload")
 
     if len(_TTS_CACHE) >= 48:
         _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
@@ -401,7 +408,7 @@ def _prewarm_saint_greeting():
     except Exception as e:
         print(f"[TTS Warm Warning] Could not pre-warm Saint greeting: {e}")
     try:
-        _synthesize_edge_tts_mp3_bytes(KING_GREETING_TEXT, voice="en-IN-PrabhatNeural", rate="-8%", pitch="-18Hz", volume="+15%")
+        _synthesize_edge_tts_mp3_bytes(KING_GREETING_TEXT, voice="en-IN-PrabhatNeural", rate="-6%", pitch="-12Hz", volume="+10%")
         print("[TTS] Pre-warmed Indian King greeting in edge-tts cache!")
     except Exception as e:
         print(f"[TTS Warm Warning] Could not pre-warm King greeting: {e}")
@@ -444,7 +451,7 @@ def speak():
             print(f"[Maya TTS Warning] Falling back from Maya TTS: {maya_err}")
 
     # 2. Fast, free Indian English male voices via edge-tts (en-IN-PrabhatNeural):
-    #    - 'king': Deep, masculine, commanding royal Indian baritone (-18Hz pitch, -8% rate, +15% volume)
+    #    - 'king': Deep, masculine, commanding Indian royal baritone (-12Hz pitch preserves crisp Indian accent)
     #    - 'saint': Calm, warm, wise Indian sage (-4Hz pitch, -5% rate)
     if persona in ("saint", "king"):
         try:
@@ -452,9 +459,9 @@ def speak():
                 edge_mp3 = _synthesize_edge_tts_mp3_bytes(
                     text=text,
                     voice="en-IN-PrabhatNeural",
-                    rate="-8%",
-                    pitch="-18Hz",
-                    volume="+15%",
+                    rate="-6%",
+                    pitch="-12Hz",
+                    volume="+10%",
                 )
             else:
                 edge_mp3 = _synthesize_edge_tts_mp3_bytes(

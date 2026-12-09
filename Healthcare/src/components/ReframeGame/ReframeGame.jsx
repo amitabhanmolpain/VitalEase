@@ -24,6 +24,7 @@ import { Player3DCharacter } from './Player3DCharacter';
 import { Reception3DModel } from './Reception3DModel';
 import { Saint3DModel } from './Saint3DModel';
 import { BWPalace3DManager } from './BWPalace3DModels';
+import { OvergenScholars3DManager } from './OvergenScholars3DManager';
 import MagicalRadioModal from './MagicalRadioModal';
 
 // Pre-generated pixel-art sprites hosted on Cloudinary
@@ -43,7 +44,7 @@ const ROOM_BACKGROUNDS = {
   catastrophizing: "/models/room_indian_catastrophizing.png",
   black_and_white: "/models/bw_room/bw_clean_bg.png?v=5",
   mind_reading: "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784957896/reframe_game/reframe_game/room_indian_mind_reading.jpg",
-  overgeneralization: "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784957897/reframe_game/reframe_game/room_indian_overgeneralization.jpg"
+  overgeneralization: "/models/overgen_room/room_103_clean_bg.png?v=2"
 };
 
 // Hardcoded opening statements per distortion type
@@ -266,6 +267,7 @@ const ReframeGame = ({ onExit }) => {
 
   // Dark Obsidian Throne Hall 3D Manager (4 corner guards, 2 bottom-patrolling guards & 4 standing talking guests)
   const bwPalace3DRef = useRef(null);
+  const overgenScholars3DRef = useRef(null);
   const bwCourtiersRef = useRef([
     // 4 Respectable Middle-Class Common People (exact guard size: 100), standing on Left & Right Carpets with eye blinking
     { x: 194, y: 354, key: 'citizen_1', flipX: 1, speakPhase: 0.0, size: 100 },
@@ -786,7 +788,12 @@ const ReframeGame = ({ onExit }) => {
       }
     };
 
-    if (currentRoom !== 'distortion_room' || stage !== 'select' || selectedType === 'black_and_white' || !musicEnabled) {
+    const isMusicRoom =
+      stage === 'select' &&
+      musicEnabled &&
+      (currentRoom === 'distortion_room' || currentRoom === 'black_armory');
+
+    if (!isMusicRoom) {
       cleanupReflectionPlayer();
       return;
     }
@@ -801,9 +808,13 @@ const ReframeGame = ({ onExit }) => {
     const initReflectionPlayer = () => {
       if (reflectionMusicPlayerRef.current) return;
       const reflectionVideoId =
-        selectedType === 'overgeneralization'
-          ? 'YRJ6xoiRcpQ'
-          : 'OknVq-qj1JE';
+        currentRoom === 'black_armory'
+          ? 'FAv5GgYIezg'
+          : selectedType === 'black_and_white'
+            ? 'HAyRcmDSO4Q'
+            : selectedType === 'overgeneralization'
+              ? 'YRJ6xoiRcpQ'
+              : 'OknVq-qj1JE';
 
       reflectionMusicPlayerRef.current = new window.YT.Player('reflection-music-player', {
         height: '1',
@@ -818,11 +829,13 @@ const ReframeGame = ({ onExit }) => {
         },
         events: {
           onReady: (event) => {
-            event.target.setVolume(22);
+            event.target.setVolume(24);
             duckInterval = setInterval(() => {
               try {
-                const isSpeaking = window.speechSynthesis && window.speechSynthesis.speaking;
-                event.target.setVolume(isSpeaking ? 6 : 22);
+                const isSpeaking =
+                  monkSpeakingRef.current ||
+                  (window.speechSynthesis && window.speechSynthesis.speaking);
+                event.target.setVolume(isSpeaking ? 6 : 24);
               } catch (e) {}
             }, 250);
           }
@@ -856,10 +869,14 @@ const ReframeGame = ({ onExit }) => {
         activeTrackTitle = "Lobby Jazz Swing";
       } else if (currentRoom === 'temple_floor_1' || currentRoom === 'temple_floor_2') {
         activeTrackTitle = "Sacred OM Chanting (417 Hz)";
-      } else if (currentRoom === 'distortion_room' && selectedType !== 'black_and_white') {
-        activeTrackTitle = selectedType === 'overgeneralization'
-          ? "Inner Peace Meditation"
-          : "Indian Flute Serenity";
+      } else if (currentRoom === 'black_armory') {
+        activeTrackTitle = "Maharaja's War Court";
+      } else if (currentRoom === 'distortion_room') {
+        activeTrackTitle = selectedType === 'black_and_white'
+          ? "Royal Indian Evening"
+          : selectedType === 'overgeneralization'
+            ? "Inner Peace Meditation"
+            : "Indian Flute Serenity";
       }
     }
 
@@ -1592,7 +1609,7 @@ const ReframeGame = ({ onExit }) => {
     // Load Dark Obsidian War Armory Hall background
     const armoryImg = new Image();
     armoryImg.crossOrigin = "anonymous";
-    armoryImg.src = "/models/bw_room/black_armory_bg.png?v=1";
+    armoryImg.src = "/models/bw_room/black_armory_bg.png?v=2";
     armoryImg.onload = () => {
       blackArmoryBgRef.current = armoryImg;
       setBlackArmoryBgLoaded(true);
@@ -1748,6 +1765,9 @@ const ReframeGame = ({ onExit }) => {
     const bwPalace3D = new BWPalace3DManager(224);
     bwPalace3DRef.current = bwPalace3D;
 
+    const overgenScholars3D = new OvergenScholars3DManager(240);
+    overgenScholars3DRef.current = overgenScholars3D;
+
     const playerUrl = "https://res.cloudinary.com/dxnpcuppm/image/upload/v1784919026/reframe_game/reframe_game/sprite_depressed_man.jpg";
     makeImageTransparent(playerUrl)
       .then((src) => {
@@ -1783,6 +1803,10 @@ const ReframeGame = ({ onExit }) => {
       bwPalace3D.dispose();
       if (bwPalace3DRef.current === bwPalace3D) {
         bwPalace3DRef.current = null;
+      }
+      overgenScholars3D.dispose();
+      if (overgenScholars3DRef.current === overgenScholars3D) {
+        overgenScholars3DRef.current = null;
       }
     };
   }, []);
@@ -2273,7 +2297,11 @@ const ReframeGame = ({ onExit }) => {
     setMonkSpeaking(false);
   };
 
-  const speakWithParlerTTS = async (textToSpeak = "Whatever you carry, you can set it down here. Shall we look at it together?", isKingOfAnger = false) => {
+  const speakWithParlerTTS = async (
+    textToSpeak = "Whatever you carry, you can set it down here. Shall we look at it together?",
+    isKingOfAnger = false,
+    prefetchedBlobPromise = null
+  ) => {
     stopParlerAudio();
     const token = ++parlerTokenRef.current;
     const description = isKingOfAnger
@@ -2283,16 +2311,14 @@ const ReframeGame = ({ onExit }) => {
     setMonkSpeaking(true);
     try {
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Maya/Parler TTS wait exceeded')), 8500)
+        setTimeout(() => reject(new Error('edge-tts/Maya wait exceeded')), 14000)
       );
-      const audioBlob = await Promise.race([
-        reframeAPI.speak(textToSpeak, description, {
-          persona: isKingOfAnger ? 'king' : 'saint',
-          voice: 'Arjun',
-          language: 'en',
-        }),
-        timeoutPromise,
-      ]);
+      const blobPromise = prefetchedBlobPromise || reframeAPI.speak(textToSpeak, description, {
+        persona: isKingOfAnger ? 'king' : 'saint',
+        voice: 'Arjun',
+        language: 'en',
+      });
+      const audioBlob = await Promise.race([blobPromise, timeoutPromise]);
       if (parlerTokenRef.current !== token) return;
 
       const audioUrl = URL.createObjectURL(audioBlob);
@@ -4474,13 +4500,14 @@ const ReframeGame = ({ onExit }) => {
               besideKing,
             });
             if (gCanvas) {
+              const guardSize = besideKing ? 86 : GUARD_SIZE;
               ctx.save();
               ctx.imageSmoothingEnabled = false;
-              ctx.drawImage(gCanvas, g.x - GUARD_SIZE / 2, g.y - GUARD_SIZE * 0.88, GUARD_SIZE, GUARD_SIZE);
+              ctx.drawImage(gCanvas, g.x - guardSize / 2, g.y - guardSize * 0.88, guardSize, guardSize);
               // Subtle metallic/gold floor-tap glint when standing sentry plants his spear
               const tapFlash = manager.guardTargets?.[ent.idx]?.spearTapFlash || 0;
               if (tapFlash > 0.05 && !prefersReducedMotion) {
-                const spearFootX = g.x + (g.facing >= 0 ? 16 : -16);
+                const spearFootX = g.x + (g.facing >= 0 ? 14 : -14);
                 const spearFootY = g.y + 3;
                 ctx.globalCompositeOperation = 'lighter';
                 ctx.strokeStyle = `rgba(253, 224, 130, ${(tapFlash * 0.72).toFixed(3)})`;
@@ -4650,44 +4677,85 @@ const ReframeGame = ({ onExit }) => {
         ctx.restore();
       };
 
-      // Clean ambient lighting for Overgeneralization Study Palace (Room 103)
-      const drawOvergeneralizationRoomAnimations = (timeSec) => {
+      // Clean ambient & 3D Nano Banana scholar animations for Room 103 (Overgeneralization Study Palace)
+      const drawOvergeneralizationRoomAnimations = (timeSec, dt = 0.016) => {
         const t = prefersReducedMotion ? 0 : timeSec;
         ctx.save();
 
-        // Subtle warm chandelier candle shimmer & peaceful Guru meditation glow
-        if (!prefersReducedMotion) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          const guruBreath = 0.5 + 0.5 * Math.sin(t * 1.4);
-          const guruHalo = ctx.createRadialGradient(400, 174, 4, 400, 174, 30 + guruBreath * 5);
-          guruHalo.addColorStop(0, `rgba(254, 240, 138, ${(0.12 + guruBreath * 0.06).toFixed(3)})`);
-          guruHalo.addColorStop(1, 'rgba(251, 191, 36, 0)');
-          ctx.fillStyle = guruHalo;
-          ctx.beginPath();
-          ctx.arc(400, 174, 30 + guruBreath * 5, 0, Math.PI * 2);
-          ctx.fill();
+        // 1. Two isolated 3D Nano Banana seated scholars writing on the clean left & right rugs below the Saint
+        const left3DCanvas = overgenScholars3DRef.current?.renderScholar('left', dt, prefersReducedMotion);
+        const right3DCanvas = overgenScholars3DRef.current?.renderScholar('right', dt, prefersReducedMotion);
 
-          const chandelierCups = [
-            { x: 373, y: 80, p: 0.4 },
-            { x: 391, y: 92, p: 1.9 },
-            { x: 409, y: 92, p: 3.1 },
-            { x: 427, y: 80, p: 4.5 },
-          ];
-          chandelierCups.forEach((cup) => {
-            const fl = 0.85 + Math.sin(t * 7.2 + cup.p) * 0.15;
-            const cg = ctx.createRadialGradient(cup.x, cup.y, 1, cup.x, cup.y, 12 * fl);
-            cg.addColorStop(0, `rgba(254, 240, 138, ${(0.3 * fl).toFixed(3)})`);
-            cg.addColorStop(1, 'rgba(251, 146, 60, 0)');
-            ctx.fillStyle = cg;
-            ctx.beginPath();
-            ctx.arc(cup.x, cup.y, 12 * fl, 0, Math.PI * 2);
-            ctx.fill();
-          });
+        if (left3DCanvas) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(left3DCanvas, 236, 318, 90, 90);
+          ctx.restore();
+        }
+        if (right3DCanvas) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(right3DCanvas, 474, 318, 90, 90);
           ctx.restore();
         }
 
-        // Right arched courtyard window warm sunlight shaft & drifting golden dust motes
+        // 2. Subtle warm chandelier candle shimmer, shrine candle glows & peaceful Guru meditation halo
+        if (!prefersReducedMotion) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const guruBreath = 0.5 + 0.5 * Math.sin(t * 1.45);
+          const guruHalo = ctx.createRadialGradient(400, 174, 4, 400, 174, 32 + guruBreath * 6);
+          guruHalo.addColorStop(0, `rgba(254, 240, 138, ${(0.14 + guruBreath * 0.07).toFixed(3)})`);
+          guruHalo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = guruHalo;
+          ctx.beginPath();
+          ctx.arc(400, 174, 32 + guruBreath * 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          const warmGlows = [
+            // Top chandelier candle cups
+            { x: 373, y: 80, r: 13, p: 0.4 },
+            { x: 391, y: 92, r: 13, p: 1.9 },
+            { x: 409, y: 92, r: 13, p: 3.1 },
+            { x: 427, y: 80, r: 13, p: 4.5 },
+            // Side table brass lamp beside sofa
+            { x: 281, y: 186, r: 15, p: 1.1 },
+            // Bottom shrine altar candles
+            { x: 368, y: 494, r: 11, p: 0.8 },
+            { x: 431, y: 494, r: 11, p: 2.3 },
+            { x: 364, y: 523, r: 11, p: 3.6 },
+            { x: 436, y: 523, r: 11, p: 4.9 },
+          ];
+          warmGlows.forEach((g) => {
+            const fl = 0.86 + Math.sin(t * 6.8 + g.p) * 0.14;
+            const cg = ctx.createRadialGradient(g.x, g.y, 1, g.x, g.y, g.r * fl);
+            cg.addColorStop(0, `rgba(254, 240, 138, ${(0.28 * fl).toFixed(3)})`);
+            cg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = cg;
+            ctx.beginPath();
+            ctx.arc(g.x, g.y, g.r * fl, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Delicate translucent incense wisps rising gently from center burner (fades cleanly below mantel clock)
+          ctx.globalCompositeOperation = 'source-over';
+          for (let w = 0; w < 4; w++) {
+            const p = (t * 0.34 + w * 0.25) % 1;
+            const wx = 400 + Math.sin(t * 2.2 + w * 1.7 + p * 3.2) * (1.8 + p * 2.4);
+            const wy = 352 - p * 22;
+            const radius = 1.6 + p * 3.2;
+            const alpha = Math.sin(p * Math.PI) * 0.22;
+            ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(wx, wy, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 3. Right arched courtyard window warm sunlight shaft & drifting golden dust motes
         ctx.globalCompositeOperation = 'lighter';
         const breezePulse = prefersReducedMotion ? 1 : 0.86 + Math.sin(t * 1.1) * 0.14;
         const beamGrad = ctx.createLinearGradient(738, 298, 575, 356);
@@ -4712,6 +4780,131 @@ const ReframeGame = ({ onExit }) => {
             ctx.fillStyle = `rgba(254, 249, 195, ${alpha.toFixed(3)})`;
             ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
           }
+        }
+
+        ctx.restore();
+      };
+
+      // Mystical living animations for Room 101 (Mind Reading Study):
+      // player-tracking & blinking wall eyes, breathing mandala aura, flickering violet oil lamps, enchanted scroll motes & starlit night window
+      const drawMindReadingRoomAnimations = (timeSec) => {
+        const t = prefersReducedMotion ? 0 : timeSec;
+        ctx.save();
+
+        // 1. Four painted mystical wall eyes subtly tracking the player & blinking periodically
+        const wallEyes = [
+          { x: 288, y: 63, rx: 16, ry: 7.5, p: 0.0 },
+          { x: 288, y: 102, rx: 16, ry: 7.5, p: 0.12 },
+          { x: 512, y: 63, rx: 16, ry: 7.5, p: 0.05 },
+          { x: 512, y: 102, rx: 16, ry: 7.5, p: 0.18 },
+        ];
+        const px = player.current?.x ?? 400;
+        const py = player.current?.y ?? 350;
+        wallEyes.forEach((eye) => {
+          const blinkCycle = (t + eye.p) % 4.8;
+          const isBlinking = !prefersReducedMotion && blinkCycle < 0.22;
+          if (isBlinking) {
+            const blinkAmt = Math.sin((blinkCycle / 0.22) * Math.PI);
+            ctx.save();
+            ctx.fillStyle = `rgba(218, 185, 132, ${(0.88 * blinkAmt).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.ellipse(eye.x, eye.y, eye.rx, eye.ry * blinkAmt, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = `rgba(58, 38, 24, ${(0.75 * blinkAmt).toFixed(3)})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(eye.x - eye.rx + 2, eye.y);
+            ctx.lineTo(eye.x + eye.rx - 2, eye.y);
+            ctx.stroke();
+            ctx.restore();
+          } else if (!prefersReducedMotion) {
+            // Subtle mystical pupil gleam drifting gently toward player position
+            const dx = Math.max(-3.2, Math.min(3.2, (px - eye.x) * 0.01));
+            const dy = Math.max(-1.6, Math.min(1.6, (py - eye.y) * 0.008));
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const glow = ctx.createRadialGradient(eye.x + dx, eye.y + dy, 0.5, eye.x + dx, eye.y + dy, 6.5);
+            glow.addColorStop(0, 'rgba(196, 181, 253, 0.34)');
+            glow.addColorStop(1, 'rgba(139, 92, 246, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(eye.x + dx, eye.y + dy, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        // 2. Central ornate mandala soft sacred breathing aura
+        ctx.globalCompositeOperation = 'lighter';
+        const mandalaPulse = prefersReducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.4);
+        const mandalaHalo = ctx.createRadialGradient(400, 92, 4, 400, 92, 46 + mandalaPulse * 10);
+        mandalaHalo.addColorStop(0, `rgba(167, 243, 208, ${(0.12 + mandalaPulse * 0.08).toFixed(3)})`);
+        mandalaHalo.addColorStop(0.55, `rgba(168, 85, 247, ${(0.08 + mandalaPulse * 0.05).toFixed(3)})`);
+        mandalaHalo.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = mandalaHalo;
+        ctx.beginPath();
+        ctx.arc(400, 92, 46 + mandalaPulse * 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Flickering violet mystical oil-lamp halos & rising purple ember sparks
+        const violetLamps = [
+          { x: 108, y: 218, r: 22, p: 0.2 },
+          { x: 108, y: 338, r: 22, p: 1.4 },
+          { x: 325, y: 234, r: 20, p: 2.6 },
+          { x: 451, y: 232, r: 14, p: 0.9 },
+          { x: 567, y: 244, r: 22, p: 3.1 },
+          { x: 696, y: 170, r: 20, p: 1.8 },
+          { x: 696, y: 270, r: 22, p: 4.2 },
+          { x: 696, y: 348, r: 22, p: 2.1 },
+          { x: 279, y: 498, r: 22, p: 3.7 },
+          { x: 569, y: 498, r: 22, p: 0.6 },
+          { x: 696, y: 510, r: 20, p: 2.9 },
+        ];
+        violetLamps.forEach((lp, idx) => {
+          const fl = prefersReducedMotion ? 1 : 0.86 + Math.sin(t * 7.4 + lp.p) * 0.14;
+          const halo = ctx.createRadialGradient(lp.x, lp.y, 1.5, lp.x, lp.y, lp.r * fl);
+          halo.addColorStop(0, `rgba(232, 121, 249, ${(0.34 * fl).toFixed(3)})`);
+          halo.addColorStop(0.55, `rgba(168, 85, 247, ${(0.14 * fl).toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(139, 92, 246, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(lp.x, lp.y, lp.r * fl, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (!prefersReducedMotion && idx % 2 === 0) {
+            const sp = (t * 0.55 + lp.p * 0.35) % 1;
+            const sx = lp.x + Math.sin(t * 3.1 + lp.p) * 2.6;
+            const sy = lp.y - 4 - sp * 14;
+            ctx.fillStyle = `rgba(245, 208, 254, ${(Math.sin(sp * Math.PI) * 0.72).toFixed(3)})`;
+            ctx.fillRect(Math.round(sx), Math.round(sy), 1.5, 1.5);
+          }
+        });
+
+        // 4. Enchanted floating thought-motes rising gently above the central desk scroll & quill
+        if (!prefersReducedMotion) {
+          for (let m = 0; m < 8; m++) {
+            const mp = (t * 0.24 + m * 0.125) % 1;
+            const mx = 365 + ((m * 17) % 75) + Math.sin(t * 1.6 + m) * 4;
+            const my = 248 - mp * 34;
+            const alpha = Math.sin(mp * Math.PI) * 0.55;
+            ctx.fillStyle = m % 2 === 0
+              ? `rgba(216, 180, 254, ${alpha.toFixed(3)})`
+              : `rgba(254, 240, 138, ${alpha.toFixed(3)})`;
+            ctx.fillRect(Math.round(mx), Math.round(my), 1.6, 1.6);
+          }
+
+          // 5. Starlit right arched night window twinkling stars & soft moonlight sheen
+          const windowStars = [
+            { x: 632, y: 88, p: 0.3 },
+            { x: 644, y: 108, p: 1.8 },
+            { x: 668, y: 94, p: 3.1 },
+            { x: 676, y: 118, p: 4.5 },
+          ];
+          windowStars.forEach((st) => {
+            const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.4 + st.p));
+            ctx.fillStyle = `rgba(224, 242, 254, ${tw.toFixed(3)})`;
+            ctx.fillRect(st.x, st.y, 1.6, 1.6);
+          });
         }
 
         ctx.restore();
@@ -5704,7 +5897,7 @@ const ReframeGame = ({ onExit }) => {
         }
 
         if (selectedType === 'overgeneralization') {
-          drawOvergeneralizationRoomAnimations(timestamp * 0.001);
+          drawOvergeneralizationRoomAnimations(timestamp * 0.001, dt);
 
           // Seated 3D Nano Banana Spiritual Guru resting cross-legged cleanly on the royal center sofa cushion
           const guruCanvas = sofaGuru3DRef.current?.updateAndRender({
@@ -5721,6 +5914,8 @@ const ReframeGame = ({ onExit }) => {
           }
         } else if (selectedType === 'catastrophizing') {
           drawCatastrophizingRoomAnimations(timestamp * 0.001);
+        } else if (selectedType === 'mind_reading') {
+          drawMindReadingRoomAnimations(timestamp * 0.001);
         } else if (selectedType === 'black_and_white') {
           advanceBWGuards(dt);
           drawBlackAndWhiteRoomAnimations(timestamp * 0.001, dt);
@@ -6155,19 +6350,24 @@ const ReframeGame = ({ onExit }) => {
     // 2. Kick off the fast Saint affirmation API immediately in parallel while the player speaks
     const isKingRoom = selectedType === 'black_and_white';
     const guideName = isKingRoom ? "King of Anger" : "Saint";
-    const aiPromise = reframeAPI.respondAffirmation(typedText, "", isKingRoom ? 'king' : 'saint')
+    let prefetchedAudioPromise = null;
+    const aiPromise = (isKingRoom
+      ? reframeAPI.respondKingOfAnger(typedText)
+      : reframeAPI.respondAffirmation(typedText))
       .then((res) => {
-        // Pre-warm Saint or King edge-tts audio in backend cache while the player is still speaking!
+        // Pre-fetch the exact edge-tts audio blob ONCE while the player is still speaking and reuse it!
         if (res) {
           const prewarmLine = res.needs_human_support
             ? res.message
             : (res.full_response || res.grounded_hope);
           if (prewarmLine) {
-            reframeAPI.speak(prewarmLine, "", {
+            prefetchedAudioPromise = reframeAPI.speak(prewarmLine, "", {
               persona: isKingRoom ? 'king' : 'saint',
               voice: 'Arjun',
               language: 'en',
-            }).catch(() => {});
+            });
+            // Prevent unhandled rejection if user closes dialogue early
+            prefetchedAudioPromise.catch(() => {});
           }
         }
         return { ok: true, data: res };
@@ -6205,7 +6405,7 @@ const ReframeGame = ({ onExit }) => {
       if (response.needs_human_support) {
         setDistortionSubtitle(response.message);
         setDistortionIsCrisis(true);
-        speakWithParlerTTS(response.message, isKingRoom);
+        speakWithParlerTTS(response.message, isKingRoom, prefetchedAudioPromise);
       } else {
         const spokenText = response.full_response || response.grounded_hope;
         setDistortionSubtitle(spokenText);
@@ -6216,7 +6416,7 @@ const ReframeGame = ({ onExit }) => {
         setDistortionBreathCue(response.breath_cue || "");
         setDistortionSessionActive(true);
         setDistortionInputPlaceholder("Share another thought if you'd like...");
-        speakWithParlerTTS(spokenText, isKingRoom);
+        speakWithParlerTTS(spokenText, isKingRoom, prefetchedAudioPromise);
       }
     };
 
