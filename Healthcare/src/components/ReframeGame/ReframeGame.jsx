@@ -368,6 +368,13 @@ const ReframeGame = ({ onExit }) => {
   const reflectionMusicPlayerRef = useRef(null);
   const reflectionMusicContainerRef = useRef(null);
 
+  // World Preloader / Loading Screen States
+  const [worldReady, setWorldReady] = useState(false);
+  const [loadingOverlayMounted, setLoadingOverlayMounted] = useState(true);
+  const [narratorAudioReady, setNarratorAudioReady] = useState(false);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
+  const prefetchedNarratorBlobRef = useRef(null);
+
   // Rooftop Narrator States
   const ROOFTOP_NARRATOR_TEXT =
     "Welcome to Reframe Castle. This is a virtual world designed especially to keep your mind calm and help you in your wellness journey. Feel free to express your feelings with each of the mentors.";
@@ -2417,19 +2424,24 @@ const ReframeGame = ({ onExit }) => {
     setNarratorSpeaking(true);
 
     try {
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('edge-tts narrator wait exceeded')), 14000)
-      );
-      const blobPromise = reframeAPI.speak(
-        textToSpeak,
-        "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
-        {
-          persona: 'narrator',
-          voice: 'Neerja',
-          language: 'en',
-        }
-      );
-      const audioBlob = await Promise.race([blobPromise, timeoutPromise]);
+      const usePrefetched =
+        textToSpeak === ROOFTOP_NARRATOR_TEXT && prefetchedNarratorBlobRef.current;
+      const audioBlob = usePrefetched
+        ? prefetchedNarratorBlobRef.current
+        : await Promise.race([
+            reframeAPI.speak(
+              textToSpeak,
+              "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
+              {
+                persona: 'narrator',
+                voice: 'Neerja',
+                language: 'en',
+              }
+            ),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('edge-tts narrator wait exceeded')), 14000)
+            ),
+          ]);
       if (narratorTokenRef.current !== token) return;
 
       const audioUrl = URL.createObjectURL(audioBlob);
@@ -2509,9 +2521,98 @@ const ReframeGame = ({ onExit }) => {
     }
   };
 
-  // Auto-play the Indian edge-tts Narrator welcome when the player arrives on the Rooftop Deck
+  // Pre-fetch Rooftop Narrator edge-tts voice during loading screen so it plays with 0ms wait
+  useEffect(() => {
+    let cancelled = false;
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) setLoadingTimedOut(true);
+    }, 6500);
+
+    const voiceTimeout = setTimeout(() => {
+      if (!cancelled) setNarratorAudioReady(true);
+    }, 4500);
+
+    reframeAPI
+      .speak(
+        ROOFTOP_NARRATOR_TEXT,
+        "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
+        {
+          persona: 'narrator',
+          voice: 'Neerja',
+          language: 'en',
+        }
+      )
+      .then((blob) => {
+        if (!cancelled && blob) {
+          prefetchedNarratorBlobRef.current = blob;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(voiceTimeout);
+        if (!cancelled) setNarratorAudioReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(safetyTimer);
+      clearTimeout(voiceTimeout);
+    };
+  }, []);
+
+  // Real asset readiness tracker (all rooms, sprites & narrator voice)
+  const loadedCheckpoints = [
+    bgLoaded,
+    lobbyBgLoaded,
+    outsideBgLoaded,
+    temple1BgLoaded,
+    temple2BgLoaded,
+    leftWingBgLoaded,
+    leftWing2BgLoaded,
+    leftWing3BgLoaded,
+    blackArmoryBgLoaded,
+    roomBgsLoaded,
+    Boolean(processedPlayerSprite),
+    kingSpriteLoaded,
+    narratorAudioReady,
+  ];
+  const rawLoadProgress = Math.round(
+    (loadedCheckpoints.filter(Boolean).length / loadedCheckpoints.length) * 100
+  );
+  const allAssetsLoaded =
+    (bgLoaded &&
+      lobbyBgLoaded &&
+      outsideBgLoaded &&
+      temple1BgLoaded &&
+      temple2BgLoaded &&
+      roomBgsLoaded &&
+      Boolean(processedPlayerSprite) &&
+      narratorAudioReady) ||
+    (loadingTimedOut && bgLoaded);
+  const worldLoadProgress = worldReady || allAssetsLoaded ? 100 : rawLoadProgress;
+
+  useEffect(() => {
+    if (worldReady) return;
+    if (allAssetsLoaded || loadingTimedOut) {
+      const revealTimer = setTimeout(() => {
+        setWorldReady(true);
+      }, 380);
+      return () => clearTimeout(revealTimer);
+    }
+  }, [allAssetsLoaded, loadingTimedOut, worldReady]);
+
+  useEffect(() => {
+    if (!worldReady) return;
+    const unmountTimer = setTimeout(() => {
+      setLoadingOverlayMounted(false);
+    }, 520);
+    return () => clearTimeout(unmountTimer);
+  }, [worldReady]);
+
+  // Auto-play the Indian edge-tts Narrator welcome right after the Loading Screen finishes
   // (React 18 StrictMode safe: only mark played once the timer actually fires!)
   useEffect(() => {
+    if (!worldReady) return;
     if (stage === 'select' && currentRoom === 'rooftop') {
       if (!hasPlayedRooftopNarrationRef.current) {
         setNarratorSubtitle(ROOFTOP_NARRATOR_TEXT);
@@ -2519,7 +2620,7 @@ const ReframeGame = ({ onExit }) => {
         const timer = setTimeout(() => {
           hasPlayedRooftopNarrationRef.current = true;
           triggerNarratorSpeech(ROOFTOP_NARRATOR_TEXT);
-        }, 350);
+        }, 220);
         return () => clearTimeout(timer);
       }
     } else {
@@ -2527,7 +2628,7 @@ const ReframeGame = ({ onExit }) => {
       setNarratorVisible(false);
       setNarratorNeedsClick(false);
     }
-  }, [stage, currentRoom]);
+  }, [stage, currentRoom, worldReady]);
 
   useEffect(() => {
     return () => stopNarratorAudio();
@@ -7837,6 +7938,147 @@ const ReframeGame = ({ onExit }) => {
             <span>{bgMusicToast.title}</span>
           </div>
         </div>
+
+        {/* Cinematic Midnight-Gold Reframe Castle Loading Screen (zero white, atmospheric AAA game style) */}
+        {loadingOverlayMounted && (
+          <div
+            className={`fixed inset-0 z-50 flex items-center justify-center p-6 overflow-hidden bg-gradient-to-b from-[#160d2e] via-[#0d071c] to-[#06030d] transition-opacity duration-500 ${
+              worldReady ? "opacity-0 pointer-events-none" : "opacity-100"
+            }`}
+          >
+            {/* Soft Blurred Castle Skyline Backdrop */}
+            <div
+              className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25 blur-[6px] scale-105"
+              style={{
+                backgroundImage:
+                  'url("https://res.cloudinary.com/dxnpcuppm/image/upload/v1784977371/reframe_game/reframe_game/background_indian_rooftop.jpg")',
+              }}
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06030d] via-[#0d071c]/70 to-[#140b2a]/65" />
+
+            {/* Warm Lantern & Moonlight Ambient Glows */}
+            <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[520px] rounded-full bg-amber-500/12 blur-[110px]" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/4 w-96 h-96 rounded-full bg-indigo-600/20 blur-[100px]" />
+            <div className="pointer-events-none absolute -top-24 right-1/4 w-80 h-80 rounded-full bg-amber-400/10 blur-[90px]" />
+
+            {/* Floating Golden Lantern Motes */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {[
+                { left: '15%', top: '72%', size: 4, delay: '0s' },
+                { left: '28%', top: '34%', size: 3, delay: '0.8s' },
+                { left: '46%', top: '80%', size: 5, delay: '0.4s' },
+                { left: '68%', top: '26%', size: 4, delay: '1.2s' },
+                { left: '82%', top: '65%', size: 3, delay: '0.6s' },
+                { left: '74%', top: '78%', size: 4, delay: '1.5s' },
+              ].map((m, idx) => (
+                <span
+                  key={idx}
+                  className="absolute rounded-full bg-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-pulse"
+                  style={{
+                    left: m.left,
+                    top: m.top,
+                    width: m.size,
+                    height: m.size,
+                    animationDelay: m.delay,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Dark-Glass Centerpiece */}
+            <div className="relative w-full max-w-xl rounded-3xl bg-[#110a21]/80 backdrop-blur-xl border border-amber-400/30 shadow-[0_24px_80px_rgba(0,0,0,0.75),0_0_50px_rgba(245,158,11,0.14)] px-8 py-9 text-center text-amber-50">
+              {/* Ornate Corner Gold Hairlines */}
+              <div className="pointer-events-none absolute top-3 left-3 w-5 h-5 border-t border-l border-amber-400/55 rounded-tl-md" />
+              <div className="pointer-events-none absolute top-3 right-3 w-5 h-5 border-t border-r border-amber-400/55 rounded-tr-md" />
+              <div className="pointer-events-none absolute bottom-3 left-3 w-5 h-5 border-b border-l border-amber-400/55 rounded-bl-md" />
+              <div className="pointer-events-none absolute bottom-3 right-3 w-5 h-5 border-b border-r border-amber-400/55 rounded-br-md" />
+
+              {/* Glowing Crest Emblem */}
+              <div className="relative mx-auto mb-5 w-16 h-16 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full bg-amber-400/20 blur-xl animate-pulse" />
+                <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-indigo-500/25 border border-amber-300/50 shadow-[0_0_24px_rgba(251,191,36,0.28)] flex items-center justify-center text-amber-300">
+                  <Brain size={28} strokeWidth={2} className="drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]" />
+                </div>
+              </div>
+
+              {/* Title & Tagline */}
+              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300/80 mb-2">
+                VitalEase Wellness Sanctuary
+              </p>
+              <h2 className="font-pixel-title text-lg sm:text-xl tracking-wider bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent drop-shadow-[0_2px_14px_rgba(251,191,36,0.3)] mb-2">
+                REFRAME CASTLE
+              </h2>
+              <p className="text-xs text-indigo-200/75 mb-7">
+                A calm virtual world designed to steady your mind
+              </p>
+
+              {/* Sleek Luminous Progress Bar */}
+              <div className="mb-6 text-left">
+                <div className="flex items-center justify-between mb-2.5 text-xs">
+                  <span className="text-amber-100/85 font-medium tracking-wide">
+                    {worldLoadProgress >= 100
+                      ? "Castle ready — entering world..."
+                      : !bgLoaded || !lobbyBgLoaded
+                        ? "Preparing Rooftop Deck & Lobby..."
+                        : !outsideBgLoaded || !roomBgsLoaded
+                          ? "Loading Courtyard & Reflection Suites..."
+                          : !temple1BgLoaded || !temple2BgLoaded
+                            ? "Illuminating Sacred Temple..."
+                            : "Awakening Mentors & Narrator..."}
+                  </span>
+                  <span className="font-mono font-bold text-amber-300 tabular-nums">
+                    {worldLoadProgress}%
+                  </span>
+                </div>
+
+                {/* Progress Track */}
+                <div className="relative w-full h-3 rounded-full bg-[#090514] border border-amber-400/30 p-[2px] overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+                  <div
+                    className="relative h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.85)] transition-all duration-300 ease-out"
+                    style={{ width: `${Math.max(6, worldLoadProgress)}%` }}
+                  >
+                    <span className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_10px_#fff,0_0_16px_#fbbf24]" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Minimal Dark-Glass Milestone Indicators */}
+              <div className="grid grid-cols-4 gap-2 mb-6">
+                {[
+                  { label: "Rooftop", ready: bgLoaded && lobbyBgLoaded },
+                  { label: "Courtyard", ready: outsideBgLoaded && roomBgsLoaded },
+                  { label: "Temple", ready: temple1BgLoaded && temple2BgLoaded },
+                  { label: "Mentors", ready: Boolean(processedPlayerSprite) && narratorAudioReady },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`py-2 px-2 rounded-xl border text-[11px] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 ${
+                      item.ready
+                        ? "bg-amber-400/15 border-amber-300/50 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.16)]"
+                        : "bg-white/[0.03] border-white/10 text-indigo-200/45"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        item.ready
+                          ? "bg-amber-300 shadow-[0_0_6px_#fcd34d]"
+                          : "bg-indigo-300/30 animate-pulse"
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Subtle Calm Footer Quote */}
+              <div className="pt-4 border-t border-amber-400/15">
+                <p className="text-[11px] italic text-indigo-200/70 leading-relaxed">
+                  &ldquo;Take one slow breath. Every mentor inside these walls is here to listen.&rdquo;
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Top-Right VitalEase Home-Palette HUD Cards: Help (?), Music, Sound, Leave world */}
         <div className="absolute top-5 right-5 z-20 flex items-center gap-2.5">
