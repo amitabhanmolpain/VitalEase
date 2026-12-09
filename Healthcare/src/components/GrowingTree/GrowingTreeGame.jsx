@@ -18,10 +18,15 @@ import {
   RotateCcw,
   Sprout,
   Flower2,
+  Music,
+  Play,
+  Pause,
 } from "lucide-react";
 import { growingTreeAPI } from "../../services/growingTreeApi";
 import { statsAPI } from "../../services/statsApi";
 import GrowingTree3DCanvas from "./GrowingTree3DCanvas";
+import SanctuaryBackdropCanvas from "./SanctuaryBackdropCanvas";
+import { sanctuaryMusic, SANCTUARY_TRACKS } from "./sanctuaryMusicEngine";
 
 // ─── Sound Engine (Web Audio API — respects soundEnabled) ─────────────────────
 const createAudioCtx = () => new (window.AudioContext || window.webkitAudioContext)();
@@ -225,24 +230,7 @@ const buildClientFallbackTasks = (statement) => {
   };
 };
 
-// ─── Full-Screen Animated Background Particles ────────────────────────────────
-const AMBIENT_SKY_PETALS = Array.from({ length: 14 }, (_, i) => ({
-  id: i,
-  left: `${(i * 7.5 + 3) % 96}%`,
-  delay: `${(i * 1.15).toFixed(2)}s`,
-  dur: `${11 + (i % 5) * 2.2}s`,
-  size: i % 3 === 0 ? 11 : 8,
-  isLeaf: i % 3 === 1,
-}));
-
-const AMBIENT_SHORE_FIREFLIES = Array.from({ length: 12 }, (_, i) => ({
-  id: i,
-  left: `${8 + ((i * 8.2) % 86)}%`,
-  bottom: `${8 + ((i * 11) % 45)}%`,
-  delay: `${(i * 0.7).toFixed(1)}s`,
-  dur: `${4.5 + (i % 4) * 1.1}s`,
-}));
-
+// ─── Burst Particles for Task Watering ────────────────────────────────────────
 const BURST_PARTICLES = Array.from({ length: 18 }, (_, i) => {
   const angleRad = ((i * 20) * Math.PI) / 180;
   const dist = 62 + (i % 4) * 20;
@@ -289,6 +277,13 @@ const GrowingTreeGame = ({ onExit }) => {
   const [apiError, setApiError] = useState("");
   const [soundEnabled, setSoundEnabled] = useState(true);
 
+  // Sanctuary Background Music Player state (auto-plays on entry)
+  const [musicPlaying, setMusicPlaying] = useState(true);
+  const [musicTrack, setMusicTrack] = useState(SANCTUARY_TRACKS[0].id);
+  const [musicVolume, setMusicVolume] = useState(0.55);
+  const [musicMenuOpen, setMusicMenuOpen] = useState(false);
+  const userPausedMusicRef = useRef(false);
+
   // Custom tiny step state
   const [customStepText, setCustomStepText] = useState("");
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -316,11 +311,57 @@ const GrowingTreeGame = ({ onExit }) => {
 
   useEffect(() => {
     loadTreeState();
+
+    // Auto-start calming sanctuary music on entry
+    sanctuaryMusic.setVolume(0.55);
+    sanctuaryMusic.start(SANCTUARY_TRACKS[0].id);
+
+    // If browser suspended Web Audio on a hard page reload, unlock seamlessly on first interaction
+    const unlockAudio = () => {
+      if (!userPausedMusicRef.current) {
+        sanctuaryMusic.resumeIfNeeded();
+      }
+    };
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio, { passive: true });
+
     return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
       if (breathTimerRef.current) clearInterval(breathTimerRef.current);
       if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+      sanctuaryMusic.stop();
     };
   }, []);
+
+  const handleToggleMusic = () => {
+    if (musicPlaying) {
+      userPausedMusicRef.current = true;
+      sanctuaryMusic.stop();
+      setMusicPlaying(false);
+    } else {
+      userPausedMusicRef.current = false;
+      sanctuaryMusic.setVolume(musicVolume);
+      sanctuaryMusic.start(musicTrack);
+      setMusicPlaying(true);
+    }
+  };
+
+  const handleSelectTrack = (trackId) => {
+    setMusicTrack(trackId);
+    sanctuaryMusic.setTrack(trackId);
+    if (!musicPlaying) {
+      userPausedMusicRef.current = false;
+      sanctuaryMusic.setVolume(musicVolume);
+      sanctuaryMusic.start(trackId);
+      setMusicPlaying(true);
+    }
+  };
+
+  const handleVolumeChange = (val) => {
+    setMusicVolume(val);
+    sanctuaryMusic.setVolume(val);
+  };
 
   // Announce stage evolution when growth crosses a milestone
   useEffect(() => {
@@ -708,34 +749,6 @@ const GrowingTreeGame = ({ onExit }) => {
   return (
     <div className="min-h-screen w-full text-[#131126] flex flex-col relative overflow-hidden bg-[#CFE9EE]">
       <style>{`
-        @keyframes gt-bg-pan {
-          0% { transform: scale(1.05) translate3d(-1.2%, -0.6%, 0); }
-          50% { transform: scale(1.09) translate3d(1.2%, 0.6%, 0); }
-          100% { transform: scale(1.05) translate3d(-1.2%, -0.6%, 0); }
-        }
-        @keyframes gt-mist-drift {
-          0% { transform: translateX(-18%) scaleY(1); opacity: 0.25; }
-          50% { transform: translateX(18%) scaleY(1.12); opacity: 0.48; }
-          100% { transform: translateX(-18%) scaleY(1); opacity: 0.25; }
-        }
-        @keyframes gt-sunbeam-pulse {
-          0%, 100% { opacity: 0.22; transform: rotate(-18deg) scaleX(0.95); }
-          50% { opacity: 0.45; transform: rotate(-16deg) scaleX(1.08); }
-        }
-        @keyframes gt-lake-shimmer {
-          0%, 100% { opacity: 0.18; transform: translateY(0px) scaleX(0.98); }
-          50% { opacity: 0.36; transform: translateY(-4px) scaleX(1.03); }
-        }
-        @keyframes gt-sky-petal {
-          0% { transform: translate3d(0, -8vh, 0) rotate(0deg); opacity: 0; }
-          12% { opacity: 0.85; }
-          88% { opacity: 0.8; }
-          100% { transform: translate3d(110px, 108vh, 0) rotate(320deg); opacity: 0; }
-        }
-        @keyframes gt-shore-firefly {
-          0%, 100% { transform: translate(0, 0) scale(0.8); opacity: 0.3; }
-          50% { transform: translate(12px, -22px) scale(1.25); opacity: 0.95; }
-        }
         @keyframes gt-burst-fly {
           0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
           70% { opacity: 1; }
@@ -747,69 +760,14 @@ const GrowingTreeGame = ({ onExit }) => {
           80% { transform: translate(-50%, -14px) scale(1); opacity: 1; }
           100% { transform: translate(-50%, -26px) scale(0.95); opacity: 0; }
         }
+        @keyframes gt-eq-bar {
+          0%, 100% { transform: scaleY(0.35); }
+          50% { transform: scaleY(1); }
+        }
       `}</style>
 
-      {/* ── FULL-SCREEN MULTI-LAYER ANIMATED NANO BANANA SANCTUARY BACKGROUND ── */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        {/* Layer 1: Nano Banana Panoramic Ghibli Sanctuary Lake & Blossom Horizon with Smooth Drift */}
-        <img
-          src="/growing_tree_3d/sanctuary_sky_bg.png"
-          alt=""
-          aria-hidden="true"
-          className="w-full h-full object-cover"
-          style={{ animation: "gt-bg-pan 34s ease-in-out infinite" }}
-        />
-
-        {/* Layer 2: Soft Atmospheric Sunbeams */}
-        <div
-          className="absolute -top-24 left-1/4 w-[480px] h-[760px] bg-gradient-to-b from-[#FFF7D6]/60 via-[#FFE6F0]/20 to-transparent blur-2xl"
-          style={{ animation: "gt-sunbeam-pulse 11s ease-in-out infinite" }}
-        />
-
-        {/* Layer 3: Drifting Valley Mist Clouds */}
-        <div
-          className="absolute top-[36%] -left-1/4 w-[150%] h-44 bg-gradient-to-r from-transparent via-white/55 to-transparent blur-2xl"
-          style={{ animation: "gt-mist-drift 22s ease-in-out infinite" }}
-        />
-
-        {/* Layer 4: Shimmering Mirror-Lake Glow at Bottom */}
-        <div
-          className="absolute bottom-0 inset-x-0 h-48 bg-gradient-to-t from-[#BCE0FD]/45 via-[#6BE8B9]/20 to-transparent blur-xl"
-          style={{ animation: "gt-lake-shimmer 7s ease-in-out infinite" }}
-        />
-
-        {/* Layer 5: Floating Shore Fireflies */}
-        {AMBIENT_SHORE_FIREFLIES.map((f) => (
-          <span
-            key={f.id}
-            className="absolute w-2 h-2 rounded-full bg-[#F9C82E]"
-            style={{
-              left: f.left,
-              bottom: f.bottom,
-              boxShadow: "0 0 12px 3px rgba(249, 200, 46, 0.85)",
-              animation: `gt-shore-firefly ${f.dur} ease-in-out ${f.delay} infinite`,
-            }}
-          />
-        ))}
-
-        {/* Layer 6: Drifting Sakura Petals & Mint Leaves Across the Sky */}
-        {AMBIENT_SKY_PETALS.map((p) => (
-          <span
-            key={p.id}
-            className={`absolute top-0 rounded-tl-full rounded-br-full border ${
-              p.isLeaf
-                ? "bg-[#6BE8B9]/90 border-[#131126]/30"
-                : "bg-[#FDD0DC]/95 border-[#FF85A6]/60"
-            }`}
-            style={{
-              left: p.left,
-              width: `${p.size}px`,
-              height: `${Math.round(p.size * 0.72)}px`,
-              animation: `gt-sky-petal ${p.dur} linear ${p.delay} infinite`,
-            }}
-          />
-        ))}
-      </div>
+      {/* ── REAL-TIME WEBGL ANIMATED NANO BANANA SANCTUARY BACKGROUND ── */}
+      <SanctuaryBackdropCanvas />
 
       {/* ── Top Header Bar ── */}
       <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex flex-wrap items-center justify-between gap-3">
@@ -817,6 +775,7 @@ const GrowingTreeGame = ({ onExit }) => {
           type="button"
           onClick={() => {
             playClickSound(soundEnabled);
+            sanctuaryMusic.stop();
             onExit?.();
           }}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/95 hover:bg-white border-2 border-[#131126] shadow-[3px_3px_0_#131126] font-retro-mono font-bold text-xs text-[#131126] transition active:translate-x-[1px] active:translate-y-[1px]"
@@ -826,6 +785,94 @@ const GrowingTreeGame = ({ onExit }) => {
         </button>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* Interactive Sanctuary Background Music Control */}
+          <div className="relative">
+            <div className="flex items-center rounded-xl border-2 border-[#131126] shadow-[3px_3px_0_#131126] overflow-hidden bg-white/95">
+              <button
+                type="button"
+                onClick={handleToggleMusic}
+                className={`flex items-center gap-2 px-3.5 py-2.5 font-retro-mono font-bold text-xs transition ${
+                  musicPlaying
+                    ? "bg-[#6BE8B9] hover:bg-[#57dca9] text-[#131126]"
+                    : "bg-[#D5C7FF] hover:bg-[#c6b5fc] text-[#131126]"
+                }`}
+                title={musicPlaying ? "Pause sanctuary music" : "Play calming sanctuary music"}
+              >
+                {musicPlaying ? <Pause size={14} /> : <Play size={14} />}
+                <span>{musicPlaying ? "Music On" : "Play Music"}</span>
+                {musicPlaying && (
+                  <span className="flex items-end gap-0.5 h-3 ml-0.5" aria-hidden="true">
+                    <span className="w-0.5 h-full bg-[#131126] rounded-full origin-bottom" style={{ animation: "gt-eq-bar 0.7s ease-in-out infinite" }} />
+                    <span className="w-0.5 h-full bg-[#131126] rounded-full origin-bottom" style={{ animation: "gt-eq-bar 0.55s ease-in-out 0.15s infinite" }} />
+                    <span className="w-0.5 h-full bg-[#131126] rounded-full origin-bottom" style={{ animation: "gt-eq-bar 0.8s ease-in-out 0.3s infinite" }} />
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMusicMenuOpen((prev) => !prev)}
+                className="px-2.5 py-2.5 border-l-2 border-[#131126] bg-white hover:bg-[#F4FAF7] text-[#131126] transition"
+                title="Choose sanctuary soundtrack & volume"
+              >
+                <Music size={14} />
+              </button>
+            </div>
+
+            {musicMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] rounded-2xl p-4 z-40 space-y-3">
+                <div className="flex items-center justify-between border-b-2 border-[#131126]/10 pb-2">
+                  <span className="font-pixel-title text-[10px] text-[#131126]">Sanctuary Music</span>
+                  <button
+                    type="button"
+                    onClick={() => setMusicMenuOpen(false)}
+                    className="font-retro-mono text-[11px] font-bold text-[#6847FF] hover:underline"
+                  >
+                    Done
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  {SANCTUARY_TRACKS.map((tr) => {
+                    const selected = musicTrack === tr.id;
+                    return (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() => handleSelectTrack(tr.id)}
+                        className={`w-full text-left px-3 py-2 rounded-xl border-2 border-[#131126] transition ${
+                          selected
+                            ? "bg-[#6847FF] text-white shadow-[2px_2px_0_#131126]"
+                            : "bg-[#F4FAF7] hover:bg-[#E2F4EC] text-[#131126]"
+                        }`}
+                      >
+                        <p className="font-retro-mono font-bold text-xs">{tr.label}</p>
+                        <p className={`font-retro-mono text-[10px] ${selected ? "text-white/85" : "text-[#383452]"}`}>
+                          {tr.subtitle}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-1">
+                  <div className="flex items-center justify-between font-retro-mono text-[11px] font-bold text-[#131126] mb-1">
+                    <span>Volume</span>
+                    <span>{Math.round(musicVolume * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.05"
+                    max="1"
+                    step="0.05"
+                    value={musicVolume}
+                    onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                    className="w-full accent-[#6847FF] cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={startCalmBreath}
