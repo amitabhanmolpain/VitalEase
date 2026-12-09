@@ -368,6 +368,19 @@ const ReframeGame = ({ onExit }) => {
   const reflectionMusicPlayerRef = useRef(null);
   const reflectionMusicContainerRef = useRef(null);
 
+  // Rooftop Narrator States
+  const ROOFTOP_NARRATOR_TEXT =
+    "Welcome to Reframe Castle. This is a virtual world designed especially to keep your mind calm and help you in your wellness journey. Feel free to express your feelings with each of the mentors.";
+  const [narratorVisible, setNarratorVisible] = useState(false);
+  const [narratorSpeaking, setNarratorSpeaking] = useState(false);
+  const [narratorNeedsClick, setNarratorNeedsClick] = useState(false);
+  const [narratorSubtitle, setNarratorSubtitle] = useState("");
+  const narratorAudioRef = useRef(null);
+  const narratorTokenRef = useRef(0);
+  const narratorHideTimerRef = useRef(null);
+  const narratorUnlockHandlerRef = useRef(null);
+  const hasPlayedRooftopNarrationRef = useRef(false);
+
   // Monk NPC States
   const [monkDialogueOpen, setMonkDialogueOpen] = useState(false);
   const [monkSpeaking, setMonkSpeaking] = useState(false);
@@ -1870,6 +1883,8 @@ const ReframeGame = ({ onExit }) => {
         setPlayerSpeaking(false);
         setMonkSpeaking(false);
         setMonkThinking(false);
+        stopNarratorAudio();
+        setNarratorVisible(false);
         setDistortionIsLoading(false);
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         setDistortionDialogueOpen(false);
@@ -2366,6 +2381,157 @@ const ReframeGame = ({ onExit }) => {
       fallbackMonkWebSpeech(textToSpeak, isKingOfAnger);
     }
   };
+
+  const stopNarratorAudio = () => {
+    narratorTokenRef.current += 1;
+    if (narratorHideTimerRef.current) {
+      clearTimeout(narratorHideTimerRef.current);
+      narratorHideTimerRef.current = null;
+    }
+    if (narratorUnlockHandlerRef.current) {
+      window.removeEventListener('pointerdown', narratorUnlockHandlerRef.current);
+      window.removeEventListener('keydown', narratorUnlockHandlerRef.current);
+      narratorUnlockHandlerRef.current = null;
+    }
+    if (narratorAudioRef.current) {
+      try {
+        narratorAudioRef.current.pause();
+        narratorAudioRef.current.src = '';
+      } catch {}
+      narratorAudioRef.current = null;
+    }
+    setNarratorSpeaking(false);
+  };
+
+  const triggerNarratorSpeech = async (textToSpeak = ROOFTOP_NARRATOR_TEXT) => {
+    stopNarratorAudio();
+    setNarratorSubtitle(textToSpeak);
+    setNarratorVisible(true);
+
+    if (!soundEnabledRef.current) {
+      setNarratorSpeaking(false);
+      return;
+    }
+
+    const token = ++narratorTokenRef.current;
+    setNarratorSpeaking(true);
+
+    try {
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('edge-tts narrator wait exceeded')), 14000)
+      );
+      const blobPromise = reframeAPI.speak(
+        textToSpeak,
+        "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
+        {
+          persona: 'narrator',
+          voice: 'Neerja',
+          language: 'en',
+        }
+      );
+      const audioBlob = await Promise.race([blobPromise, timeoutPromise]);
+      if (narratorTokenRef.current !== token) return;
+
+      const audioUrl = URL.createObjectURL(audioBlob);
+      const audio = new Audio(audioUrl);
+      audio.volume = 0.96;
+      narratorAudioRef.current = audio;
+
+      const cleanup = () => {
+        URL.revokeObjectURL(audioUrl);
+        if (narratorAudioRef.current === audio) {
+          narratorAudioRef.current = null;
+        }
+        if (narratorTokenRef.current === token) {
+          setNarratorSpeaking(false);
+          narratorHideTimerRef.current = setTimeout(() => {
+            if (narratorTokenRef.current === token) {
+              setNarratorVisible(false);
+            }
+          }, 1800);
+        }
+      };
+
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
+
+      try {
+        await audio.play();
+        if (narratorTokenRef.current === token) setNarratorNeedsClick(false);
+      } catch {
+        // Browser autoplay policy blocked before first click/keypress -> unlock on first interaction
+        if (narratorTokenRef.current !== token) return;
+        setNarratorSpeaking(false);
+        setNarratorNeedsClick(true);
+        const unlockAndPlay = () => {
+          window.removeEventListener('pointerdown', unlockAndPlay);
+          window.removeEventListener('keydown', unlockAndPlay);
+          narratorUnlockHandlerRef.current = null;
+          if (narratorTokenRef.current !== token || !soundEnabledRef.current) return;
+          setNarratorNeedsClick(false);
+          setNarratorSpeaking(true);
+          audio.play().catch(() => cleanup());
+        };
+        narratorUnlockHandlerRef.current = unlockAndPlay;
+        window.addEventListener('pointerdown', unlockAndPlay, { once: true });
+        window.addEventListener('keydown', unlockAndPlay, { once: true });
+      }
+    } catch {
+      if (narratorTokenRef.current !== token) return;
+      // Graceful browser Indian English fallback if backend is offline
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(textToSpeak);
+        const voices = window.speechSynthesis.getVoices();
+        const indianVoice =
+          voices.find((v) => v.lang && v.lang.toLowerCase().includes('en-in')) ||
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en')) ||
+          voices[0];
+        if (indianVoice) utt.voice = indianVoice;
+        utt.lang = 'en-IN';
+        utt.rate = 0.92;
+        utt.pitch = 1.0;
+        utt.onend = () => {
+          if (narratorTokenRef.current === token) {
+            setNarratorSpeaking(false);
+            narratorHideTimerRef.current = setTimeout(() => {
+              if (narratorTokenRef.current === token) setNarratorVisible(false);
+            }, 1800);
+          }
+        };
+        utt.onerror = () => {
+          if (narratorTokenRef.current === token) setNarratorSpeaking(false);
+        };
+        window.speechSynthesis.speak(utt);
+      } else {
+        setNarratorSpeaking(false);
+      }
+    }
+  };
+
+  // Auto-play the Indian edge-tts Narrator welcome when the player arrives on the Rooftop Deck
+  // (React 18 StrictMode safe: only mark played once the timer actually fires!)
+  useEffect(() => {
+    if (stage === 'select' && currentRoom === 'rooftop') {
+      if (!hasPlayedRooftopNarrationRef.current) {
+        setNarratorSubtitle(ROOFTOP_NARRATOR_TEXT);
+        setNarratorVisible(true);
+        const timer = setTimeout(() => {
+          hasPlayedRooftopNarrationRef.current = true;
+          triggerNarratorSpeech(ROOFTOP_NARRATOR_TEXT);
+        }, 350);
+        return () => clearTimeout(timer);
+      }
+    } else {
+      stopNarratorAudio();
+      setNarratorVisible(false);
+      setNarratorNeedsClick(false);
+    }
+  }, [stage, currentRoom]);
+
+  useEffect(() => {
+    return () => stopNarratorAudio();
+  }, []);
 
   const triggerMonkSpeech = async (
     textToSpeak = "Sit with me a while. There is no hurry.",
@@ -6747,6 +6913,7 @@ const ReframeGame = ({ onExit }) => {
       soundEnabledRef.current = next;
       if (!next) {
         stopRainAudio();
+        stopNarratorAudio();
         if (receptionistAudioRef.current) {
           try {
             receptionistAudioRef.current.pause();
@@ -6995,6 +7162,79 @@ const ReframeGame = ({ onExit }) => {
               </button>
             </div>
 
+          </div>
+        )}
+
+        {/* Rooftop Deck VitalEase Home-Style Narrator Welcome Card */}
+        {currentRoom === 'rooftop' && narratorVisible && (
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-2xl z-40 rounded-2xl bg-white border-[3px] border-[#131126] shadow-[6px_6px_0_#131126] overflow-hidden text-[#131126]">
+            {/* Pastel Top Accent Strip */}
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[#D5C7FF] border-b-[3px] border-[#131126]">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="w-8 h-8 rounded-xl bg-white border-2 border-[#131126] shadow-[2px_2px_0_#131126] flex items-center justify-center text-[#6847FF]">
+                  <Volume2 size={16} strokeWidth={2.5} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-pixel-title text-[10px] tracking-wide text-[#131126] leading-tight">
+                    REFRAME CASTLE GUIDE
+                  </span>
+                  <span className="font-retro-mono text-[11px] font-bold text-[#4C35B8] leading-tight">
+                    Narrator
+                  </span>
+                </div>
+
+                {narratorSpeaking && (
+                  <span className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6BE8B9] border-2 border-[#131126] text-[10px] font-retro-mono font-bold uppercase tracking-wider text-[#131126]">
+                    <span className="w-2 h-2 rounded-full bg-[#131126] animate-ping" />
+                    Speaking
+                  </span>
+                )}
+                {narratorNeedsClick && !narratorSpeaking && (
+                  <span className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFE69A] border-2 border-[#131126] text-[10px] font-retro-mono font-bold text-[#131126] animate-pulse">
+                    Click anywhere or Replay to listen
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onMouseEnter={playHudHoverKeySound}
+                  onClick={() => {
+                    playHudClickKeySound();
+                    setNarratorNeedsClick(false);
+                    triggerNarratorSpeech(ROOFTOP_NARRATOR_TEXT);
+                  }}
+                  title="Play / Replay narration"
+                  className="h-8 px-3 rounded-lg bg-[#BCE0FD] hover:bg-[#9FD3FC] border-2 border-[#131126] shadow-[2px_2px_0_#131126] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none font-retro-mono font-bold text-xs text-[#131126] flex items-center gap-1.5 transition"
+                >
+                  <Volume2 size={14} strokeWidth={2.5} />
+                  <span>Replay</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseEnter={playHudHoverKeySound}
+                  onClick={() => {
+                    playEscCloseSound();
+                    stopNarratorAudio();
+                    setNarratorNeedsClick(false);
+                    setNarratorVisible(false);
+                  }}
+                  title="Dismiss"
+                  aria-label="Close narrator card"
+                  className="w-8 h-8 rounded-lg bg-[#FDD0DC] hover:bg-[#FF85A6] border-2 border-[#131126] shadow-[2px_2px_0_#131126] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none font-retro-mono font-bold text-xs text-[#131126] flex items-center justify-center transition"
+                >
+                  X
+                </button>
+              </div>
+            </div>
+
+            {/* Clean White Card Body */}
+            <div className="px-5 py-4 bg-white">
+              <p className="font-retro-mono text-sm sm:text-[15px] font-semibold leading-relaxed text-[#24213A]">
+                &ldquo;{narratorSubtitle || ROOFTOP_NARRATOR_TEXT}&rdquo;
+              </p>
+            </div>
           </div>
         )}
 

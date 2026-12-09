@@ -400,6 +400,11 @@ def load_model_background():
         model_loading = False
 
 SAINT_GREETING_TEXT = "Whatever you carry, you can set it down here. Shall we look at it together?"
+NARRATOR_WELCOME_TEXT = (
+    "Welcome to Reframe Castle. This is a virtual world designed especially to keep "
+    "your mind calm and help you in your wellness journey. Feel free to express your "
+    "feelings with each of the mentors."
+)
 MONK_PREWARM_LINES = [
     "Sit with me a while. There is no hurry.",
     "Breathe in slowly.",
@@ -409,6 +414,11 @@ MONK_PREWARM_LINES = [
 ]
 
 def _prewarm_saint_greeting():
+    try:
+        _synthesize_edge_tts_mp3_bytes(NARRATOR_WELCOME_TEXT, voice="en-IN-NeerjaExpressiveNeural", rate="-6%", pitch="-2Hz", volume="+5%")
+        print("[TTS] Pre-warmed Rooftop Narrator welcome in edge-tts cache!")
+    except Exception as e:
+        print(f"[TTS Warm Warning] Could not pre-warm Narrator welcome: {e}")
     try:
         _synthesize_edge_tts_mp3_bytes(SAINT_GREETING_TEXT, voice="en-IN-PrabhatNeural", rate="-5%", pitch="-4Hz", volume="+0%")
         print("[TTS] Pre-warmed Saint greeting in edge-tts cache!")
@@ -463,13 +473,22 @@ def speak():
         except Exception as maya_err:
             print(f"[Maya TTS Warning] Falling back from Maya TTS: {maya_err}")
 
-    # 2. Fast, free Indian English male voices via edge-tts (en-IN-PrabhatNeural):
+    # 2. Fast, free Indian English voices via edge-tts:
+    #    - 'narrator': Warm, expressive cinematic Indian storyteller (en-IN-NeerjaExpressiveNeural)
     #    - 'king': Deep, masculine, commanding Indian royal baritone (-12Hz pitch preserves crisp Indian accent)
     #    - 'monk': Serene, unhurried, deeply meditative Temple Monk (-8Hz pitch, -11% rate)
     #    - 'saint': Calm, warm, wise Indian sage (-4Hz pitch, -5% rate)
-    if persona in ("saint", "king", "monk"):
+    if persona in ("saint", "king", "monk", "narrator"):
         try:
-            if persona == "king":
+            if persona == "narrator":
+                edge_mp3 = _synthesize_edge_tts_mp3_bytes(
+                    text=text,
+                    voice="en-IN-NeerjaExpressiveNeural",
+                    rate="-6%",
+                    pitch="-2Hz",
+                    volume="+5%",
+                )
+            elif persona == "king":
                 edge_mp3 = _synthesize_edge_tts_mp3_bytes(
                     text=text,
                     voice="en-IN-PrabhatNeural",
