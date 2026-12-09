@@ -6157,13 +6157,17 @@ const ReframeGame = ({ onExit }) => {
     const guideName = isKingRoom ? "King of Anger" : "Saint";
     const aiPromise = reframeAPI.respondAffirmation(typedText)
       .then((res) => {
-        // Pre-warm Saint's edge-tts audio in backend cache while the player is still speaking!
-        if (!isKingRoom && res) {
+        // Pre-warm Saint or King edge-tts audio in backend cache while the player is still speaking!
+        if (res) {
           const prewarmLine = res.needs_human_support
             ? res.message
             : (res.full_response || res.grounded_hope);
           if (prewarmLine) {
-            reframeAPI.speak(prewarmLine, "", { persona: 'saint', voice: 'Arjun', language: 'en' }).catch(() => {});
+            reframeAPI.speak(prewarmLine, "", {
+              persona: isKingRoom ? 'king' : 'saint',
+              voice: 'Arjun',
+              language: 'en',
+            }).catch(() => {});
           }
         }
         return { ok: true, data: res };

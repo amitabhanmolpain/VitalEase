@@ -294,12 +294,13 @@ def _synthesize_edge_tts_mp3_bytes(
     voice: str = "en-IN-PrabhatNeural",
     rate: str = "-4%",
     pitch: str = "-6Hz",
+    volume: str = "+0%",
 ) -> bytes:
     """
     Synthesizes fast, natural Indian English male speech via edge-tts (no API key required).
     Returns MP3 bytes and caches results in memory for instant replay.
     """
-    cache_key = ("edge", text, voice, rate, pitch)
+    cache_key = ("edge", text, voice, rate, pitch, volume)
     if cache_key in _TTS_CACHE:
         return _TTS_CACHE[cache_key]
 
@@ -307,7 +308,7 @@ def _synthesize_edge_tts_mp3_bytes(
     import edge_tts
 
     async def _run() -> bytes:
-        comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+        comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, volume=volume)
         chunks = []
         async for chunk in comm.stream():
             if chunk.get("type") == "audio" and chunk.get("data"):
@@ -395,10 +396,15 @@ SAINT_GREETING_TEXT = "Whatever you carry, you can set it down here. Shall we lo
 
 def _prewarm_saint_greeting():
     try:
-        _synthesize_edge_tts_mp3_bytes(SAINT_GREETING_TEXT, voice="en-IN-PrabhatNeural", rate="-4%", pitch="-6Hz")
+        _synthesize_edge_tts_mp3_bytes(SAINT_GREETING_TEXT, voice="en-IN-PrabhatNeural", rate="-5%", pitch="-4Hz", volume="+0%")
         print("[TTS] Pre-warmed Saint greeting in edge-tts cache!")
     except Exception as e:
         print(f"[TTS Warm Warning] Could not pre-warm Saint greeting: {e}")
+    try:
+        _synthesize_edge_tts_mp3_bytes(KING_GREETING_TEXT, voice="en-IN-PrabhatNeural", rate="-8%", pitch="-18Hz", volume="+15%")
+        print("[TTS] Pre-warmed Indian King greeting in edge-tts cache!")
+    except Exception as e:
+        print(f"[TTS Warm Warning] Could not pre-warm King greeting: {e}")
 
 # Proactively trigger background pre-warm for Saint edge-tts greeting & Parler-TTS
 threading.Thread(target=_prewarm_saint_greeting, daemon=True).start()
@@ -437,15 +443,27 @@ def speak():
         except Exception as maya_err:
             print(f"[Maya TTS Warning] Falling back from Maya TTS: {maya_err}")
 
-    # 2. Fast, free Indian English male voice via edge-tts (en-IN-PrabhatNeural) for the Saint
-    if persona == "saint":
+    # 2. Fast, free Indian English male voices via edge-tts (en-IN-PrabhatNeural):
+    #    - 'king': Deep, masculine, commanding royal Indian baritone (-18Hz pitch, -8% rate, +15% volume)
+    #    - 'saint': Calm, warm, wise Indian sage (-4Hz pitch, -5% rate)
+    if persona in ("saint", "king"):
         try:
-            edge_mp3 = _synthesize_edge_tts_mp3_bytes(
-                text=text,
-                voice="en-IN-PrabhatNeural",
-                rate="-4%",
-                pitch="-6Hz",
-            )
+            if persona == "king":
+                edge_mp3 = _synthesize_edge_tts_mp3_bytes(
+                    text=text,
+                    voice="en-IN-PrabhatNeural",
+                    rate="-8%",
+                    pitch="-18Hz",
+                    volume="+15%",
+                )
+            else:
+                edge_mp3 = _synthesize_edge_tts_mp3_bytes(
+                    text=text,
+                    voice="en-IN-PrabhatNeural",
+                    rate="-5%",
+                    pitch="-4Hz",
+                    volume="+0%",
+                )
             resp = send_file(io.BytesIO(edge_mp3), mimetype="audio/mpeg")
             resp.headers["X-TTS-Provider"] = "edge-tts"
             return resp
