@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const GUARD_IMAGE_URLS = {
   front: '/models/bw_room/guard_front.png?v=2',
+  front_blink: '/models/bw_room/guard_front_blink.png?v=1',
   front_w2: '/models/bw_room/guard_front_w2.png?v=2',
   back: '/models/bw_room/guard_back.png?v=2',
   back_w2: '/models/bw_room/guard_back_w2.png?v=2',
@@ -10,18 +11,18 @@ const GUARD_IMAGE_URLS = {
 };
 
 const GUEST_IMAGE_URLS = {
-  citizen_1_t1: '/models/bw_room/citizen_1_t1.png?v=1',
-  citizen_1_t2: '/models/bw_room/citizen_1_t2.png?v=1',
-  citizen_1_blink: '/models/bw_room/citizen_1_blink.png?v=1',
-  citizen_2_t1: '/models/bw_room/citizen_2_t1.png?v=1',
-  citizen_2_t2: '/models/bw_room/citizen_2_t2.png?v=1',
-  citizen_2_blink: '/models/bw_room/citizen_2_blink.png?v=1',
-  citizen_3_t1: '/models/bw_room/citizen_3_t1.png?v=1',
-  citizen_3_t2: '/models/bw_room/citizen_3_t2.png?v=1',
-  citizen_3_blink: '/models/bw_room/citizen_3_blink.png?v=1',
-  citizen_4_t1: '/models/bw_room/citizen_4_t1.png?v=1',
-  citizen_4_t2: '/models/bw_room/citizen_4_t2.png?v=1',
-  citizen_4_blink: '/models/bw_room/citizen_4_blink.png?v=1',
+  citizen_1_t1: '/models/bw_room/citizen_1_t1.png?v=2',
+  citizen_1_t2: '/models/bw_room/citizen_1_t2.png?v=2',
+  citizen_1_blink: '/models/bw_room/citizen_1_blink.png?v=2',
+  citizen_2_t1: '/models/bw_room/citizen_2_t1.png?v=2',
+  citizen_2_t2: '/models/bw_room/citizen_2_t2.png?v=2',
+  citizen_2_blink: '/models/bw_room/citizen_2_blink.png?v=2',
+  citizen_3_t1: '/models/bw_room/citizen_3_t1.png?v=2',
+  citizen_3_t2: '/models/bw_room/citizen_3_t2.png?v=2',
+  citizen_3_blink: '/models/bw_room/citizen_3_blink.png?v=2',
+  citizen_4_t1: '/models/bw_room/citizen_4_t1.png?v=2',
+  citizen_4_t2: '/models/bw_room/citizen_4_t2.png?v=2',
+  citizen_4_blink: '/models/bw_room/citizen_4_blink.png?v=2',
 };
 
 const KING_IMAGE_URLS = {
@@ -167,15 +168,42 @@ export class BWPalace3DManager {
     }
   }
 
-  _deformMesh({ walkTime = 0, idleTime = 0, isMoving = false, facingHorizontal = false, speakAmt = 0 }) {
+  _deformMesh({
+    walkTime = 0,
+    idleTime = 0,
+    isMoving = false,
+    facingHorizontal = false,
+    speakAmt = 0,
+    isGuard = false,
+    spearLift = 0,
+    sentryNod = 0,
+    sentryArmShift = 0,
+    isKing = false,
+    kingNod = 0,
+    kingArmWork = 0,
+  }) {
     const pos = this.charGeo.attributes.position;
     const base = this.basePositions;
+    const marchSin = Math.sin(walkTime);
+    const spearBob = isMoving
+      ? Math.abs(marchSin) * 0.022
+      : Math.sin(idleTime * 2.0) * 0.006 + spearLift;
+
     for (let i = 0; i < pos.count; i++) {
       const i3 = i * 3;
       const bx = base[i3];
       const by = base[i3 + 1];
       const nx = bx / 0.89;
       const ny = by / 0.89;
+
+      // Keep the vertical spear shaft column strictly rigid on guards so it never bends like rubber
+      // (both while marching sideways and when performing standing sentry spear salutes)
+      if (isGuard && ((facingHorizontal && nx > 0.28) || (!isMoving && nx > 0.26))) {
+        pos.array[i3] = bx;
+        pos.array[i3 + 1] = by + spearBob;
+        pos.array[i3 + 2] = 0.08 + spearLift * 0.35;
+        continue;
+      }
 
       // Smooth cylindrical 3D depth across torso, shoulders & turban
       let z = Math.cos(Math.min(1.35, Math.abs(nx)) * 1.1) * 0.16;
@@ -189,28 +217,80 @@ export class BWPalace3DManager {
         x *= 1 + breath * 0.4;
       }
 
-      // Expressive conversational head nod & raised gesturing arm swell
-      if (speakAmt > 0 && ny > 0.36) {
-        const nod = Math.sin(idleTime * 5.4) * 0.024 * speakAmt;
-        y += nod;
-        z += Math.abs(nod) * 0.8;
-      } else if (speakAmt > 0 && nx > 0.25 && ny > -0.25 && ny <= 0.28) {
-        const gesture = Math.sin(idleTime * 6.5) * 0.03 * speakAmt;
-        y += gesture;
-        z += Math.max(0, gesture) * 1.2;
+      // Guard free-arm counter-phase marching swing (back/trailing clenched fist)
+      if (isGuard && isMoving && facingHorizontal && nx < -0.14 && ny > -0.34 && ny < 0.22) {
+        const armWeight = Math.min(1, (-0.14 - nx) / 0.32);
+        const armSwing = -marchSin * armWeight;
+        x += armSwing * 0.068;
+        y += Math.abs(armSwing) * 0.026;
+        z += armSwing * 0.05;
       }
 
-      // 3D articulated leg swing while marching
-      if (isMoving && ny < -0.42) {
-        const legWeight = Math.min(1, (-0.42 - ny) / 0.48);
-        const sideSign = bx >= 0 ? 1 : -1;
-        const swing = Math.sin(walkTime) * sideSign * legWeight;
+      // Standing guard sentry duties: respectful head nod & free-hand gauntlet/belt adjustment
+      if (isGuard && !isMoving) {
+        if (sentryNod !== 0 && ny > 0.34 && nx <= 0.26) {
+          const headWeight = Math.min(1, (ny - 0.34) / 0.45);
+          y += sentryNod * headWeight;
+          z += Math.abs(sentryNod) * 0.7 * headWeight;
+        }
+        if (sentryArmShift !== 0 && nx < -0.16 && ny > -0.32 && ny < 0.22) {
+          const armWeight = Math.min(1, (-0.16 - nx) / 0.3);
+          y += sentryArmShift * armWeight;
+          z += Math.max(0, sentryArmShift) * 0.85 * armWeight;
+        }
+      }
+
+      // Seated King royal animations: regal head nods, clean golden scepter lift/tap & left armrest gesture
+      if (isKing) {
+        if (kingNod !== 0 && ny > 0.30 && Math.abs(nx) < 0.36) {
+          const headWeight = Math.min(1, (ny - 0.30) / 0.45);
+          y += kingNod * headWeight;
+          z += Math.max(0, -kingNod) * 0.95 * headWeight;
+        }
+        // Right side holds golden scepter: lift cleanly as a rigid unit so the scepter never bends
+        if (kingArmWork !== 0 && nx > 0.24 && ny > -0.45 && ny < 0.55) {
+          const scepterWeight = Math.min(1, (nx - 0.24) / 0.16);
+          y += kingArmWork * scepterWeight;
+          z += Math.max(0, kingArmWork) * 0.65 * scepterWeight;
+        } else if (kingArmWork !== 0 && nx < -0.18 && ny > -0.28 && ny <= 0.22) {
+          // Subtle left-hand royal gesture on armrest
+          const armWeight = Math.min(1, (-0.18 - nx) / 0.28);
+          y += Math.sin(idleTime * 2.6) * 0.024 * armWeight;
+          z += 0.02 * armWeight;
+        }
+      }
+
+      // Expressive conversational head nod & raised gesturing hand/arm motion (for talking courtiers)
+      if (speakAmt > 0 && ny > 0.34) {
+        const nod = Math.sin(idleTime * 5.8) * 0.032 * speakAmt;
+        y += nod;
+        z += Math.abs(nod) * 0.9;
+      } else if (speakAmt > 0 && nx > 0.16 && ny > -0.34 && ny <= 0.24) {
+        const armWeight = Math.min(1, (nx - 0.16) / 0.28);
+        const gestureY = Math.sin(idleTime * 6.8) * 0.058 * speakAmt * armWeight;
+        const gestureX = Math.cos(idleTime * 4.4) * 0.028 * speakAmt * armWeight;
+        x += gestureX;
+        y += gestureY;
+        z += Math.max(0, gestureY) * 1.4;
+      } else if (speakAmt > 0 && nx < -0.18 && ny > -0.34 && ny <= 0.22) {
+        // Subtle secondary off-hand emphasis while speaking
+        const offWeight = Math.min(1, (-0.18 - nx) / 0.28);
+        const offGesture = Math.sin(idleTime * 5.2 + 1.2) * 0.026 * speakAmt * offWeight;
+        y += offGesture;
+        z += Math.max(0, offGesture) * 0.8;
+      }
+
+      // 3D articulated leg swing while marching (strictly isolated to legs, away from spear)
+      if (isMoving && ny < -0.44 && (!facingHorizontal || nx < 0.24)) {
+        const legWeight = Math.min(1, (-0.44 - ny) / 0.46);
+        const sideSign = facingHorizontal ? (nx >= -0.05 ? 1 : -1) : (bx >= 0 ? 1 : -1);
+        const swing = marchSin * sideSign * legWeight;
         if (facingHorizontal) {
-          x += swing * 0.065;
-          y += Math.max(0, swing) * 0.04;
-          z += swing * 0.10;
+          x += swing * 0.085;
+          y += Math.max(0, swing) * 0.055;
+          z += swing * 0.09;
         } else {
-          y += Math.max(0, swing) * 0.065;
+          y += Math.max(0, swing) * 0.072;
           z += swing * 0.16;
         }
       }
@@ -245,32 +325,83 @@ export class BWPalace3DManager {
     return this.guestTargets[index];
   }
 
-  renderGuard(index, { dx = 0, dy = 0, dt = 0.016, isMoving = false, facing = 1, reducedMotion = false }) {
+  renderGuard(index, { dx = 0, dy = 0, dt = 0.016, isMoving = false, facing = 1, reducedMotion = false, besideKing = false }) {
     const st = this._getGuardTarget(index);
     if (this.disposed || (!this.images.front && !this.images.right_1)) return null;
 
     const clampedDt = Math.min(dt, 0.05);
     if (!reducedMotion) {
       st.idleTime += clampedDt;
-      if (isMoving) st.walkTime += clampedDt * 8.4;
+      // Disciplined military march cadence (~1.85 strides/sec instead of jittery buzzing)
+      if (isMoving) st.walkTime += clampedDt * 5.8;
     }
 
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
     const facingHorizontal = isMoving && absX >= absY * 0.55;
-    const stepIdx = Math.floor((st.walkTime / Math.PI) * 2) % 2;
+    const stepIdx = Math.floor(st.walkTime / Math.PI) % 2;
+
+    // Periodic natural eye blinking for standing / front-facing guards (0.19s every ~3.1-4.1s, staggered)
+    const blinkPeriod = 3.05 + (index % 4) * 0.36;
+    const blinkPhase = (st.idleTime + index * 1.17) % blinkPeriod;
+    const isBlinking = !reducedMotion && !isMoving && blinkPhase < 0.19;
+
+    // Active royal sentry duty cycle for standing guards (staggered so left & right throne guards alternate work)
+    let spearLift = 0;
+    let sentryNod = 0;
+    let sentryArmShift = 0;
+    let spearTapFlash = 0;
+    let sentryBrace = 0;
 
     let spriteKey = 'front';
     let flipX = facing >= 0 ? 1 : -1;
     let targetYaw = 0;
 
     if (!isMoving) {
-      spriteKey = 'front';
-      targetYaw = reducedMotion ? 0 : Math.sin(st.idleTime * 1.15) * 0.22;
+      spriteKey = isBlinking && this.images.front_blink ? 'front_blink' : 'front';
+      if (!reducedMotion) {
+        const cycleDur = besideKing ? 6.2 : 7.4;
+        const cyclePhase = (st.idleTime + index * 2.95) % cycleDur;
+
+        if (cyclePhase < 1.55) {
+          // Phase 1: Ceremonial spear lift, hold at attention & firm marble floor-tap salute
+          if (cyclePhase < 0.45) {
+            const p = cyclePhase / 0.45;
+            spearLift = Math.sin(p * Math.PI * 0.5) * (besideKing ? 0.125 : 0.085);
+            sentryArmShift = Math.sin(p * Math.PI * 0.5) * 0.025;
+          } else if (cyclePhase < 0.9) {
+            spearLift = besideKing ? 0.125 : 0.085;
+            sentryArmShift = 0.025;
+            sentryNod = -0.014;
+          } else if (cyclePhase < 1.18) {
+            const p = (cyclePhase - 0.9) / 0.28;
+            spearLift = (1 - p * p) * (besideKing ? 0.125 : 0.085);
+          } else {
+            // Crisp impact settle on marble floor
+            const p = (cyclePhase - 1.18) / 0.37;
+            spearTapFlash = Math.max(0, 1 - p * 2.2);
+            sentryBrace = Math.sin(p * Math.PI) * 0.028;
+          }
+          // Face forward at crisp attention during salute
+          targetYaw = 0;
+        } else if (cyclePhase < 3.6 && besideKing) {
+          // Phase 2 (throne guards): Turn respectfully toward the King, check on him & give a dutiful nod
+          const p = (cyclePhase - 1.55) / 2.05;
+          const inwardSign = facing >= 0 ? 1 : -1;
+          const turnEnv = Math.sin(p * Math.PI);
+          targetYaw = inwardSign * 0.25 * turnEnv;
+          sentryNod = Math.sin(p * Math.PI * 2) * -0.022 * turnEnv;
+        } else {
+          // Phase 3: Vigilant court surveillance scan & alert posture check
+          const scanWave = Math.sin(st.idleTime * 0.78 + index * 1.4);
+          targetYaw = Math.sign(scanWave) * Math.pow(Math.abs(scanWave), 0.7) * 0.23;
+          sentryArmShift = Math.sin(st.idleTime * 1.6 + index) * 0.016;
+        }
+      }
     } else if (facingHorizontal) {
       flipX = dx >= 0 ? 1 : -1;
       spriteKey = stepIdx === 0 ? 'right_1' : 'right_2';
-      targetYaw = dx >= 0 ? 0.22 : -0.22;
+      targetYaw = dx >= 0 ? 0.16 : -0.16;
     } else if (dy < 0) {
       spriteKey = stepIdx === 0 ? 'back' : 'back_w2';
       flipX = 1;
@@ -291,32 +422,50 @@ export class BWPalace3DManager {
         this.charMat.needsUpdate = true;
       }
 
-      st.yaw += (targetYaw - st.yaw) * Math.min(1, clampedDt * 10);
+      st.yaw += (targetYaw - st.yaw) * Math.min(1, clampedDt * 8.5);
       this.rootGroup.rotation.y = st.yaw;
+      this.rootGroup.rotation.x = 0;
       this.rootGroup.scale.set(flipX, 1, 1);
 
-      const stepLift = isMoving && !reducedMotion ? Math.abs(Math.sin(st.walkTime)) * 0.065 : 0;
-      const breathBob = !isMoving && !reducedMotion ? Math.sin(st.idleTime * 2.1) * 0.014 : 0;
-      const stepTilt = isMoving && !reducedMotion ? Math.sin(st.walkTime) * 0.05 : 0;
+      const strideSin = Math.abs(Math.sin(st.walkTime));
+      const heelStrike = Math.pow(1 - strideSin, 2.2);
+      const stepLift = isMoving && !reducedMotion ? strideSin * 0.072 : 0;
+      const breathBob = !isMoving && !reducedMotion ? Math.sin(st.idleTime * 2.1) * 0.014 - sentryBrace * 0.45 : 0;
+      const stepTilt = isMoving && !reducedMotion ? Math.sin(st.walkTime) * 0.048 : 0;
+      const scaleYMod = isMoving && !reducedMotion
+        ? 1.0 + strideSin * 0.025 - heelStrike * 0.04
+        : 1.0 - sentryBrace + spearLift * 0.12;
+      const scaleXMod = isMoving && !reducedMotion
+        ? 1.0 - strideSin * 0.014 + heelStrike * 0.03
+        : 1.0 + sentryBrace * 0.65;
+
       this.charMesh.position.y = 0.03 + stepLift + breathBob;
       this.charMesh.rotation.z = stepTilt;
+      this.charMesh.scale.set(scaleXMod, scaleYMod, 1.0);
       this.spearGlintMesh.visible = true;
       this.shadowMesh.visible = true;
-      this.spearGlintMesh.position.y = 0.72 + stepLift + breathBob;
-      this.spearGlintMesh.material.opacity = isMoving ? 0.25 + 0.25 * Math.abs(Math.sin(st.walkTime)) : 0.2;
-      this.shadowMesh.scale.set(1 - stepLift * 1.2, 1, (1 - stepLift * 1.2) * 0.45);
-      this.shadowMat.opacity = 0.36 - stepLift * 1.0;
+      this.spearGlintMesh.position.y = 0.72 + stepLift * 0.65 + breathBob + spearLift;
+      this.spearGlintMesh.material.opacity = isMoving
+        ? 0.25 + 0.3 * strideSin
+        : Math.min(0.9, 0.24 + 0.1 * Math.sin(st.idleTime * 2.4) + spearLift * 3.8 + spearTapFlash * 0.5);
+      this.shadowMesh.scale.set(1.04 - stepLift * 1.6, 1, (1.04 - stepLift * 1.6) * 0.45);
+      this.shadowMat.opacity = isMoving ? 0.42 - stepLift * 1.4 : 0.36;
 
       this._deformMesh({
         walkTime: st.walkTime,
         idleTime: st.idleTime,
         isMoving: isMoving && !reducedMotion,
         facingHorizontal,
+        isGuard: true,
+        spearLift: reducedMotion ? 0 : spearLift,
+        sentryNod: reducedMotion ? 0 : sentryNod,
+        sentryArmShift: reducedMotion ? 0 : sentryArmShift,
       });
 
       this.renderer.setViewport(0, 0, this.charSize, this.charSize);
       this.renderer.render(this.scene, this.camera);
       outCtx.drawImage(this.renderer.domElement, 0, 0, this.charSize, this.charSize);
+      st.spearTapFlash = spearTapFlash;
       return st.canvas;
     }
 
@@ -353,11 +502,11 @@ export class BWPalace3DManager {
     const blinkPhase = (t + index * 1.13) % blinkPeriod;
     const isBlinking = !reducedMotion && blinkPhase < 0.19;
 
-    // Respectful calm conversation & gentle listening
-    const turnWave = reducedMotion ? 0 : Math.sin(t * 1.15);
-    const isSpeaking = !reducedMotion && turnWave > 0.18;
-    const speakAmt = isSpeaking ? Math.min(1, (turnWave - 0.18) * 1.5) : 0;
-    const syllableToggle = isSpeaking && Math.sin(t * 10.5) > -0.1;
+    // Expressive alternating conversation: clear mouth syllable cadence & hand gesturing
+    const turnWave = reducedMotion ? 0 : Math.sin(t * 1.25);
+    const isSpeaking = !reducedMotion && turnWave > 0.05;
+    const speakAmt = isSpeaking ? Math.min(1, (turnWave - 0.05) * 1.6) : 0;
+    const syllableToggle = isSpeaking && Math.sin(t * 9.2) > -0.22;
 
     let spriteKey = k1;
     if (isBlinking && this.images[kBlink]) {
@@ -380,9 +529,11 @@ export class BWPalace3DManager {
       this.spearGlintMesh.visible = false;
       this.shadowMesh.visible = true;
       this.rootGroup.scale.set(flipX, 1, 1);
+      this.rootGroup.rotation.x = 0;
       this.rootGroup.rotation.y = reducedMotion ? flipX * 0.16 : (0.18 + Math.sin(t * 0.9) * 0.07) * flipX;
       this.charMesh.position.y = 0.03 + (reducedMotion ? 0 : Math.sin(t * 1.9) * 0.011 + speakAmt * 0.008);
       this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 2.4) * 0.018 * speakAmt;
+      this.charMesh.scale.set(1, 1, 1);
       this.shadowMesh.scale.set(1.0, 1, 0.45);
       this.shadowMat.opacity = 0.34;
 
@@ -408,7 +559,8 @@ export class BWPalace3DManager {
   }
 
   /**
-   * Renders the animated 3D Indian King seated upright on the central throne with breathing & eye blinks.
+   * Renders the animated 3D Indian King seated squarely on the central throne,
+   * performing active royal court duties (reviewing decrees, issuing scepter commands, nodding & blinking).
    */
   renderSeatedKing(dt = 0.016, reducedMotion = false) {
     if (this.disposed || !this.images.king_throne) return null;
@@ -416,6 +568,8 @@ export class BWPalace3DManager {
       this.kingTarget = {
         canvas: createOffscreenCanvas(this.charSize),
         idleTime: 0.4,
+        workState: 'contemplating',
+        workIntensity: 0,
       };
     }
     const st = this.kingTarget;
@@ -425,9 +579,62 @@ export class BWPalace3DManager {
     }
     const t = st.idleTime;
 
-    const blinkPhase = t % 3.6;
-    const isBlinking = !reducedMotion && blinkPhase < 0.18;
+    const blinkPhase = t % 3.5;
+    const isBlinking = !reducedMotion && blinkPhase < 0.19;
     const spriteKey = isBlinking && this.images.king_throne_blink ? 'king_throne_blink' : 'king_throne';
+
+    // 6.8-second Royal Throne Presence & Scepter Cycle:
+    // 0.0-2.1s: Authoritative golden scepter lift, hold & firm tap down while surveying the court
+    // 2.1-4.5s: Attentive court listening — leans slightly forward, turns left/right to courtiers with approving nods
+    // 4.5-6.8s: Dignified seated composure with steady chest breathing & eye blinks
+    const workPhase = t % 6.8;
+    let kingYaw = 0;
+    let kingPitch = 0;
+    let kingTilt = 0;
+    let kingNod = 0;
+    let kingArmWork = 0;
+    let workState = 'contemplating';
+    let workIntensity = 0;
+
+    if (!reducedMotion) {
+      if (workPhase < 2.1) {
+        workState = 'command';
+        if (workPhase < 0.65) {
+          const p = workPhase / 0.65;
+          kingArmWork = Math.sin(p * Math.PI * 0.5) * 0.095;
+          kingPitch = -0.025 * Math.sin(p * Math.PI * 0.5);
+        } else if (workPhase < 1.35) {
+          const p = (workPhase - 0.65) / 0.7;
+          kingArmWork = 0.095 + Math.sin(p * Math.PI) * 0.015;
+          kingPitch = -0.025;
+          kingYaw = Math.sin(p * Math.PI * 2) * 0.11;
+          kingNod = -0.014 * Math.sin(p * Math.PI);
+        } else {
+          const p = (workPhase - 1.35) / 0.75;
+          kingArmWork = (1 - p * p) * 0.095;
+          kingPitch = -0.025 * (1 - p);
+          kingNod = Math.sin(p * Math.PI) * -0.022;
+        }
+        workIntensity = Math.min(1, kingArmWork / 0.095);
+      } else if (workPhase < 4.5) {
+        workState = 'listening';
+        const p = (workPhase - 2.1) / 2.4;
+        const env = Math.sin(p * Math.PI);
+        workIntensity = env;
+        kingPitch = 0.042 * env;
+        kingYaw = Math.sin(p * Math.PI * 2) * 0.15;
+        kingNod = Math.sin(p * Math.PI * 4) * -0.024 * env;
+        kingTilt = Math.sin(p * Math.PI * 2) * 0.018 * env;
+        kingArmWork = Math.sin(p * Math.PI * 2) * 0.018 * env;
+      } else {
+        workState = 'contemplating';
+        workIntensity = 0;
+        kingYaw = Math.sin(t * 0.62) * 0.075;
+        kingTilt = Math.sin(t * 0.85) * 0.011;
+      }
+    }
+    st.workState = workState;
+    st.workIntensity = workIntensity;
 
     const outCtx = st.canvas.getContext('2d');
     outCtx.clearRect(0, 0, this.charSize, this.charSize);
@@ -442,14 +649,19 @@ export class BWPalace3DManager {
       this.spearGlintMesh.visible = false;
       this.shadowMesh.visible = false; // Seated directly on existing throne velvet seat
       this.rootGroup.scale.set(1, 1, 1);
-      this.rootGroup.rotation.y = reducedMotion ? 0 : Math.sin(t * 0.65) * 0.045;
-      this.charMesh.position.y = 0.01 + (reducedMotion ? 0 : Math.sin(t * 1.55) * 0.008);
-      this.charMesh.rotation.z = reducedMotion ? 0 : Math.sin(t * 0.85) * 0.01;
+      this.rootGroup.rotation.y = kingYaw;
+      this.rootGroup.rotation.x = kingPitch;
+      this.charMesh.position.y = 0.01 + (reducedMotion ? 0 : Math.sin(t * 1.65) * 0.009 - Math.max(0, kingPitch) * 0.12);
+      this.charMesh.rotation.z = kingTilt;
+      this.charMesh.scale.set(1, 1, 1);
 
       this._deformMesh({
-        idleTime: t * 0.75,
+        idleTime: t * 0.8,
         isMoving: false,
         speakAmt: 0,
+        isKing: true,
+        kingNod,
+        kingArmWork,
       });
 
       this.renderer.setViewport(0, 0, this.charSize, this.charSize);
