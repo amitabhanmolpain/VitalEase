@@ -47,7 +47,7 @@ const FLOATING_MOTES = [
   { id: 6, left: '86%', top: '68%', size: 3, delay: 2.2, dur: 4.8 },
 ];
 
-const BreathingExercise = ({ onComplete, onClose, onPhaseSpeak, onStopAudio }) => {
+const BreathingExercise = ({ onComplete, onClose, onPhaseSpeak, onStopAudio, onHoverSound, onClickSound, onCloseSound }) => {
   const [phase, setPhase] = useState('inhale'); // inhale, hold, exhale
   const [count, setCount] = useState(PHASE_DURATION);
   const [cycle, setCycle] = useState(0);
@@ -107,6 +107,7 @@ const BreathingExercise = ({ onComplete, onClose, onPhaseSpeak, onStopAudio }) =
   }, [isActive, phase, cycle, onComplete]);
 
   const handleToggleActive = () => {
+    onClickSound?.();
     if (isActive) {
       setIsActive(false);
       onStopAudio?.();
@@ -116,6 +117,7 @@ const BreathingExercise = ({ onComplete, onClose, onPhaseSpeak, onStopAudio }) =
   };
 
   const handleClose = () => {
+    onCloseSound?.();
     setIsActive(false);
     onStopAudio?.();
     onClose?.();
@@ -183,6 +185,7 @@ const BreathingExercise = ({ onComplete, onClose, onPhaseSpeak, onStopAudio }) =
 
         {/* Close Button */}
         <button
+          onMouseEnter={() => onHoverSound?.()}
           onClick={handleClose}
           aria-label="Close meditation"
           className="absolute top-4 right-4 z-10 w-8 h-8 rounded-lg bg-[#1a0707]/90 border border-amber-400/40 hover:border-amber-300 hover:bg-[#3a1212] text-amber-300/80 hover:text-amber-200 flex items-center justify-center transition"
@@ -392,6 +395,7 @@ const BreathingExercise = ({ onComplete, onClose, onPhaseSpeak, onStopAudio }) =
         <motion.button
           whileHover={{ scale: 1.015 }}
           whileTap={{ scale: 0.985 }}
+          onMouseEnter={() => onHoverSound?.()}
           onClick={handleToggleActive}
           className={`relative z-10 w-full py-3.5 rounded-xl font-extrabold text-xs tracking-widest uppercase transition-all duration-200 border-2 flex items-center justify-center gap-2 ${
             isActive

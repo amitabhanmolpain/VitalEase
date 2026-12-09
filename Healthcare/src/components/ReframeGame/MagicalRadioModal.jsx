@@ -43,28 +43,12 @@ export const PRESERVED_RADIO_CHANNELS = [
     reply: 'Playing Desert Caravan now... Let the soothing Arabic melody calm your mind.',
   },
   {
-    id: 'yt_gladiator_theme',
-    label: 'Gladiator Theme',
-    videoId: 'V2UonJbJmD0',
-    desc: 'Relaxing ambient film score',
-    icon: Disc3,
-    reply: 'Playing Gladiator Theme now... Close your eyes and let the peaceful score ease your heart.',
-  },
-  {
     id: 'yt_etihad_boarding',
     label: 'Etihad Boarding Music',
     videoId: '1uC6t_wT_D0',
     desc: 'Calm meditative ambience (Bram Van Oost)',
     icon: Flower2,
     reply: 'Playing Etihad Boarding Music now... Feel the gentle waves of calm and focus.',
-  },
-  {
-    id: 'yt_inception_time',
-    label: 'Inception — Time',
-    videoId: 'QGe0wLjJDqA',
-    desc: 'Hans Zimmer emotional ambient journey',
-    icon: Moon,
-    reply: "Playing Inception — Time now... Let Hans Zimmer's timeless melody soothe your soul.",
   },
 ];
 
@@ -397,7 +381,7 @@ const MagicalRadioModal = ({
         transform: `translate(calc(-50% + ${radioPos.x}px), ${radioPos.y}px) scale(${radioScale})`,
         transformOrigin: 'center center',
       }}
-      className="absolute bottom-4 left-1/2 w-[94%] max-w-lg bg-[#161208]/95 border-4 border-yellow-400 text-yellow-100 p-3.5 font-mono shadow-[0_0_35px_rgba(251,191,36,0.35)] z-30 flex flex-col gap-2.5 rounded-none backdrop-blur-md transition-transform duration-75 select-none max-h-[88vh] overflow-y-auto"
+      className="absolute bottom-5 left-1/2 w-[94%] max-w-lg rounded-2xl bg-gradient-to-b from-[#21170b]/95 via-[#171108]/95 to-[#100b05]/98 border-2 border-amber-400/80 text-amber-50 p-4 font-mono shadow-[0_24px_65px_rgba(0,0,0,0.75),0_0_45px_rgba(251,191,36,0.22)] z-30 flex flex-col gap-3 backdrop-blur-xl transition-transform duration-75 select-none max-h-[88vh] overflow-y-auto"
     >
       {/* Hidden YouTube player container */}
       <div ref={ytContainerRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
@@ -405,26 +389,26 @@ const MagicalRadioModal = ({
       {/* Draggable Header */}
       <div
         onMouseDown={onMouseDownHeader}
-        className="flex justify-between items-center border-b-2 border-yellow-500/40 pb-2 cursor-grab active:cursor-grabbing bg-amber-950/30 -mx-3.5 -mt-3.5 p-3 rounded-t-none"
+        className="flex justify-between items-center border-b border-amber-400/25 pb-3 cursor-grab active:cursor-grabbing bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-transparent -mx-4 -mt-4 px-4 pt-3.5 rounded-t-2xl"
         title="Click and drag to move this popup"
       >
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-md bg-yellow-500/20 border border-yellow-400/60 flex items-center justify-center shadow-inner">
-            <Radio className={`w-4 h-4 text-yellow-300 ${isAnythingPlaying ? 'animate-pulse' : ''}`} />
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400/30 to-yellow-600/20 border border-amber-300/60 flex items-center justify-center shadow-[0_0_16px_rgba(251,191,36,0.25)]">
+            <Radio className={`w-4 h-4 text-amber-300 ${isAnythingPlaying ? 'animate-pulse' : ''}`} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h4 className="font-bold text-sm font-pixel-body text-yellow-300 tracking-wide drop-shadow">
+              <h4 className="font-bold text-base font-pixel-body text-amber-200 tracking-wide drop-shadow">
                 Magical Radio
               </h4>
-              <span className="inline-flex items-center gap-0.5 text-[9px] bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 px-1.5 py-0.5 font-mono">
+              <span className="inline-flex items-center gap-0.5 text-[9px] rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/35 px-2 py-0.5 font-mono">
                 <GripVertical className="w-2.5 h-2.5" />
-                Drag me
+                Drag
               </span>
             </div>
-            <span className="text-[9px] text-amber-400/80 font-pixel-body flex items-center gap-1 mt-0.5">
-              <Sparkles className="w-2.5 h-2.5 text-yellow-400" />
-              your palace companion
+            <span className="text-[10px] text-amber-300/75 font-pixel-body flex items-center gap-1">
+              <Sparkles className="w-2.5 h-2.5 text-amber-300" />
+              Palace Suite · Your Calm Companion
             </span>
           </div>
         </div>
@@ -437,7 +421,7 @@ const MagicalRadioModal = ({
               playRetroClickSound?.();
               onCycleScale();
             }}
-            className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-900/80 border border-yellow-400 hover:bg-yellow-500 hover:text-black text-yellow-200 font-pixel-body text-[10px] transition shadow-sm font-bold"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#271b0d] border border-amber-400/50 hover:bg-amber-400 hover:text-[#171108] text-amber-200 font-pixel-body text-[11px] transition font-bold"
             title="Toggle panel zoom (100% -> 80% -> 65%)"
           >
             <Maximize2 className="w-3 h-3" />
@@ -450,7 +434,7 @@ const MagicalRadioModal = ({
               playRetroClickSound?.();
               onSpeakStatus(radioSubtitle || "I'm here whenever you want gentle company.");
             }}
-            className="p-1 bg-amber-950/80 border border-yellow-400 hover:bg-yellow-500 hover:text-black text-yellow-200 transition shadow-sm"
+            className="p-1.5 rounded-lg bg-[#271b0d] border border-amber-400/50 hover:bg-amber-400 hover:text-[#171108] text-amber-200 transition"
             title="Replay radio status voice"
           >
             <Volume2 className="w-3.5 h-3.5" />
@@ -462,9 +446,9 @@ const MagicalRadioModal = ({
               playRetroClickSound?.();
               onClose();
             }}
-            className="px-2.5 py-0.5 bg-yellow-500 text-black border border-yellow-300 font-pixel-body text-[10px] font-bold hover:bg-yellow-400 transition shadow-sm"
+            className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-400 text-[#171108] border border-amber-200 font-pixel-body text-[11px] font-bold hover:from-amber-300 hover:to-yellow-300 transition shadow-sm"
           >
-            Esc - leave
+            Esc · leave
           </button>
         </div>
       </div>
@@ -475,7 +459,7 @@ const MagicalRadioModal = ({
           e.preventDefault();
           handleTuneIn();
         }}
-        className="flex gap-1.5"
+        className="flex gap-2"
       >
         <input
           type="text"
@@ -484,12 +468,12 @@ const MagicalRadioModal = ({
           disabled={isThinking}
           onChange={(e) => setMoodInput(e.target.value)}
           placeholder="How are you feeling? Or ask for a sound..."
-          className="flex-1 bg-[#0e0b05] border-2 border-yellow-500/50 focus:border-yellow-400 text-yellow-100 placeholder-amber-500/60 px-2.5 py-1.5 text-[11px] font-pixel-body outline-none disabled:opacity-60"
+          className="flex-1 rounded-xl bg-[#0e0a05] border border-amber-400/40 focus:border-amber-300 text-amber-50 placeholder-amber-300/45 px-3 py-2 text-xs font-pixel-body outline-none disabled:opacity-60 transition"
         />
         <button
           type="submit"
           disabled={isThinking || (!moodInput.trim() && !selectedChip)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-yellow-500 hover:bg-yellow-400 disabled:bg-amber-950/60 disabled:text-amber-500/60 text-black border border-yellow-300 font-pixel-body text-[10px] font-bold transition"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 disabled:from-amber-950/60 disabled:to-amber-950/60 disabled:text-amber-500/50 text-[#171108] border border-amber-300 font-pixel-body text-xs font-bold transition shadow-sm"
         >
           {isThinking ? (
             <>
@@ -505,7 +489,7 @@ const MagicalRadioModal = ({
         </button>
       </form>
 
-      {/* 5 Quick-Tap Mood Chips */}
+      {/* Quick-Tap Mood Chips */}
       <div className="flex flex-wrap items-center gap-1.5">
         {MOOD_CHIPS.map((chip) => {
           const isSelected = selectedChip === chip;
@@ -515,10 +499,10 @@ const MagicalRadioModal = ({
               type="button"
               disabled={isThinking}
               onClick={() => handleMoodChipClick(chip)}
-              className={`px-2 py-0.5 text-[9.5px] font-pixel-body border transition disabled:opacity-50 ${
+              className={`px-3 py-1 rounded-full text-[11px] font-pixel-body border transition disabled:opacity-50 ${
                 isSelected
-                  ? 'bg-yellow-500/25 border-yellow-400 text-yellow-200 font-bold'
-                  : 'bg-amber-950/50 border-yellow-500/35 text-amber-200 hover:border-yellow-400 hover:bg-amber-900/50'
+                  ? 'bg-amber-400/25 border-amber-300 text-amber-100 font-bold shadow-[0_0_12px_rgba(251,191,36,0.25)]'
+                  : 'bg-[#21170c]/80 border-amber-400/30 text-amber-200/85 hover:border-amber-300/80 hover:bg-amber-900/40'
               }`}
             >
               {chip}
@@ -529,23 +513,23 @@ const MagicalRadioModal = ({
 
       {/* Once-per-session Saved Favorite Prompt */}
       {showFavoriteOffer && favoriteItems.length > 0 && !crisisState && (
-        <div className="flex items-center justify-between bg-amber-950/60 border border-yellow-400/50 px-2.5 py-1.5 text-[10px] font-pixel-body">
-          <span className="inline-flex items-center gap-1.5 text-yellow-200">
-            <Heart className="w-3 h-3 text-yellow-300 fill-yellow-300/40" />
+        <div className="flex items-center justify-between rounded-xl bg-amber-950/60 border border-amber-400/45 px-3 py-2 text-[11px] font-pixel-body">
+          <span className="inline-flex items-center gap-1.5 text-amber-100">
+            <Heart className="w-3.5 h-3.5 text-amber-300 fill-amber-300/40" />
             Play something you liked before?
           </span>
           <div className="flex gap-1.5">
             <button
               type="button"
               onClick={handlePlayLikedBefore}
-              className="px-2 py-0.5 bg-yellow-500 text-black font-bold text-[9.5px] hover:bg-yellow-400"
+              className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-[#171108] font-bold text-[10px] hover:bg-amber-300"
             >
               Play saved
             </button>
             <button
               type="button"
               onClick={() => setShowFavoriteOffer(false)}
-              className="px-1.5 py-0.5 text-amber-300/80 hover:text-yellow-100 text-[9.5px]"
+              className="px-2 py-0.5 text-amber-300/80 hover:text-amber-100 text-[10px]"
             >
               Dismiss
             </button>
@@ -555,21 +539,21 @@ const MagicalRadioModal = ({
 
       {/* Status Banner / Agent Message / Crisis Banner */}
       <div
-        className={`border p-2 rounded-none text-center ${
+        className={`rounded-xl border px-3.5 py-2.5 text-center ${
           crisisState
             ? 'bg-amber-950/70 border-amber-400'
             : errorState
               ? 'bg-rose-950/45 border-amber-500/60'
-              : 'bg-amber-950/40 border-yellow-500/30'
+              : 'bg-[#120d06]/90 border-amber-400/25'
         }`}
       >
-        <p className="text-[11px] font-semibold leading-relaxed font-pixel-body text-yellow-100">
+        <p className="text-xs font-semibold leading-relaxed font-pixel-body text-amber-50">
           {radioSubtitle || "I'm here whenever you'd like a gentle sound."}
         </p>
 
         {activeDynamicTrack && !crisisState && (
-          <div className="mt-1 flex items-center justify-center gap-2 text-[9.5px] text-amber-300/90 font-pixel-body">
-            <Music className="w-3 h-3 text-yellow-300 shrink-0" />
+          <div className="mt-1.5 inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-[10px] text-amber-200 font-pixel-body">
+            <Music className="w-3 h-3 text-amber-300 shrink-0" />
             <span>
               {activeDynamicTrack.title} — {activeDynamicTrack.artist}
             </span>
@@ -577,7 +561,7 @@ const MagicalRadioModal = ({
         )}
 
         {radioSpeaking && (
-          <span className="text-[9px] text-yellow-300 font-bold uppercase tracking-wider animate-pulse mt-0.5 block font-pixel-body">
+          <span className="text-[10px] text-amber-300 font-bold uppercase tracking-wider animate-pulse mt-1 block font-pixel-body">
             speaking...
           </span>
         )}
@@ -589,7 +573,7 @@ const MagicalRadioModal = ({
               <button
                 type="button"
                 onClick={() => setShowHelplines((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-yellow-500 text-black font-pixel-body text-[10px] font-bold hover:bg-yellow-400 border border-yellow-300"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-400 text-[#171108] font-pixel-body text-[11px] font-bold hover:bg-amber-300 border border-amber-200"
               >
                 <Phone className="w-3 h-3" />
                 {showHelplines ? 'Hide helplines' : 'View helplines'}
@@ -597,19 +581,19 @@ const MagicalRadioModal = ({
               <button
                 type="button"
                 onClick={handleStayQuiet}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-950 text-amber-100 border border-yellow-500/50 font-pixel-body text-[10px] hover:border-yellow-400"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-950 text-amber-100 border border-amber-400/50 font-pixel-body text-[11px] hover:border-amber-300"
               >
                 Stay in quiet space
               </button>
             </div>
 
             {showHelplines && (
-              <div className="bg-[#0e0b05] border border-yellow-500/40 p-2 text-left text-[9.5px] font-pixel-body space-y-1">
+              <div className="rounded-lg bg-[#0e0b05] border border-amber-400/35 p-2.5 text-left text-[10px] font-pixel-body space-y-1">
                 {CRISIS_HELPLINES.map((h) => (
-                  <div key={h.region} className="flex items-start gap-1.5 text-yellow-100">
-                    <ShieldAlert className="w-3 h-3 text-yellow-400 shrink-0 mt-0.5" />
+                  <div key={h.region} className="flex items-start gap-1.5 text-amber-100">
+                    <ShieldAlert className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-yellow-300">{h.region}:</strong> {h.name} — {h.contact}
+                      <strong className="text-amber-300">{h.region}:</strong> {h.name} — {h.contact}
                     </span>
                   </div>
                 ))}
@@ -619,80 +603,89 @@ const MagicalRadioModal = ({
         )}
       </div>
 
-      {/* Preserved 4 Channel Cards (NEVER removed) */}
-      <div className="grid grid-cols-2 gap-2 pt-1 border-t-2 border-yellow-500/20">
-        {PRESERVED_RADIO_CHANNELS.map((ch, i) => {
-          const isActive = activeChannel === i;
-          const IconComponent = ch.icon;
-          return (
-            <button
-              key={ch.id}
-              type="button"
-              onClick={() => {
-                playRetroClickSound?.();
-                setCrisisState(false);
-                setErrorState(false);
-                setShowHelplines(false);
-                setShowFavoriteOffer(false);
-                if (isActive) {
-                  stopAllMusicSmoothly("Okay, I'll fade the music out. Let me know when you want to listen again.");
-                } else {
-                  setActiveDynamicTrack(null);
-                  setActiveLibraryTrackId(null);
-                  setActiveChannel(i);
-                  setRecentTrackIds(recordRecentTrack(ch.id));
-                  onSpeakStatus(ch.reply);
-                }
-              }}
-              style={{
-                borderColor: isActive ? '#facc15' : 'rgba(234, 179, 8, 0.4)',
-                backgroundColor: isActive ? 'rgba(250, 204, 21, 0.18)' : 'rgba(30, 24, 13, 0.85)',
-              }}
-              className={`relative flex flex-col items-start gap-1 px-2.5 py-1.5 border-2 text-left transition-all duration-200 rounded-none hover:border-yellow-400 hover:bg-amber-900/40 ${
-                isActive ? 'ring-2 ring-yellow-400/80 shadow-[0_0_12px_rgba(250,204,21,0.25)]' : ''
-              }`}
-            >
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold font-pixel-body" style={{ color: isActive ? '#fef08a' : '#fde047' }}>
-                <IconComponent className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
-                {ch.label}
-              </span>
-              <span className="text-[8.5px] font-pixel-body leading-tight" style={{ color: isActive ? '#fef3c7' : '#d97706' }}>
-                {ch.desc}
-              </span>
-              {isActive && (
-                <span className="absolute top-1 right-1.5 inline-flex items-center gap-1 text-[8px] text-yellow-300 font-bold font-pixel-body animate-pulse">
-                  <Music2 className="w-2.5 h-2.5" />
-                  PLAYING
-                </span>
-              )}
-              {isActive && (
-                <div className="flex gap-0.5 mt-0.5">
-                  {[1, 2, 3, 4, 5].map((b) => (
-                    <div
-                      key={b}
-                      className="w-0.5 rounded-sm animate-pulse"
-                      style={{
-                        height: `${5 + ((b * 3) % 7)}px`,
-                        backgroundColor: '#facc15',
-                        animationDelay: `${b * 0.1}s`,
-                      }}
-                    />
-                  ))}
+      {/* Curated 2 Featured Palace Channels (Desert Caravan & Etihad Boarding Music) */}
+      <div>
+        <p className="text-[10px] uppercase tracking-widest text-amber-300/70 font-bold mb-1.5">
+          Featured Palace Picks
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          {PRESERVED_RADIO_CHANNELS.map((ch, i) => {
+            const isActive = activeChannel === i;
+            const IconComponent = ch.icon;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => {
+                  playRetroClickSound?.();
+                  setCrisisState(false);
+                  setErrorState(false);
+                  setShowHelplines(false);
+                  setShowFavoriteOffer(false);
+                  if (isActive) {
+                    stopAllMusicSmoothly("Okay, I'll fade the music out. Let me know when you want to listen again.");
+                  } else {
+                    setActiveDynamicTrack(null);
+                    setActiveLibraryTrackId(null);
+                    setActiveChannel(i);
+                    setRecentTrackIds(recordRecentTrack(ch.id));
+                    onSpeakStatus(ch.reply);
+                  }
+                }}
+                className={`relative flex flex-col items-start gap-1.5 p-3 rounded-xl border text-left transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-[#21170b] border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                    : 'bg-[#1c140a]/90 border-amber-400/30 hover:border-amber-300/80 hover:bg-[#261b0e]'
+                }`}
+              >
+                <div className="w-full flex items-center justify-between gap-1">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                    isActive ? 'bg-amber-400/25 border-amber-300 text-amber-200' : 'bg-[#2a1d0f] border-amber-400/30 text-amber-300'
+                  }`}>
+                    <IconComponent className="w-3.5 h-3.5" />
+                  </div>
+                  {isActive && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-[9px] text-amber-200 font-bold uppercase tracking-wider animate-pulse">
+                      Playing
+                    </span>
+                  )}
                 </div>
-              )}
-            </button>
-          );
-        })}
+
+                <span className="text-xs font-bold font-pixel-body text-amber-100 leading-tight mt-0.5">
+                  {ch.label}
+                </span>
+                <span className="text-[10px] font-pixel-body leading-snug text-amber-200/70">
+                  {ch.desc}
+                </span>
+
+                {isActive && (
+                  <div className="flex items-end gap-0.5 h-3 mt-0.5">
+                    {[1, 2, 3, 4, 5].map((b) => (
+                      <div
+                        key={b}
+                        className="w-1 rounded-full bg-amber-300 animate-pulse"
+                        style={{
+                          height: `${5 + ((b * 3) % 7)}px`,
+                          animationDelay: `${b * 0.1}s`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Now Playing Action Row: Skip/Another + Favorite + Stop */}
       {isAnythingPlaying && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={isThinking}
             onClick={handleSkipTrack}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1 bg-amber-950/90 border-2 border-yellow-500/70 text-yellow-200 font-pixel-body text-[10.5px] hover:bg-amber-900 hover:border-yellow-400 transition font-bold"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-[#251a0d] border border-amber-400/50 text-amber-100 font-pixel-body text-xs hover:bg-[#312211] hover:border-amber-300 transition font-bold"
           >
             <SkipForward className="w-3.5 h-3.5" />
             Skip / Another
@@ -705,14 +698,14 @@ const MagicalRadioModal = ({
                 playRetroClickSound?.();
                 setFavoriteItems(toggleFavoriteTrack(activeFavoriteMeta));
               }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 border-2 font-pixel-body text-[10.5px] transition ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border font-pixel-body text-xs transition ${
                 isCurrentFavorited
-                  ? 'bg-yellow-500/25 border-yellow-400 text-yellow-200'
-                  : 'bg-amber-950/80 border-yellow-500/50 text-amber-200 hover:border-yellow-400'
+                  ? 'bg-amber-400/25 border-amber-300 text-amber-100 font-bold'
+                  : 'bg-[#251a0d] border-amber-400/40 text-amber-200 hover:border-amber-300'
               }`}
               title={isCurrentFavorited ? 'Remove from saved favorites' : 'Save this track to favorites'}
             >
-              <Heart className={`w-3.5 h-3.5 ${isCurrentFavorited ? 'fill-yellow-300 text-yellow-300' : ''}`} />
+              <Heart className={`w-3.5 h-3.5 ${isCurrentFavorited ? 'fill-amber-300 text-amber-300' : ''}`} />
               {isCurrentFavorited ? 'Saved' : 'Save'}
             </button>
           )}
@@ -723,18 +716,18 @@ const MagicalRadioModal = ({
               playRetroClickSound?.();
               stopAllMusicSmoothly();
             }}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1 bg-rose-950/80 border-2 border-yellow-500/80 text-yellow-200 font-pixel-body text-[10.5px] hover:bg-rose-900 transition font-bold shadow-md"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-rose-950/80 border border-rose-400/60 text-rose-100 font-pixel-body text-xs hover:bg-rose-900 transition font-bold"
           >
             <Square className="w-3 h-3 fill-current" />
-            STOP MUSIC
+            Stop Music
           </button>
         </div>
       )}
 
       {/* Clean Music Volume Control */}
-      <div className="border-t border-yellow-500/25 pt-1.5">
-        <label className="flex items-center gap-2 text-[9.5px] font-pixel-body text-amber-300/90">
-          <Music2 className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
+      <div className="border-t border-amber-400/20 pt-2">
+        <label className="flex items-center gap-2.5 text-[11px] font-pixel-body text-amber-200/85">
+          <Music2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
           <span className="shrink-0">Volume</span>
           <input
             type="range"
@@ -743,14 +736,14 @@ const MagicalRadioModal = ({
             step="0.05"
             value={musicVolume}
             onChange={(e) => setMusicVolume(parseFloat(e.target.value))}
-            className="w-full accent-yellow-400 cursor-pointer h-1.5"
+            className="w-full accent-amber-400 cursor-pointer h-1.5"
           />
-          <span className="w-8 text-right text-yellow-200">{Math.round(musicVolume * 100)}%</span>
+          <span className="w-9 text-right text-amber-200 font-bold">{Math.round(musicVolume * 100)}%</span>
         </label>
       </div>
 
       {/* Footer Note */}
-      <p className="text-[8.5px] text-amber-400/70 font-pixel-body text-center border-t border-yellow-500/15 pt-1">
+      <p className="text-[10px] text-amber-300/60 font-pixel-body text-center border-t border-amber-400/15 pt-1.5">
         {RADIO_FOOTER_NOTE}
       </p>
     </div>

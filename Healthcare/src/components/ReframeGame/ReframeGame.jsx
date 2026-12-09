@@ -368,6 +368,13 @@ const ReframeGame = ({ onExit }) => {
   const reflectionMusicPlayerRef = useRef(null);
   const reflectionMusicContainerRef = useRef(null);
 
+  // World Preloader / Loading Screen States
+  const [worldReady, setWorldReady] = useState(false);
+  const [loadingOverlayMounted, setLoadingOverlayMounted] = useState(true);
+  const [narratorAudioReady, setNarratorAudioReady] = useState(false);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
+  const prefetchedNarratorBlobRef = useRef(null);
+
   // Rooftop Narrator States
   const ROOFTOP_NARRATOR_TEXT =
     "Welcome to Reframe Castle. This is a virtual world designed especially to keep your mind calm and help you in your wellness journey. Feel free to express your feelings with each of the mentors.";
@@ -1892,6 +1899,8 @@ const ReframeGame = ({ onExit }) => {
         setMonkDialogueOpen(false);
         setPlayerDialogueOpen(false);
         setRadioDialogueOpen(false);
+        setShowLegend(false);
+        setBreathingExerciseActive(false);
         setActiveChannel(null);  // stop palace radio music
         setActiveLibraryTrackId(null);
 
@@ -2022,113 +2031,177 @@ const ReframeGame = ({ onExit }) => {
     return audioCtxRef.current;
   };
 
-  // Tactile mechanical keycap light hover tick for HUD cards
+  // Unlock Web Audio context on first user gesture so card hover SFX play crisply right away
+  useEffect(() => {
+    const unlock = () => {
+      try {
+        getAudioCtx();
+      } catch {}
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Crisp, audible mechanical keycap light hover tick for HUD & UI cards
   const playHudHoverKeySound = () => {
     if (!soundEnabledRef.current) return;
     try {
       const ctx = getAudioCtx();
+      if (ctx.state === 'suspended') return;
       const now = ctx.currentTime;
+
+      // Subtle crisp keycap brush noise burst
+      const bufferSize = Math.floor(ctx.sampleRate * 0.018);
+      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(3200, now);
+      filter.Q.setValueAtTime(1.8, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.14, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Light tactile keycap tick tone
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1480, now);
-      osc.frequency.exponentialRampToValueAtTime(920, now + 0.024);
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+      osc.frequency.setValueAtTime(1650, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.032);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.028);
+      osc.stop(now + 0.036);
     } catch {}
   };
 
-  // Crisp deeper mechanical key-press click/thock for HUD card clicks
+  // Satisfying mechanical keyboard switch click + keycap thock for card/button clicks
   const playHudClickKeySound = () => {
     if (!soundEnabledRef.current) return;
     try {
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
+
+      // Sharp tactile switch actuation click (filtered short noise)
+      const bufferSize = Math.floor(ctx.sampleRate * 0.025);
+      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2400, now);
+      hp.Q.setValueAtTime(1.4, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.24, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+      noise.connect(hp);
+      hp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Crisp keycap snap
       const snap = ctx.createOscillator();
       const snapGain = ctx.createGain();
       snap.type = 'square';
-      snap.frequency.setValueAtTime(860, now);
-      snap.frequency.exponentialRampToValueAtTime(240, now + 0.032);
-      snapGain.gain.setValueAtTime(0.055, now);
+      snap.frequency.setValueAtTime(920, now);
+      snap.frequency.exponentialRampToValueAtTime(260, now + 0.032);
+      snapGain.gain.setValueAtTime(0.11, now);
       snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
       snap.connect(snapGain);
       snapGain.connect(ctx.destination);
       snap.start(now);
       snap.stop(now + 0.038);
 
+      // Deep woody mechanical keycap bottom-out thock
       const thock = ctx.createOscillator();
       const thockGain = ctx.createGain();
       thock.type = 'sine';
-      thock.frequency.setValueAtTime(210, now + 0.008);
-      thock.frequency.exponentialRampToValueAtTime(88, now + 0.062);
-      thockGain.gain.setValueAtTime(0.095, now + 0.008);
-      thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      thock.frequency.setValueAtTime(230, now + 0.007);
+      thock.frequency.exponentialRampToValueAtTime(86, now + 0.068);
+      thockGain.gain.setValueAtTime(0.22, now + 0.007);
+      thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
       thock.connect(thockGain);
       thockGain.connect(ctx.destination);
-      thock.start(now + 0.008);
-      thock.stop(now + 0.068);
+      thock.start(now + 0.007);
+      thock.stop(now + 0.075);
     } catch {}
   };
 
-  // Distinct descending Escape-key release sound when closing any TTS / dialogue card
+  // Distinct mechanical Esc-key / card-close release sound when clicking X or pressing Esc on any card
   const playEscCloseSound = () => {
     if (!soundEnabledRef.current) return;
     try {
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
+
+      // Crisp Esc keycap release transient
+      const bufferSize = Math.floor(ctx.sampleRate * 0.022);
+      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1800, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.18, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Descending two-step dismiss chime-thock
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'triangle';
-      osc1.frequency.setValueAtTime(520, now);
-      osc1.frequency.exponentialRampToValueAtTime(270, now + 0.055);
-      gain1.gain.setValueAtTime(0.085, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc1.frequency.setValueAtTime(540, now);
+      osc1.frequency.exponentialRampToValueAtTime(260, now + 0.06);
+      gain1.gain.setValueAtTime(0.18, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
       osc1.connect(gain1);
       gain1.connect(ctx.destination);
       osc1.start(now);
-      osc1.stop(now + 0.062);
+      osc1.stop(now + 0.068);
 
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(290, now + 0.045);
-      osc2.frequency.exponentialRampToValueAtTime(145, now + 0.125);
-      gain2.gain.setValueAtTime(0.075, now + 0.045);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc2.frequency.setValueAtTime(280, now + 0.048);
+      osc2.frequency.exponentialRampToValueAtTime(135, now + 0.14);
+      gain2.gain.setValueAtTime(0.16, now + 0.048);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.145);
       osc2.connect(gain2);
       gain2.connect(ctx.destination);
-      osc2.start(now + 0.045);
-      osc2.stop(now + 0.135);
+      osc2.start(now + 0.048);
+      osc2.stop(now + 0.15);
     } catch {}
   };
 
   const playRetroClickSound = () => {
-    if (!soundEnabledRef.current) return;
-    try {
-      const ctx = getAudioCtx();
-
-      const osc = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(600, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime + 0.1);
-
-      gainNode.gain.setValueAtTime(0.08, ctx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
-
-      osc.connect(gainNode);
-      gainNode.connect(ctx.destination);
-
-      osc.start();
-      osc.stop(ctx.currentTime + 0.1);
-    } catch (e) {
-      console.warn("Click sound failed to play:", e);
-    }
+    playHudClickKeySound();
   };
 
   const fallbackPlayerWebSpeech = (textToSpeak, onEnd) => {
@@ -2417,19 +2490,24 @@ const ReframeGame = ({ onExit }) => {
     setNarratorSpeaking(true);
 
     try {
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('edge-tts narrator wait exceeded')), 14000)
-      );
-      const blobPromise = reframeAPI.speak(
-        textToSpeak,
-        "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
-        {
-          persona: 'narrator',
-          voice: 'Neerja',
-          language: 'en',
-        }
-      );
-      const audioBlob = await Promise.race([blobPromise, timeoutPromise]);
+      const usePrefetched =
+        textToSpeak === ROOFTOP_NARRATOR_TEXT && prefetchedNarratorBlobRef.current;
+      const audioBlob = usePrefetched
+        ? prefetchedNarratorBlobRef.current
+        : await Promise.race([
+            reframeAPI.speak(
+              textToSpeak,
+              "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
+              {
+                persona: 'narrator',
+                voice: 'Neerja',
+                language: 'en',
+              }
+            ),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('edge-tts narrator wait exceeded')), 14000)
+            ),
+          ]);
       if (narratorTokenRef.current !== token) return;
 
       const audioUrl = URL.createObjectURL(audioBlob);
@@ -2509,9 +2587,98 @@ const ReframeGame = ({ onExit }) => {
     }
   };
 
-  // Auto-play the Indian edge-tts Narrator welcome when the player arrives on the Rooftop Deck
+  // Pre-fetch Rooftop Narrator edge-tts voice during loading screen so it plays with 0ms wait
+  useEffect(() => {
+    let cancelled = false;
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) setLoadingTimedOut(true);
+    }, 6500);
+
+    const voiceTimeout = setTimeout(() => {
+      if (!cancelled) setNarratorAudioReady(true);
+    }, 4500);
+
+    reframeAPI
+      .speak(
+        ROOFTOP_NARRATOR_TEXT,
+        "A warm, calm, expressive Indian English narrator speaks gently like a welcoming sanctuary guide with crisp studio audio.",
+        {
+          persona: 'narrator',
+          voice: 'Neerja',
+          language: 'en',
+        }
+      )
+      .then((blob) => {
+        if (!cancelled && blob) {
+          prefetchedNarratorBlobRef.current = blob;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(voiceTimeout);
+        if (!cancelled) setNarratorAudioReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(safetyTimer);
+      clearTimeout(voiceTimeout);
+    };
+  }, []);
+
+  // Real asset readiness tracker (all rooms, sprites & narrator voice)
+  const loadedCheckpoints = [
+    bgLoaded,
+    lobbyBgLoaded,
+    outsideBgLoaded,
+    temple1BgLoaded,
+    temple2BgLoaded,
+    leftWingBgLoaded,
+    leftWing2BgLoaded,
+    leftWing3BgLoaded,
+    blackArmoryBgLoaded,
+    roomBgsLoaded,
+    Boolean(processedPlayerSprite),
+    kingSpriteLoaded,
+    narratorAudioReady,
+  ];
+  const rawLoadProgress = Math.round(
+    (loadedCheckpoints.filter(Boolean).length / loadedCheckpoints.length) * 100
+  );
+  const allAssetsLoaded =
+    (bgLoaded &&
+      lobbyBgLoaded &&
+      outsideBgLoaded &&
+      temple1BgLoaded &&
+      temple2BgLoaded &&
+      roomBgsLoaded &&
+      Boolean(processedPlayerSprite) &&
+      narratorAudioReady) ||
+    (loadingTimedOut && bgLoaded);
+  const worldLoadProgress = worldReady || allAssetsLoaded ? 100 : rawLoadProgress;
+
+  useEffect(() => {
+    if (worldReady) return;
+    if (allAssetsLoaded || loadingTimedOut) {
+      const revealTimer = setTimeout(() => {
+        setWorldReady(true);
+      }, 380);
+      return () => clearTimeout(revealTimer);
+    }
+  }, [allAssetsLoaded, loadingTimedOut, worldReady]);
+
+  useEffect(() => {
+    if (!worldReady) return;
+    const unmountTimer = setTimeout(() => {
+      setLoadingOverlayMounted(false);
+    }, 520);
+    return () => clearTimeout(unmountTimer);
+  }, [worldReady]);
+
+  // Auto-play the Indian edge-tts Narrator welcome right after the Loading Screen finishes
   // (React 18 StrictMode safe: only mark played once the timer actually fires!)
   useEffect(() => {
+    if (!worldReady) return;
     if (stage === 'select' && currentRoom === 'rooftop') {
       if (!hasPlayedRooftopNarrationRef.current) {
         setNarratorSubtitle(ROOFTOP_NARRATOR_TEXT);
@@ -2519,7 +2686,7 @@ const ReframeGame = ({ onExit }) => {
         const timer = setTimeout(() => {
           hasPlayedRooftopNarrationRef.current = true;
           triggerNarratorSpeech(ROOFTOP_NARRATOR_TEXT);
-        }, 350);
+        }, 220);
         return () => clearTimeout(timer);
       }
     } else {
@@ -2527,7 +2694,7 @@ const ReframeGame = ({ onExit }) => {
       setNarratorVisible(false);
       setNarratorNeedsClick(false);
     }
-  }, [stage, currentRoom]);
+  }, [stage, currentRoom, worldReady]);
 
   useEffect(() => {
     return () => stopNarratorAudio();
@@ -7401,6 +7568,7 @@ const ReframeGame = ({ onExit }) => {
           onMouseDownHeader={handleRadioMouseDown}
           onCycleScale={() => setRadioScale(prev => prev === 1.0 ? 0.8 : prev === 0.8 ? 0.65 : 1.0)}
           onClose={() => {
+            playEscCloseSound();
             setRadioDialogueOpen(false);
             setActiveChannel(null);
             setActiveLibraryTrackId(null);
@@ -7758,6 +7926,9 @@ const ReframeGame = ({ onExit }) => {
         {/* Breathing Exercise Modal Overlay */}
         {breathingExerciseActive && (
           <BreathingExercise
+            onHoverSound={playHudHoverKeySound}
+            onClickSound={playHudClickKeySound}
+            onCloseSound={playEscCloseSound}
             onPhaseSpeak={(cue) => {
               triggerMonkSpeech(cue, null, { updateSubtitle: true });
             }}
@@ -7782,7 +7953,11 @@ const ReframeGame = ({ onExit }) => {
               </h3>
               <button
                 type="button"
-                onClick={() => setShowLegend(false)}
+                onMouseEnter={playHudHoverKeySound}
+                onClick={() => {
+                  playEscCloseSound();
+                  setShowLegend(false);
+                }}
                 className="px-2 py-0.5 bg-[#FDD0DC] hover:bg-[#FF85A6] border-2 border-[#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] transition"
                 title="Close Help"
               >
@@ -7837,6 +8012,147 @@ const ReframeGame = ({ onExit }) => {
             <span>{bgMusicToast.title}</span>
           </div>
         </div>
+
+        {/* Cinematic Midnight-Gold Reframe Castle Loading Screen (zero white, atmospheric AAA game style) */}
+        {loadingOverlayMounted && (
+          <div
+            className={`fixed inset-0 z-50 flex items-center justify-center p-6 overflow-hidden bg-gradient-to-b from-[#160d2e] via-[#0d071c] to-[#06030d] transition-opacity duration-500 ${
+              worldReady ? "opacity-0 pointer-events-none" : "opacity-100"
+            }`}
+          >
+            {/* Soft Blurred Castle Skyline Backdrop */}
+            <div
+              className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25 blur-[6px] scale-105"
+              style={{
+                backgroundImage:
+                  'url("https://res.cloudinary.com/dxnpcuppm/image/upload/v1784977371/reframe_game/reframe_game/background_indian_rooftop.jpg")',
+              }}
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06030d] via-[#0d071c]/70 to-[#140b2a]/65" />
+
+            {/* Warm Lantern & Moonlight Ambient Glows */}
+            <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[520px] rounded-full bg-amber-500/12 blur-[110px]" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/4 w-96 h-96 rounded-full bg-indigo-600/20 blur-[100px]" />
+            <div className="pointer-events-none absolute -top-24 right-1/4 w-80 h-80 rounded-full bg-amber-400/10 blur-[90px]" />
+
+            {/* Floating Golden Lantern Motes */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {[
+                { left: '15%', top: '72%', size: 4, delay: '0s' },
+                { left: '28%', top: '34%', size: 3, delay: '0.8s' },
+                { left: '46%', top: '80%', size: 5, delay: '0.4s' },
+                { left: '68%', top: '26%', size: 4, delay: '1.2s' },
+                { left: '82%', top: '65%', size: 3, delay: '0.6s' },
+                { left: '74%', top: '78%', size: 4, delay: '1.5s' },
+              ].map((m, idx) => (
+                <span
+                  key={idx}
+                  className="absolute rounded-full bg-amber-300/80 shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-pulse"
+                  style={{
+                    left: m.left,
+                    top: m.top,
+                    width: m.size,
+                    height: m.size,
+                    animationDelay: m.delay,
+                  }}
+                />
+              ))}
+            </div>
+
+            {/* Dark-Glass Centerpiece */}
+            <div className="relative w-full max-w-xl rounded-3xl bg-[#110a21]/80 backdrop-blur-xl border border-amber-400/30 shadow-[0_24px_80px_rgba(0,0,0,0.75),0_0_50px_rgba(245,158,11,0.14)] px-8 py-9 text-center text-amber-50">
+              {/* Ornate Corner Gold Hairlines */}
+              <div className="pointer-events-none absolute top-3 left-3 w-5 h-5 border-t border-l border-amber-400/55 rounded-tl-md" />
+              <div className="pointer-events-none absolute top-3 right-3 w-5 h-5 border-t border-r border-amber-400/55 rounded-tr-md" />
+              <div className="pointer-events-none absolute bottom-3 left-3 w-5 h-5 border-b border-l border-amber-400/55 rounded-bl-md" />
+              <div className="pointer-events-none absolute bottom-3 right-3 w-5 h-5 border-b border-r border-amber-400/55 rounded-br-md" />
+
+              {/* Glowing Crest Emblem */}
+              <div className="relative mx-auto mb-5 w-16 h-16 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full bg-amber-400/20 blur-xl animate-pulse" />
+                <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-indigo-500/25 border border-amber-300/50 shadow-[0_0_24px_rgba(251,191,36,0.28)] flex items-center justify-center text-amber-300">
+                  <Brain size={28} strokeWidth={2} className="drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]" />
+                </div>
+              </div>
+
+              {/* Title & Tagline */}
+              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-300/80 mb-2">
+                VitalEase Wellness Sanctuary
+              </p>
+              <h2 className="font-pixel-title text-lg sm:text-xl tracking-wider bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent drop-shadow-[0_2px_14px_rgba(251,191,36,0.3)] mb-2">
+                REFRAME CASTLE
+              </h2>
+              <p className="text-xs text-indigo-200/75 mb-7">
+                A calm virtual world designed to steady your mind
+              </p>
+
+              {/* Sleek Luminous Progress Bar */}
+              <div className="mb-6 text-left">
+                <div className="flex items-center justify-between mb-2.5 text-xs">
+                  <span className="text-amber-100/85 font-medium tracking-wide">
+                    {worldLoadProgress >= 100
+                      ? "Castle ready — entering world..."
+                      : !bgLoaded || !lobbyBgLoaded
+                        ? "Preparing Rooftop Deck & Lobby..."
+                        : !outsideBgLoaded || !roomBgsLoaded
+                          ? "Loading Courtyard & Reflection Suites..."
+                          : !temple1BgLoaded || !temple2BgLoaded
+                            ? "Illuminating Sacred Temple..."
+                            : "Awakening Mentors & Narrator..."}
+                  </span>
+                  <span className="font-mono font-bold text-amber-300 tabular-nums">
+                    {worldLoadProgress}%
+                  </span>
+                </div>
+
+                {/* Progress Track */}
+                <div className="relative w-full h-3 rounded-full bg-[#090514] border border-amber-400/30 p-[2px] overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+                  <div
+                    className="relative h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.85)] transition-all duration-300 ease-out"
+                    style={{ width: `${Math.max(6, worldLoadProgress)}%` }}
+                  >
+                    <span className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_10px_#fff,0_0_16px_#fbbf24]" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Minimal Dark-Glass Milestone Indicators */}
+              <div className="grid grid-cols-4 gap-2 mb-6">
+                {[
+                  { label: "Rooftop", ready: bgLoaded && lobbyBgLoaded },
+                  { label: "Courtyard", ready: outsideBgLoaded && roomBgsLoaded },
+                  { label: "Temple", ready: temple1BgLoaded && temple2BgLoaded },
+                  { label: "Mentors", ready: Boolean(processedPlayerSprite) && narratorAudioReady },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`py-2 px-2 rounded-xl border text-[11px] font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 ${
+                      item.ready
+                        ? "bg-amber-400/15 border-amber-300/50 text-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.16)]"
+                        : "bg-white/[0.03] border-white/10 text-indigo-200/45"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        item.ready
+                          ? "bg-amber-300 shadow-[0_0_6px_#fcd34d]"
+                          : "bg-indigo-300/30 animate-pulse"
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Subtle Calm Footer Quote */}
+              <div className="pt-4 border-t border-amber-400/15">
+                <p className="text-[11px] italic text-indigo-200/70 leading-relaxed">
+                  &ldquo;Take one slow breath. Every mentor inside these walls is here to listen.&rdquo;
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Top-Right VitalEase Home-Palette HUD Cards: Help (?), Music, Sound, Leave world */}
         <div className="absolute top-5 right-5 z-20 flex items-center gap-2.5">
