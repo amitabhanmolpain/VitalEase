@@ -1899,6 +1899,8 @@ const ReframeGame = ({ onExit }) => {
         setMonkDialogueOpen(false);
         setPlayerDialogueOpen(false);
         setRadioDialogueOpen(false);
+        setShowLegend(false);
+        setBreathingExerciseActive(false);
         setActiveChannel(null);  // stop palace radio music
         setActiveLibraryTrackId(null);
 
@@ -2029,113 +2031,177 @@ const ReframeGame = ({ onExit }) => {
     return audioCtxRef.current;
   };
 
-  // Tactile mechanical keycap light hover tick for HUD cards
+  // Unlock Web Audio context on first user gesture so card hover SFX play crisply right away
+  useEffect(() => {
+    const unlock = () => {
+      try {
+        getAudioCtx();
+      } catch {}
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Crisp, audible mechanical keycap light hover tick for HUD & UI cards
   const playHudHoverKeySound = () => {
     if (!soundEnabledRef.current) return;
     try {
       const ctx = getAudioCtx();
+      if (ctx.state === 'suspended') return;
       const now = ctx.currentTime;
+
+      // Subtle crisp keycap brush noise burst
+      const bufferSize = Math.floor(ctx.sampleRate * 0.018);
+      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(3200, now);
+      filter.Q.setValueAtTime(1.8, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.14, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Light tactile keycap tick tone
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1480, now);
-      osc.frequency.exponentialRampToValueAtTime(920, now + 0.024);
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+      osc.frequency.setValueAtTime(1650, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.032);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.028);
+      osc.stop(now + 0.036);
     } catch {}
   };
 
-  // Crisp deeper mechanical key-press click/thock for HUD card clicks
+  // Satisfying mechanical keyboard switch click + keycap thock for card/button clicks
   const playHudClickKeySound = () => {
     if (!soundEnabledRef.current) return;
     try {
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
+
+      // Sharp tactile switch actuation click (filtered short noise)
+      const bufferSize = Math.floor(ctx.sampleRate * 0.025);
+      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2400, now);
+      hp.Q.setValueAtTime(1.4, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.24, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+      noise.connect(hp);
+      hp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Crisp keycap snap
       const snap = ctx.createOscillator();
       const snapGain = ctx.createGain();
       snap.type = 'square';
-      snap.frequency.setValueAtTime(860, now);
-      snap.frequency.exponentialRampToValueAtTime(240, now + 0.032);
-      snapGain.gain.setValueAtTime(0.055, now);
+      snap.frequency.setValueAtTime(920, now);
+      snap.frequency.exponentialRampToValueAtTime(260, now + 0.032);
+      snapGain.gain.setValueAtTime(0.11, now);
       snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
       snap.connect(snapGain);
       snapGain.connect(ctx.destination);
       snap.start(now);
       snap.stop(now + 0.038);
 
+      // Deep woody mechanical keycap bottom-out thock
       const thock = ctx.createOscillator();
       const thockGain = ctx.createGain();
       thock.type = 'sine';
-      thock.frequency.setValueAtTime(210, now + 0.008);
-      thock.frequency.exponentialRampToValueAtTime(88, now + 0.062);
-      thockGain.gain.setValueAtTime(0.095, now + 0.008);
-      thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      thock.frequency.setValueAtTime(230, now + 0.007);
+      thock.frequency.exponentialRampToValueAtTime(86, now + 0.068);
+      thockGain.gain.setValueAtTime(0.22, now + 0.007);
+      thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
       thock.connect(thockGain);
       thockGain.connect(ctx.destination);
-      thock.start(now + 0.008);
-      thock.stop(now + 0.068);
+      thock.start(now + 0.007);
+      thock.stop(now + 0.075);
     } catch {}
   };
 
-  // Distinct descending Escape-key release sound when closing any TTS / dialogue card
+  // Distinct mechanical Esc-key / card-close release sound when clicking X or pressing Esc on any card
   const playEscCloseSound = () => {
     if (!soundEnabledRef.current) return;
     try {
       const ctx = getAudioCtx();
       const now = ctx.currentTime;
+
+      // Crisp Esc keycap release transient
+      const bufferSize = Math.floor(ctx.sampleRate * 0.022);
+      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1800, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.18, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+
+      // Descending two-step dismiss chime-thock
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'triangle';
-      osc1.frequency.setValueAtTime(520, now);
-      osc1.frequency.exponentialRampToValueAtTime(270, now + 0.055);
-      gain1.gain.setValueAtTime(0.085, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc1.frequency.setValueAtTime(540, now);
+      osc1.frequency.exponentialRampToValueAtTime(260, now + 0.06);
+      gain1.gain.setValueAtTime(0.18, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
       osc1.connect(gain1);
       gain1.connect(ctx.destination);
       osc1.start(now);
-      osc1.stop(now + 0.062);
+      osc1.stop(now + 0.068);
 
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(290, now + 0.045);
-      osc2.frequency.exponentialRampToValueAtTime(145, now + 0.125);
-      gain2.gain.setValueAtTime(0.075, now + 0.045);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc2.frequency.setValueAtTime(280, now + 0.048);
+      osc2.frequency.exponentialRampToValueAtTime(135, now + 0.14);
+      gain2.gain.setValueAtTime(0.16, now + 0.048);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.145);
       osc2.connect(gain2);
       gain2.connect(ctx.destination);
-      osc2.start(now + 0.045);
-      osc2.stop(now + 0.135);
+      osc2.start(now + 0.048);
+      osc2.stop(now + 0.15);
     } catch {}
   };
 
   const playRetroClickSound = () => {
-    if (!soundEnabledRef.current) return;
-    try {
-      const ctx = getAudioCtx();
-
-      const osc = ctx.createOscillator();
-      const gainNode = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(600, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime + 0.1);
-
-      gainNode.gain.setValueAtTime(0.08, ctx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
-
-      osc.connect(gainNode);
-      gainNode.connect(ctx.destination);
-
-      osc.start();
-      osc.stop(ctx.currentTime + 0.1);
-    } catch (e) {
-      console.warn("Click sound failed to play:", e);
-    }
+    playHudClickKeySound();
   };
 
   const fallbackPlayerWebSpeech = (textToSpeak, onEnd) => {
@@ -7502,6 +7568,7 @@ const ReframeGame = ({ onExit }) => {
           onMouseDownHeader={handleRadioMouseDown}
           onCycleScale={() => setRadioScale(prev => prev === 1.0 ? 0.8 : prev === 0.8 ? 0.65 : 1.0)}
           onClose={() => {
+            playEscCloseSound();
             setRadioDialogueOpen(false);
             setActiveChannel(null);
             setActiveLibraryTrackId(null);
@@ -7859,6 +7926,9 @@ const ReframeGame = ({ onExit }) => {
         {/* Breathing Exercise Modal Overlay */}
         {breathingExerciseActive && (
           <BreathingExercise
+            onHoverSound={playHudHoverKeySound}
+            onClickSound={playHudClickKeySound}
+            onCloseSound={playEscCloseSound}
             onPhaseSpeak={(cue) => {
               triggerMonkSpeech(cue, null, { updateSubtitle: true });
             }}
@@ -7883,7 +7953,11 @@ const ReframeGame = ({ onExit }) => {
               </h3>
               <button
                 type="button"
-                onClick={() => setShowLegend(false)}
+                onMouseEnter={playHudHoverKeySound}
+                onClick={() => {
+                  playEscCloseSound();
+                  setShowLegend(false);
+                }}
                 className="px-2 py-0.5 bg-[#FDD0DC] hover:bg-[#FF85A6] border-2 border-[#131126] rounded-md font-retro-mono font-bold text-xs text-[#131126] transition"
                 title="Close Help"
               >
