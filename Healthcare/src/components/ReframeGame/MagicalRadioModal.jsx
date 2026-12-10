@@ -35,20 +35,20 @@ import { rampYouTubeVolume } from './MagicalRadioAudio';
 
 export const PRESERVED_RADIO_CHANNELS = [
   {
-    id: 'yt_desert_caravan',
-    label: 'Desert Caravan',
-    videoId: 'lxG7-7SK7og',
-    desc: 'Soothing Arabic ambient melody',
+    id: 'yt_almost_new_cc',
+    label: 'Almost New (CC-BY)',
+    videoId: 'oVjq0rlMRYk',
+    desc: 'Kevin MacLeod · Royalty-free peaceful piano',
     icon: Music2,
-    reply: 'Playing Desert Caravan now... Let the soothing Arabic melody calm your mind.',
+    reply: 'Playing Almost New by Kevin MacLeod... Let this gentle royalty-free piano calm your mind.',
   },
   {
-    id: 'yt_etihad_boarding',
-    label: 'Etihad Boarding Music',
-    videoId: '1uC6t_wT_D0',
-    desc: 'Calm meditative ambience (Bram Van Oost)',
+    id: 'yt_meditation_impromptu_cc',
+    label: 'Meditation Impromptu (CC-BY)',
+    videoId: 'jZe2FIo5eq8',
+    desc: 'Kevin MacLeod · Creative Commons calm ambient',
     icon: Flower2,
-    reply: 'Playing Etihad Boarding Music now... Feel the gentle waves of calm and focus.',
+    reply: 'Playing Meditation Impromptu now... Rest in this soft Creative Commons soundscape.',
   },
 ];
 
@@ -603,7 +603,7 @@ const MagicalRadioModal = ({
         )}
       </div>
 
-      {/* Curated 2 Featured Palace Channels (Desert Caravan & Etihad Boarding Music) */}
+      {/* Curated 2 Non-Copyrighted Palace Channels (Creative Commons CC-BY) */}
       <div>
         <p className="text-[10px] uppercase tracking-widest text-amber-300/70 font-bold mb-1.5">
           Featured Palace Picks

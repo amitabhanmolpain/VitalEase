@@ -173,4 +173,4 @@ NODE_OPTIONS="--max-old-space-size=4096" npm run build
 
 ## License
 
-[MIT](LICENSE)
+[Apache License 2.0](LICENSE)
