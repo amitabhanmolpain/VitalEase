@@ -1,7 +1,7 @@
 import json
 import os
 
-from app.reframe_game.gemini_client import call_groq_api
+from app.reframe_game.groq_client import call_groq_api
 
 
 def generate_tree_task(mood_text: str, previous_difficulty: int, previous_status: str) -> dict:

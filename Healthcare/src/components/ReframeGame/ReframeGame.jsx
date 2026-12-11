@@ -1968,6 +1968,9 @@ const ReframeGame = ({ onExit }) => {
     };
   }, []);
 
+  const toSpokenText = (rawText) =>
+    String(rawText || '').replace(/\bAmitabh\s+Anmol\s+Pain\b/gi, 'Amitabh Anmol Pine');
+
   const fallbackWebSpeech = (textToSpeak = "Welcome. Take your time. How are you arriving today?") => {
     if (receptionistTimeoutRef.current) clearTimeout(receptionistTimeoutRef.current);
     if ('speechSynthesis' in window) {
@@ -1975,7 +1978,7 @@ const ReframeGame = ({ onExit }) => {
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
       }
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      const utterance = new SpeechSynthesisUtterance(toSpokenText(textToSpeak));
 
       const getIndianFemaleVoice = () => {
         const voices = window.speechSynthesis.getVoices();
@@ -2220,7 +2223,7 @@ const ReframeGame = ({ onExit }) => {
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
       }
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      const utterance = new SpeechSynthesisUtterance(toSpokenText(textToSpeak));
 
       const getMaleVoice = () => {
         const voices = window.speechSynthesis.getVoices();
@@ -2342,7 +2345,7 @@ const ReframeGame = ({ onExit }) => {
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
       }
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      const utterance = new SpeechSynthesisUtterance(toSpokenText(textToSpeak));
 
       const getIndianMaleVoice = () => {
         const voices = window.speechSynthesis.getVoices();
@@ -2559,7 +2562,7 @@ const ReframeGame = ({ onExit }) => {
       // Graceful browser Indian English fallback if backend is offline
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utt = new SpeechSynthesisUtterance(textToSpeak);
+        const utt = new SpeechSynthesisUtterance(toSpokenText(textToSpeak));
         const voices = window.speechSynthesis.getVoices();
         const indianVoice =
           voices.find((v) => v.lang && v.lang.toLowerCase().includes('en-in')) ||
@@ -2766,7 +2769,7 @@ const ReframeGame = ({ onExit }) => {
 
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      const utterance = new SpeechSynthesisUtterance(toSpokenText(textToSpeak));
       const getRadioVoice = () => {
         const voices = window.speechSynthesis.getVoices();
         // A cheerful, slightly higher-pitched voice to sound like a tiny radio character

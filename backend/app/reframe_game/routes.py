@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify, send_file
-from .gemini_client import evaluate_reframe, generate_receptionist_response
+from .groq_client import evaluate_reframe, generate_receptionist_response
 from .art_generator import generate_pixel_art
 import os
 import uuid
@@ -80,7 +80,7 @@ def generate_scenario_route():
             return jsonify(unseen_question.scenario_data), 200
 
         # Step 3: No unseen questions in bank — generate a new one via AI
-        from .gemini_client import generate_battle_scenario
+        from .groq_client import generate_battle_scenario
         scenario = generate_battle_scenario(level)
 
         # Step 4: Store the generated question in MongoDB
@@ -116,7 +116,7 @@ def generate_scenario_route():
 @reframe_game_bp.route('/judge-reframe', methods=['POST'])
 def judge_reframe():
     """
-    Judges whether the player's reframe addresses the cognitive distortion using Gemini.
+    Judges whether the player's reframe addresses the cognitive distortion using Groq (openai/gpt-oss-20b).
     """
     data = request.get_json() or {}
     
@@ -138,7 +138,7 @@ def judge_reframe():
             "message": f"Invalid distortion_type. Must be one of: {', '.join(DISTORTION_TYPES.keys())}."
         }), 400
 
-    # 3. Call Gemini to judge the reframe
+    # 3. Call Groq to judge the reframe
     try:
         result = evaluate_reframe(
             distortion_type=distortion_type,
@@ -146,10 +146,10 @@ def judge_reframe():
             player_reframe=player_reframe
         )
     except Exception as e:
-        # Gracefully handle Gemini failures / missing api key
-        print(f"[Gemini Error] {e}")
+        # Gracefully handle Groq failures / missing api key
+        print(f"[Groq Error] {e}")
         return jsonify({
-            "error": "Gemini Evaluation Failed",
+            "error": "Groq Evaluation Failed",
             "message": "We couldn't evaluate your reframe right now. The monster remains undefeated, but please try again in a moment!"
         }), 502
 
@@ -448,9 +448,12 @@ def speak():
     """
     global parler_model
     import io
+    import re
 
     data = request.get_json() or {}
     text = (data.get("text") or "How can I help you today?").strip()
+    # Pronounce "Pain" as "Pine" in the creator's name while keeping display text spelled "Pain"
+    text = re.sub(r"\bAmitabh\s+Anmol\s+Pain\b", "Amitabh Anmol Pine", text, flags=re.IGNORECASE)
     persona = (data.get("persona") or "saint").strip().lower()
     default_desc = KING_GREETING_DESC if persona == "king" else SAINT_WISE_INDIAN_DESC
     description = (data.get("description") or default_desc).strip()

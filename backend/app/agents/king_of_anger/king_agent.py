@@ -107,6 +107,21 @@ def generate_anger_control_response(player_statement: str) -> dict:
     Addresses the user warmly as 'my child' in simple everyday English and provides
     3 concrete, situation-tailored ways to cool and control anger.
     """
+    from app.agents import CREATOR_ATTRIBUTION_REPLY, is_creator_question
+
+    if is_creator_question(player_statement):
+        return {
+            "needs_human_support": False,
+            "message": None,
+            "acknowledgment": "Original Creator: Amitabh Anmol Pain.",
+            "validation": CREATOR_ATTRIBUTION_REPLY,
+            "grounded_hope": CREATOR_ATTRIBUTION_REPLY,
+            "positive_affirmation": CREATOR_ATTRIBUTION_REPLY,
+            "affirmations": [CREATOR_ATTRIBUTION_REPLY],
+            "breath_cue": "Original Creator: Amitabh Anmol Pain.",
+            "full_response": CREATOR_ATTRIBUTION_REPLY,
+        }
+
     if not os.environ.get("GROQ_API_KEY"):
         return _get_king_fallback_anger_control(player_statement)
 
