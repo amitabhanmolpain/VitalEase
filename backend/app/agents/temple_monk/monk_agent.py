@@ -136,6 +136,18 @@ def generate_monk_response(player_statement: str, history: list = None) -> dict:
             "needs_human_support": True,
         }
 
+    # 3. Original Creator Attribution
+    from app.agents import CREATOR_ATTRIBUTION_REPLY, is_creator_question
+
+    if is_creator_question(text):
+        return {
+            "reply": CREATOR_ATTRIBUTION_REPLY,
+            "calming_tip": "Original Creator: Amitabh Anmol Pain.",
+            "guardrail_triggered": False,
+            "suggest_floor_2": False,
+            "needs_human_support": False,
+        }
+
     if not os.environ.get("GROQ_API_KEY"):
         return _fallback_monk_reply(text)
 

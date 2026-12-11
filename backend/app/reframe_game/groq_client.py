@@ -79,7 +79,7 @@ def call_groq_api(prompt: str, json_schema: dict = None) -> str:
 def evaluate_reframe(distortion_type: str, monster_statement: str, player_reframe: str) -> dict:
     """
     Evaluates the player's reframe of a cognitive distortion using Groq API (openai/gpt-oss-20b).
-    Falls back to Gemini API or local rules if needed.
+    Falls back to local rules if needed.
     """
     prompt = f"""
 You are an expert cognitive behavioral therapist (CBT) judging a player's response in a thought reframing game.
@@ -115,6 +115,11 @@ def generate_receptionist_response(player_statement: str) -> str:
     """
     Generates a warm, in-character response from Mira the receptionist using Groq API.
     """
+    from app.agents import CREATOR_ATTRIBUTION_REPLY, is_creator_question
+
+    if is_creator_question(player_statement):
+        return CREATOR_ATTRIBUTION_REPLY
+
     prompt = f"""
 You are Mira, the warm, empathetic, and knowledgeable receptionist of Reframe Castle — an interactive mental wellness and CBT thought-reframing sanctuary.
 The player (a seeker) is standing at your lobby desk and just said:

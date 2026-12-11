@@ -211,6 +211,21 @@ def generate_affirmation(player_statement: str) -> dict:
     Fast, simple-word Positive Affirmation Agent (Saint):
     Single-pass Groq (openai/gpt-oss-20b) with simple offline affirmations fallback.
     """
+    from app.agents import CREATOR_ATTRIBUTION_REPLY, is_creator_question
+
+    if is_creator_question(player_statement):
+        return {
+            "needs_human_support": False,
+            "message": None,
+            "acknowledgment": "Original Creator: Amitabh Anmol Pain.",
+            "validation": CREATOR_ATTRIBUTION_REPLY,
+            "grounded_hope": CREATOR_ATTRIBUTION_REPLY,
+            "positive_affirmation": CREATOR_ATTRIBUTION_REPLY,
+            "affirmations": [CREATOR_ATTRIBUTION_REPLY],
+            "breath_cue": "Original Creator: Amitabh Anmol Pain.",
+            "full_response": CREATOR_ATTRIBUTION_REPLY,
+        }
+
     if os.environ.get("GROQ_API_KEY"):
         try:
             return _single_pass_saint_agent(player_statement)
